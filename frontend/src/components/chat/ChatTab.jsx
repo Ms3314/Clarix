@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import PageLoader from '@/components/PageLoader'
 import ReactMarkdown from 'react-markdown'
 
 const ChatTab = ({ chatMessages, chatInput, setChatInput, chatLoading, onSendMessage }) => {
@@ -53,7 +54,7 @@ const ChatTab = ({ chatMessages, chatInput, setChatInput, chatLoading, onSendMes
         {chatLoading && (
           <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
             <div style={{ background: '#2a2a2a', padding: '10px 15px', borderRadius: '18px', borderBottomLeftRadius: '4px', border: '1px solid #444444' }}>
-              <span style={{ color: '#888888' }}>Thinking...</span>
+              <PageLoader inline label="Thinking" />
             </div>
           </div>
         )}

@@ -432,7 +432,7 @@ const Learn = () => {
           {isSubmitting && (
             <div className="flex max-w-2xl">
               <div className="flex-1 p-3 rounded-2xl bg-surface/50">
-                <span className="text-[15px] text-zinc-400">Thinking...</span>
+                <PageLoader inline label="Thinking" />
               </div>
             </div>
           )}
