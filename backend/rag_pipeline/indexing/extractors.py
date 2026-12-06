@@ -4,9 +4,6 @@ import tempfile
 from pathlib import Path
 from typing import List
 import fitz
-from pdf2image import convert_from_path
-import pytesseract
-from PIL import Image
 
 from backend.rag_pipeline.indexing.detector import OCR_ENABLED
 
@@ -42,6 +39,8 @@ def extract_text_with_ocr(pdf_path: str) -> List[dict]:
     """
     if not OCR_ENABLED:
         return []
+    from pdf2image import convert_from_path
+    import pytesseract
     results = []
     images = convert_from_path(pdf_path)
     
