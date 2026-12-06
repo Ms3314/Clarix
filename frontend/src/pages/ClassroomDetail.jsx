@@ -1,4 +1,10 @@
 import { useState, useEffect } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input, Textarea, Label } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
+import { Tabs } from '@/components/ui/tabs'
+import { EmptyState } from '@/components/ui/empty-state'
 import LoadError from '@/components/LoadError'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import PageLoader from '@/components/PageLoader'
@@ -318,91 +324,48 @@ const ClassroomDetail = () => {
 
   return (
     <div className="p-6">
-      <div className="max-w-6xl mx-auto space-y-6 select-none">
-        {/* Top Navigation Row */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => navigate('/dashboard')}
-              className="p-2 border border-border hover:bg-surface transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-
+      <div className="max-w-6xl mx-auto space-y-6 ">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button variant="outline" size="icon" onClick={() => navigate('/dashboard')} aria-label="Back to dashboard">
+              <ArrowLeft />
+            </Button>
             {isEditing ? (
               <form onSubmit={saveEditedName} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="px-3 py-1 text-lg font-serif  border focus:outline-none bg-card border-ink text-foreground"
-                  autoFocus
-                />
-                <button type="submit" className="px-2.5 py-1 text-xs uppercase tracking-wider font-bold bg-ink text-ink-foreground cursor-pointer hover:bg-amber-600 border border-ink">
-                  Save
-                </button>
-                <button type="button" onClick={() => setIsEditing(false)} className="px-2.5 py-1 text-xs uppercase tracking-wider font-bold bg-muted-foreground text-white cursor-pointer hover:bg-muted-foreground border border-transparent">
-                  Cancel
-                </button>
+                <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="font-serif text-lg" autoFocus aria-label="Classroom name" />
+                <Button type="submit" size="sm">Save</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setIsEditing(false)}>Cancel</Button>
               </form>
             ) : (
-              <div className="flex items-start gap-3">
-                <div>
-                  <h1 className="text-2xl lg:text-3xl font-serif font-semibold  tracking-tight leading-none text-foreground">
-                    {classroom.name}
-                  </h1>
-                </div>
-              </div>
+              <h1 className="truncate font-serif text-3xl font-semibold tracking-tight text-foreground">{classroom.name}</h1>
             )}
           </div>
 
           {isTeacher && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center justify-center w-8 h-8 rounded border border-input text-muted-foreground hover:bg-muted hover:border-line-strong transition-all cursor-pointer">
-                  <MoreVertical className="w-4 h-4" />
-                </button>
+                <Button variant="outline" size="icon" aria-label="Classroom actions"><MoreVertical /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[160px]">
-                <DropdownMenuItem
-                  onClick={() => { setIsEditing(true); setEditName(classroom.name) }}
-                  className="text-xs gap-2 cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  Edit Class Label
+                <DropdownMenuItem onClick={() => { setIsEditing(true); setEditName(classroom.name) }} className="gap-2 cursor-pointer">
+                  <Edit3 className="size-4" /> Rename classroom
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
-                    const link = `${window.location.origin}/join/${classroom.invite_code}`
-                    navigator.clipboard.writeText(link)
+                    navigator.clipboard.writeText(`${window.location.origin}/join/${classroom.invite_code}`)
                     toast.success('Join link copied!')
                   }}
-                  className="text-xs gap-2 cursor-pointer"
+                  className="gap-2 cursor-pointer"
                 >
-                  <Link className="w-3.5 h-3.5" />
-                  Share Link
+                  <Link className="size-4" /> Copy join link
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
         </div>
 
-        {/* Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 border-b border-border">
-          {tabs.map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest relative whitespace-nowrap cursor-pointer ${
-                activeTab === tab
-                  ? 'text-foreground border-b-2 border-ink font-bold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
+        <Tabs value={activeTab} onChange={setActiveTab} tabs={tabs} />
 
         {/* Overview Tab */}
         {activeTab === 'Overview' && (
@@ -413,39 +376,25 @@ const ClassroomDetail = () => {
                 ...(classroom?.quizzes_enabled ?? true ? [{ label: 'Quizzes', icon: HelpCircle, count: quizzes.length, tab: 'Quizzes' }] : []),
                 { label: 'Students', icon: Users, count: students.length, tab: 'Students' },
               ].map((item) => (
-                <div
-                  key={item.label}
-                  className="border-l-2 p-5 flex flex-col justify-between h-[120px] transition-all duration-300 bg-card border-ink border-t border-r border-b border-border"
-                >
+                <Card key={item.label} className="flex h-32 flex-col justify-between p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-2xs  uppercase tracking-widest text-muted-foreground">
-                      {item.label}
-                    </span>
-                    <span className="p-1.5 border bg-surface border-border">
-                      <item.icon className="w-3.5 h-3.5" />
-                    </span>
+                    <span className="text-sm font-medium text-muted-foreground">{item.label}</span>
+                    <span className="rounded-lg bg-primary/10 p-1.5 text-brand"><item.icon className="size-4" /></span>
                   </div>
-                  <div className="flex items-end justify-between mt-2">
-                    <span className="text-4xl font-serif font-semibold  text-foreground">
-                      {item.count}
-                    </span>
-                    <button
-                      onClick={() => setActiveTab(item.tab)}
-                      className="text-xs font-bold uppercase tracking-widest hover:underline text-foreground"
-                    >
-                      Inspect →
-                    </button>
+                  <div className="flex items-end justify-between">
+                    <span className="font-serif text-4xl font-semibold text-foreground">{item.count}</span>
+                    <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setActiveTab(item.tab)}>View →</Button>
                   </div>
-                </div>
+                </Card>
               ))}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
               {/* Activity Timeline */}
               <div className="lg:col-span-2 border rounded-2xl p-6 bg-surface/40 border-border">
-                <h3 className="text-lg font-bold font-sans tracking-tight mb-6 flex items-center gap-2 text-foreground">
-                  Recent Activity
-                </h3>
+                <h2 className="mb-6 flex items-center gap-2 font-serif text-xl font-semibold text-foreground">
+                  Recent activity
+                </h2>
                 <div className="space-y-6 relative before:absolute before:inset-y-1 before:left-[19px] before:w-0.5 before:bg-border">
                   {resources.length === 0 && announcements.length === 0 && quizzes.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-8">No activity yet. Start by adding resources or posting announcements.</p>
@@ -458,21 +407,21 @@ const ClassroomDetail = () => {
                           </span>
                           <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-emerald-500">Resource Uploaded</span>
+                              <span className="text-xs  font-semibold text-brand">Resource Uploaded</span>
                               <span className="text-2xs  text-muted-foreground">{res.created_at ? new Date(res.created_at).toLocaleDateString() : 'Recently'}</span>
                             </div>
-                            <p className="text-sm font-sans font-medium line-clamp-1 text-foreground">"{res.filename}" was compiled to classroom folders.</p>
+                            <p className="text-sm font-sans font-medium line-clamp-1 text-foreground">{res.filename} was added to the classroom.</p>
                           </div>
                         </div>
                       ))}
                       {announcements.slice(0, 1).map((ann) => (
                         <div key={ann.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-amber-500 z-10">
+                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-brand z-10">
                             <Megaphone className="w-3.5 h-3.5" />
                           </span>
                           <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-violet-500">Announcement</span>
+                              <span className="text-xs  font-semibold text-brand">Announcement</span>
                               <span className="text-2xs  text-muted-foreground">{ann.created_at ? new Date(ann.created_at).toLocaleDateString() : ''}</span>
                             </div>
                             <p className="text-sm font-sans line-clamp-2 text-foreground">{ann.content}</p>
@@ -481,12 +430,12 @@ const ClassroomDetail = () => {
                       ))}
                       {quizzes.slice(0, 1).map((quiz) => (
                         <div key={quiz.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-teal-500 z-10">
+                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-brand z-10">
                             <CheckSquare className="w-3.5 h-3.5" />
                           </span>
                           <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-teal-400">Quiz Published</span>
+                              <span className="text-xs  font-semibold text-brand">Quiz Published</span>
                               <span className="text-2xs  text-muted-foreground">{quiz.created_at ? new Date(quiz.created_at).toLocaleDateString() : ''}</span>
                             </div>
                             <p className="text-sm font-sans line-clamp-1 text-foreground">"{quiz.title}" is now active with {quiz.question_count || 0} questions.</p>
@@ -501,7 +450,7 @@ const ClassroomDetail = () => {
               {/* Faculty: visible to students and teachers */}
               {(classroom.faculty?.length ?? 0) > 0 && (
                 <div className="border rounded-2xl p-6 bg-surface/40 border-border h-fit">
-                  <h3 className="text-lg font-bold font-sans tracking-tight mb-4 text-foreground">Faculty</h3>
+                  <h2 className="mb-4 font-serif text-xl font-semibold text-foreground">Faculty</h2>
                   <ul className="space-y-3">
                     {classroom.faculty.map((t) => (
                       <li key={t.id} className="flex items-center gap-3">
@@ -567,59 +516,53 @@ const ClassroomDetail = () => {
             {isTeacher && (
               <form
                 onSubmit={handlePostAnnouncement}
-                className="border rounded-xl p-5 space-y-4 bg-card border-border"
+                className="space-y-4 rounded-xl border border-border bg-card p-5"
               >
-                <h4 className="text-sm font-bold font-sans tracking-tight">Post New Announcement</h4>
-                <textarea
-                  className="w-full h-24 p-3 rounded-lg border text-sm focus:outline-none bg-surface border-input text-soft placeholder:text-muted-foreground focus:border-primary"
+                <h2 className="font-serif text-xl font-semibold text-foreground">Post an announcement</h2>
+                <Textarea
+                  className="h-24"
                   placeholder="What would you like to share with your students today?"
+                  aria-label="Announcement"
                   value={announcementMsg}
                   onChange={(e) => setAnnouncementMsg(e.target.value)}
                 />
                 <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={announcementPosting || !announcementMsg.trim()}
-                    className="py-2 px-4 text-xs font-semibold rounded-lg text-white cursor-pointer transition-colors bg-primary hover:bg-[#32533c] disabled:bg-border"
-                  >
-                    {announcementPosting ? 'Posting...' : 'Publish Announcement'}
-                  </button>
+                  <Button type="submit" disabled={announcementPosting || !announcementMsg.trim()}>
+                    {announcementPosting ? 'Posting…' : 'Publish'}
+                  </Button>
                 </div>
               </form>
             )}
 
             <div className="space-y-4">
               {announcements.length === 0 ? (
-                <p className="text-sm text-muted-foreground  text-center py-6">No announcements shared yet.</p>
+                <EmptyState icon={Megaphone} title="No announcements yet" description={isTeacher ? 'Post one above to keep your students in the loop.' : 'Your teacher has not posted anything yet.'} />
               ) : (
                 announcements.map((ann) => (
-                  <div key={ann.id} className="border rounded-xl p-5 bg-card border-border">
+                  <Card key={ann.id} className="p-5">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center font-bold text-xs text-indigo-700">
-                          {(ann.teacher_name || 'T').charAt(0)}
+                        <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-brand">
+                          {(ann.teacher_name || 'T').charAt(0).toUpperCase()}
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <h4 className="font-bold text-xs leading-none">{ann.teacher_name || 'Teacher'}</h4>
-                            <span className="px-1.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-amber-100 text-amber-700 leading-none">Instructor</span>
+                            <h3 className="text-sm font-medium text-foreground">{ann.teacher_name || 'Teacher'}</h3>
+                            <Badge variant="secondary">Instructor</Badge>
                           </div>
-                          <span className="text-3xs  text-muted-foreground leading-none mt-0.5 block">
+                          <span className="text-2xs  text-muted-foreground leading-none mt-0.5 block">
                             {ann.created_at ? new Date(ann.created_at).toLocaleDateString() : ''}
                           </span>
                         </div>
                       </div>
                       {isTeacher && (
-                        <button
-                          onClick={() => handleDeleteAnnouncement(ann.id)}
-                          className="p-1.5 text-muted-foreground hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <Button variant="ghost" size="icon-sm" aria-label="Delete announcement" className="hover:text-destructive" onClick={() => handleDeleteAnnouncement(ann.id)}>
+                          <Trash2 />
+                        </Button>
                       )}
                     </div>
-                    <p className="text-sm leading-relaxed">{ann.content}</p>
-                  </div>
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap">{ann.content}</p>
+                  </Card>
                 ))
               )}
             </div>
@@ -632,36 +575,19 @@ const ClassroomDetail = () => {
             {isTeacher && (
               <form
                 onSubmit={handleInviteStudent}
-                className="border rounded-xl p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end bg-card border-border"
+                className="grid grid-cols-1 items-end gap-4 rounded-xl border border-border bg-card p-5 sm:grid-cols-3"
               >
-                <div className="space-y-1.5">
-                  <label className="text-2xs  text-muted-foreground block">Student Name</label>
-                  <input
-                    type="text"
-                    className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-surface border-input"
-                    placeholder="e.g. Alishba Khan"
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                  />
+                <div>
+                  <Label htmlFor="student-name">Student name</Label>
+                  <Input id="student-name" placeholder="e.g. Alishba Khan" value={studentName} onChange={(e) => setStudentName(e.target.value)} />
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-2xs  text-muted-foreground block">Student Email</label>
-                  <input
-                    type="email"
-                    className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-surface border-input"
-                    placeholder="e.g. khan@student.com"
-                    value={studentEmail}
-                    onChange={(e) => setStudentEmail(e.target.value)}
-                    required
-                  />
+                <div>
+                  <Label htmlFor="student-email">Student email</Label>
+                  <Input id="student-email" type="email" placeholder="e.g. khan@student.com" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} required />
                 </div>
-                <button
-                  type="submit"
-                  disabled={inviteLoading || !studentEmail.trim()}
-                  className="w-full py-2 px-4 text-xs font-semibold rounded-lg text-white cursor-pointer transition-colors bg-primary hover:bg-[#32533c] disabled:bg-border"
-                >
-                  {inviteLoading ? 'Inviting...' : 'Add Student'}
-                </button>
+                <Button type="submit" disabled={inviteLoading || !studentEmail.trim()}>
+                  {inviteLoading ? 'Inviting…' : 'Add student'}
+                </Button>
               </form>
             )}
 
@@ -673,7 +599,7 @@ const ClassroomDetail = () => {
                     Pending Requests ({pendingStudents.length})
                   </span>
                 </div>
-                <div className="divide-y divide-zinc-100">
+                <div className="divide-y divide-border">
                   {pendingStudents.map((student) => (
                     <div key={student.id} className="px-4 py-3 flex items-center justify-between bg-card">
                       <div className="flex items-center gap-3">
@@ -686,20 +612,8 @@ const ClassroomDetail = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleApproveStudent(student.id)}
-                          disabled={actionLoading === student.id}
-                          className="px-3 py-1.5 text-2xs font-bold uppercase tracking-wider rounded-lg text-white bg-primary hover:bg-[#3d6b4c] transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                          {actionLoading === student.id ? '...' : 'Approve'}
-                        </button>
-                        <button
-                          onClick={() => handleRejectStudent(student.id)}
-                          disabled={actionLoading === student.id}
-                          className="px-3 py-1.5 text-2xs font-bold uppercase tracking-wider rounded-lg text-muted-foreground bg-card border border-border hover:bg-red-50 hover:text-red-500 hover:border-red-200 transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                          {actionLoading === student.id ? '...' : 'Reject'}
-                        </button>
+                        <Button size="sm" onClick={() => handleApproveStudent(student.id)} disabled={actionLoading === student.id}>Approve</Button>
+                        <Button size="sm" variant="outline" onClick={() => handleRejectStudent(student.id)} disabled={actionLoading === student.id}>Reject</Button>
                       </div>
                     </div>
                   ))}
@@ -716,7 +630,7 @@ const ClassroomDetail = () => {
                     <th className="py-3 px-4">Joined</th>
                   </tr>
                 </thead>
-                <tbody className="text-xs divide-y divide-zinc-100">
+                <tbody className="text-xs divide-y divide-border">
                   {students.length === 0 ? (
                     <tr>
                       <td colSpan={3} className="py-6 text-center text-muted-foreground ">No students enrolled yet.</td>

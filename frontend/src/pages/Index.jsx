@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { resetAllStores } from "@/lib/resetStores";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -123,13 +125,13 @@ export default () => {
                 <label className="text-soft text-sm font-medium block mb-1.5">
                   {isLogin ? "Username or email" : "Username"}
                 </label>
-                <input
+                <Input
                   placeholder={isLogin ? "Enter your username or email" : "Enter your username"}
                   value={formData.username}
                   onChange={(e) =>
                     setFormData({ ...formData, username: e.target.value })
                   }
-                  className="w-full text-foreground bg-card text-sm py-2.5 px-3.5 rounded-xl border border-input outline-none placeholder:text-subtle transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/15 hover:border-line-strong"
+                  className="h-11"
                 />
               </div>
 
@@ -139,13 +141,13 @@ export default () => {
                     <label className="text-soft text-sm font-medium block mb-1.5">
                       Email
                     </label>
-                    <input
+                    <Input
                       placeholder="you@example.com"
                       value={formData.email}
                       onChange={(e) =>
                         setFormData({ ...formData, email: e.target.value })
                       }
-                      className="w-full text-foreground bg-card text-sm py-2.5 px-3.5 rounded-xl border border-input outline-none placeholder:text-subtle transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/15 hover:border-line-strong"
+                      className="h-11"
                     />
                   </div>
 
@@ -214,51 +216,20 @@ export default () => {
                     </Link>
                   )}
                 </div>
-                <input
+                <Input
                   type="password"
                   placeholder="Enter your password"
                   value={formData.password}
                   onChange={(e) =>
                     setFormData({ ...formData, password: e.target.value })
                   }
-                  className="w-full text-foreground bg-card text-sm py-2.5 px-3.5 rounded-xl border border-input outline-none placeholder:text-subtle transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/15 hover:border-line-strong"
+                  className="h-11"
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-primary text-white text-sm font-semibold py-2.5 rounded-xl border-0 cursor-pointer transition-all duration-200 disabled:opacity-50 hover:bg-[#3d6b4c] hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] mt-1"
-              >
-                {loading ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg
-                      className="animate-spin h-4 w-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                      />
-                    </svg>
-                    Processing...
-                  </span>
-                ) : isLogin ? (
-                  "Sign In"
-                ) : (
-                  "Create Account"
-                )}
-              </button>
+              <Button type="submit" size="lg" disabled={loading} className="mt-1 w-full">
+                {loading ? "Processing…" : isLogin ? "Sign In" : "Create Account"}
+              </Button>
             </form>
 
             <div className="flex items-center justify-center gap-1.5 mt-6">
@@ -270,7 +241,7 @@ export default () => {
               <button
                 type="button"
                 onClick={toggleMode}
-                className="text-brand text-sm font-semibold bg-none border-0 cursor-pointer hover:text-brand transition-colors p-0"
+                className="cursor-pointer text-sm font-semibold text-brand hover:underline"
               >
                 {isLogin ? "Register" : "Sign In"}
               </button>
