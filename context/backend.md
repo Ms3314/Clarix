@@ -5,10 +5,9 @@ FastAPI app `Clarix API v1.0.0` in `backend/main.py`. Launch from the **repo roo
 ## main.py
 
 - Loads `backend/.env`, builds the app, adds a **custom `BaseHTTPMiddleware` named `CORSMiddleware`** (not Starlette's) that echoes whatever `Origin` it receives (or `*`) with `Allow-Credentials: true`; `OPTIONS` is answered with a bare 200. Effectively allow-all (see security notes).
-- Includes routers in this order: `auth`, `classroom`, `resources`, `quiz`, `flashcard`, `announcements`, `profile`.
+- Includes routers in this order: `auth`, `classroom`, `resources`, `quiz`, `announcements`, `profile`.
 - `GET /` and `GET /health` - liveness.
 - `GET /teacher/resources` (teacher only) - every resource across classrooms the teacher **owns** (not co-taught), with classroom name. Used by the Dashboard.
-- `WS /ws/{room}/{username}` - in-memory room chat (`ConnectionManager`); **no auth, no persistence, not used by the frontend**.
 - `startup` hook (`@app.on_event("startup")`) - `create_all` + the ad-hoc migrations and bucket creation described in [data-model.md](data-model.md).
 
 ## Auth (`auth.py`, prefix `/auth`)
@@ -34,7 +33,7 @@ Teacher checks here use `_is_teacher_or_co_teacher` unless noted.
 | `GET /` | any | teacher: owned + co-taught; student: approved enrollments. Includes `student_count`, `teacher_name`, `teacher_profile_picture`, flags |
 | `GET /info/{invite_code}` | **public** | preview for the join page (no auth); returns flags, teacher + co-teachers, student_count |
 | `GET /{id}` | owner / co-teacher / approved student | detail + counts + co-teachers (no role check for other roles) |
-| `PUT /{id}` | owner / co-teacher | full replace of editable fields incl. the 4 feature flags (omitted fields reset to defaults) |
+| `PUT /{id}` | owner / co-teacher | full replace of editable fields incl. the 4 feature flags (omitted fields reset to defaults, except `syllabus`, which is kept when omitted) |
 | `DELETE /{id}` | owner only | ORM cascade only (not Chroma/Supabase); **no frontend caller** |
 | `POST /{id}/invite` | owner / co-teacher | by student email; enrolls immediately as `approved`; 400 if already enrolled in any status |
 | `GET /{id}/students` | teachers (owner/co) / approved students | approved only |
@@ -70,18 +69,21 @@ Chat sessions are private per user (`ChatSession.user_id`); `title` is LLM-gener
 | `GET /{id}/quizzes/{qid}` | owner / approved student | students get `correct_answer: null`; questions come from the relationship (no explicit ORDER BY) |
 | `PUT /{id}/quizzes/{qid}` | owner | title/description; if `questions` given, **delete all + recreate** |
 | `DELETE /{id}/quizzes/{qid}` | owner | deletes questions, attempts, quiz |
-| `POST /{id}/quizzes/generate` | owner | body `{title, topic, difficulty='medium', num_questions=5}` -> LLM -> saved as `is_ai_generated` quiz with `order = index+1` |
+| `POST /{id}/quizzes/generate` | owner | body `{title, topic, difficulty='medium', num_questions=5 (1-20), include_past_papers=false}` -> retrieve notes -> LLM -> checks -> saved as `is_ai_generated` quiz with `order = index+1`; returns `question_count` and `requested_count`. 422 with a reason when there are no notes or they don't cover the topic, 503 on model failure; no quiz is saved in either case |
 | `POST /{id}/quizzes/{qid}/attempt` | student (approved) | `{answers:[int]}`; **one attempt per student**; score = % correct by position (questions ordered by `order`); response is score + counts only, no per-question review |
 | `GET /{id}/quizzes/{qid}/attempts` | owner | list of attempts (does not verify the quiz belongs to the classroom) |
 | `GET /{id}/quizzes/{qid}/leaderboard` | **any teacher** | ranked by score desc, ties by DB order; only checks the quiz belongs to `classroom_id`, not that the caller owns it |
 
-`quiz_ai.generate_quiz(topic, difficulty, num_questions)` prompts Ollama (`OLLAMA_MODEL`, default `qwen3.5:latest`, temp 0.7) for a JSON array of `{question, options[4], correct_answer}`,
-strips everything up to `</think>` if a `<think>` block is present, then `json.loads` - no fence stripping, schema validation, bounds check on `num_questions`, or retry (malformed output -> 500).
-Quizzes are generated **from a topic string only**, not from the classroom's indexed documents.
+AI quizzes are grounded in the classroom's notes (`quiz_ai.py`). Past-paper question chunks are never the source unless `include_past_papers` is true (then they are cited as `file (past paper, year, Qn)`); the 4 closest past-paper questions are always passed to the writer as style hints only (`retrieve_exam_hints`):
+- `retrieve_notes` runs the topic through `rag_service.query_resources`, excluding past-paper question chunks, with `k = 2 x num_questions` between 5 and 20.
+- `generate_questions` asks the tutor model (`deepseek/deepseek-v4-flash` via OpenRouter, temp 0.7, low reasoning, 8000 max tokens) for JSON with `question, options[4], correct_answer, explanation, source_quote`, or no questions and a `reason`. It tries up to 3 times on blank or malformed replies.
+- `validate_questions` drops any question that is malformed, duplicated, or whose `source_quote` isn't literally in a retrieved chunk (punctuation, case and PDF line-break hyphens are ignored). It takes `source_name`/`source_page` from the matching chunk and shuffles the options.
+- `check_answers` then sends all surviving questions in one call to a second model (`openai/gpt-oss-120b` via OpenRouter live, override with `QUIZ_CHECK_MODEL`; temp 0). It sees each question, options and source quote but not the answer key, and must pick from the passage alone. Questions where it disagrees, answers null or leaves no entry are dropped. After 3 unusable replies or a provider error the request returns 503 and saves nothing.
+- These checks catch a key the passage contradicts, not weak questions, a wrong answer both models share, or distractors that are also right. The planned eval measures those and any good questions wrongly dropped (see [evals.md](evals.md)).
+- `explanation` and `source_*` are stored on `QuizQuestion`, returned to teachers only (the quote can give away the answer), and kept through edits. Editing a question's text does not update its source.
 
-## Flashcards (`flashcard.py`) and announcements (`announcements.py`)
+## Announcements (`announcements.py`)
 
-- Flashcards: `POST/GET /{id}/flashcards`, `PUT/DELETE /{id}/flashcards/{fid}` - owner writes, owner/approved student reads. **No frontend uses it.** Uses `Depends(SessionLocal)` as its DB dependency (a fresh session per request that is never closed).
 - Announcements: `GET /{id}/announcements` (owner / approved student), `POST` (owner), `DELETE /{id}/announcements/{aid}` (owner).
 
 ## Profile (`profile.py`, prefix `/profile`)

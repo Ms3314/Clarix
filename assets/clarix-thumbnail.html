@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;background:#faf8f6;font-family:Inter,system-ui,sans-serif;color:#1c1b1a;position:relative;overflow:hidden}
+.blob{position:absolute;right:-140px;top:-160px;width:560px;height:560px;border-radius:50%;background:#4a7c59;opacity:.10}
+.blob2{position:absolute;right:120px;bottom:-220px;width:420px;height:420px;border-radius:50%;background:#4a7c59;opacity:.06}
+.left{position:absolute;left:80px;top:70px;width:620px}
+.tag{display:inline-block;font-size:15px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#4a7c59;border:1.5px solid #4a7c59;border-radius:99px;padding:7px 16px}
+h1{font-family:'Playfair Display',Georgia,serif;font-size:112px;font-weight:700;line-height:1;margin-top:34px;letter-spacing:-.02em}
+h2{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:500;font-size:38px;margin-top:22px;color:#4a7c59;line-height:1.2}
+p{font-size:22px;line-height:1.5;color:#6b6a68;margin-top:26px;max-width:540px}
+.stack{position:absolute;left:80px;bottom:58px;font-size:17px;font-weight:500;color:#6b6a68;letter-spacing:.02em}
+.stack b{color:#1c1b1a;font-weight:600}
+.card{position:absolute;right:80px;top:96px;width:370px;background:#fff;border-radius:22px;box-shadow:0 20px 60px rgba(28,27,26,.12);padding:26px;border:1px solid #eee8e1}
+.q{font-size:15px;color:#6b6a68;font-weight:500;margin-bottom:14px}
+.bubble{border-radius:16px;padding:14px 16px;font-size:17px;line-height:1.4;margin-bottom:12px}
+.u{background:#f5f1ec;margin-left:50px}
+.a{background:#4a7c59;color:#fff}
+.src{display:flex;align-items:center;gap:8px;font-size:13px;color:#4a7c59;font-weight:600;margin-top:4px}
+.src i{width:8px;height:8px;border-radius:50%;background:#4a7c59;display:inline-block}
+.metric{position:absolute;right:80px;bottom:58px;width:370px;background:#1c1b1a;color:#faf8f6;border-radius:18px;padding:20px 26px}
+.metric .n{font-family:'Playfair Display',Georgia,serif;font-size:44px;font-weight:700;line-height:1}
+.metric .n span{color:#8fc19e}
+.metric .l{font-size:14px;color:#b9b6b2;margin-top:8px}
+</style></head><body>
+<div class="blob"></div><div class="blob2"></div>
+<div class="left">
+<span class="tag">AI classroom companion</span>
+<h1>Clarix</h1>
+<h2>Where teachers teach,<br>and AI amplifies.</h2>
+<p>Upload your notes, textbooks and past papers. Students get a tutor that answers from your material.</p>
+</div>
+<div class="stack"><b>RAG</b> · FastAPI · React · Chroma · OCR for scanned PDFs</div>
+<div class="card">
+<div class="q">Operating Systems · Class chat</div>
+<div class="bubble u">Why does a context switch cost so much?</div>
+<div class="bubble a">It saves and restores registers, flushes cached state, and the new process starts cold…</div>
+<div class="src"><i></i>From your notes, page 31</div>
+</div>
+<div class="metric"><div class="n">0.55 <span>→ 0.77</span></div><div class="l">Retrieval Hit@5 after tuning · dev split</div></div>
+</body></html>

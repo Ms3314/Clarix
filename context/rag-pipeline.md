@@ -14,51 +14,52 @@ There are **two code paths in the repo**. Only path A is used by the web app; pa
    each falls back to the other if it yields no pages. Output: `[{page, text, source, type: 'text'|'ocr'}]`.
 3. Chunking by `resource_type`:
    - `pyq` -> `qp_chunker.smart_chunk_question_paper` (one `Document` per *question*). Regex pass: question starts like `Q1.` / `1)` / `1 `, `Section A` / `Part B` headers, marks like `(5 marks)` / `[5M]`.
-     If fewer than 2 questions are found it falls back to an Ollama LLM parser over the first 6000 chars (temp 0, strips ```json fences, returns `[]` on any failure).
+     There is no LLM fallback: text the regexes can't split stays in few chunks, possibly one large chunk, which searches poorly.
      Metadata: header-derived `subject, year, exam_type` (year = first `20xx` in the first 500 chars; subject = first plain-letter line among the first 6; either can be `None`),
      `chunk_type='question'`, `question_number, marks, answer_type` ('short' if marks <= 5, else 'long'; with no marks: section A -> short, other sections -> long; else 'unknown'), `section`, plus `classroom_id, resource_id, source`.
-   - `notes` / `other` -> `chunker.create_langchain_documents` (500-char windows, 50 overlap; the window is cut after the last occurrence of the first separator type present in `\n\n`, `\n`, `. `, `? `, `! `, `, `).
+   - `notes` / `other` -> `text_clean.strip_headers_footers`, then `chunker.create_langchain_documents` (1000-char windows, 100 overlap; the window is cut after the last occurrence of the first separator type present in `\n\n`, `\n`, `. `, `? `, `! `, `, `).
      Metadata: `page, chunk_index, source, type`, then `classroom_id, resource_id, source, chunk_type` (`'note'` for notes, the resource type otherwise).
      Quirk (verified): the search takes the first separator *type* found anywhere in the window, even in its first 50 characters, which can yield a tiny chunk and moves the next window start backwards (e.g. `"Intro\n\n" + long text` gives a 5-char first chunk and an empty one that is filtered out).
-4. `vectorstore.add_documents(documents)` - no explicit ids, so re-indexing the same file creates duplicates.
-5. The upload router sets `Resource.indexed/indexed_at`. `index_resource` returns `False` (never raises) on any failure, so a failed index just leaves `indexed = false`; there is no retry/re-index endpoint.
+   These settings match the retrieval eval's pick. `source` metadata is the upload's filename (`source_name`).
+4. `vectorstore.add_documents` in batches of 256 - no explicit ids, so re-indexing the same file without deleting first creates duplicates.
+5. The upload router sets `Resource.indexed/indexed_at`. `index_resource` returns `False` (never raises) on any failure, so a failed index just leaves `indexed = false`; there is no retry/re-index endpoint. `python3 -m backend.reindex_resources [--classroom ID] [--run]` re-indexes from the stored file URLs, deleting each resource's vectors first. Without `--run` it only prints an embedding cost estimate.
 
 `index_resource_from_url`, `index_question_paper`, `index_question_paper_from_url`, `find_related_notes`, `find_similar_questions` exist in `rag_service.py` but **no router calls them**.
 
 ### Vector store
 
 `get_vectorstore(classroom_id)` -> `chromadb.CloudClient(CHROMA_API_KEY, CHROMA_TENANT, CHROMA_DATABASE)` (tenant/database default to `"default"`) wrapped by `langchain_chroma.Chroma`,
-collection name **`classroom_<invite_code>`** (invite code looked up from the DB on every call; falls back to the numeric id). Embeddings: `OllamaEmbeddings(model="nomic-embed-text-v2-moe:latest")` (hard-coded).
+collection name **`classroom_v2_<invite_code>`** (invite code looked up from the DB on every call; falls back to the numeric id). Embeddings: OpenAI `text-embedding-3-large` (`OPENAI_API_KEY`). Older `classroom_<invite_code>` collections hold nomic vectors, are no longer read, and are not deleted.
 A new Chroma client/collection handle is built on every call (no caching).
 Deleting a resource removes its vectors via `_collection.delete(where={"resource_id": id})`; deleting a classroom does not clean Chroma.
 
 ### Querying / answering
 
-`query_resources(query, classroom_id, k=4, chunk_type?, answer_type?, year?)` -> `similarity_search` with an optional metadata `filter` (returns `[]` on any error, including Chroma/Ollama being down).
+`query_resources(query, classroom_id, k=5, chunk_type?, answer_type?, year?)` -> `similarity_search` with an optional metadata `filter` (returns `[]` on any error, including Chroma/OpenAI being down).
 `generate_rag_response(query, classroom_id, conversation_history)`:
-no hits -> canned "No relevant information found..." message; otherwise `format_context` (source, page, OCR flag, text for each hit) is stuffed into a system prompt
-("helpful teaching assistant... use the context... markdown formatting... say so if the answer is not in the context... refuse unrelated questions"), prior chat turns are appended,
-and `ChatOllama(model=$OLLAMA_MODEL or "qwen3.5:latest", temperature=0.7)` answers. On LLM error it returns the raw context text to the user.
-The prompt does **not** ask for citations; `<think>` blocks from the model are not stripped here (they are in `quiz_ai.py`). No similarity threshold, reranker, streaming or query rewriting.
-`generate_conversation_title(query)` -> 3-6 word title via the same model (temp 0.3), truncated to 60 chars, falling back to the first 50 chars of the query.
+no hits -> canned "No relevant information found..." message; otherwise `format_context` (source, page, OCR flag, text for each hit) and the classroom's syllabus fill `TUTOR_SYSTEM_PROMPT` (prompt v3 from the generator eval; `evals/generate_answers.py` imports it), prior chat turns are appended,
+and `deepseek/deepseek-v4-flash` answers through OpenRouter (`OPENROUTER_API_KEY`, override with `TUTOR_MODEL`; temperature 0.7, low reasoning, 6000 max tokens, up to 3 attempts on a blank answer). On LLM error or repeated blanks it returns a short "unavailable" message.
+A classroom with no syllabus uses its name, subject and description as the syllabus; that fallback was not evaluated. The prompt declines specific named methods that are missing from the notes, by decision.
+The prompt does **not** ask for citations. `<think>` blocks are stripped. No similarity threshold, reranker, streaming or query rewriting. Retrieval uses only the latest message, and the full chat history is resent every turn, so long chats cost more. The evals cover single turns only.
+`generate_conversation_title(query)` -> the first 50 chars of the query.
 
-Known weakness for any citation/eval work: chunk metadata `source` is the **temporary file path** used during indexing, not the filename/URL;
-`resource_id` + `page` are the reliable provenance fields (`page` is absent on `pyq` question chunks).
+For citation work, `resource_id` + `page` are the reliable provenance fields (`page` is absent on `pyq` question chunks); `source` is the filename.
 
 ## B. Library path - `backend/rag_pipeline/indexing/` (LangGraph) - UNUSED
 
-Files: `graph.py`, `pipeline.py`, `nodes.py`, `state.py`, `chroma_client.py`, `embedder.py`. No entrypoint calls them any more.
+Files: `graph.py`, `pipeline.py`, `nodes.py`, `state.py`, `chroma_client.py`. No entrypoint calls them any more.
 `pipeline.py` compiles a LangGraph `StateGraph(PipelineState)`: `detect -> extract -> chunk -> index -> END` (`graph.py` builds an identical second copy). `index_pdf(path)` runs it; `search_similar(query)` does a Chroma similarity search.
 It indexes into a single global collection **`clarix_docs`** (hard-coded; the `collection_name` argument is ignored by the nodes) with ids `{pdf_stem}_chunk_{i}` (idempotent), only handles notes-style chunking (no PYQ), and uses
-`HuggingFaceEmbeddings("all-MiniLM-L6-v2")` from `chroma_client.py` - a *different* embedding model from path A. `langchain-huggingface` is **not in requirements.txt** and is not installed in the local venv, so `chroma_client.py` would fail on import; `embedder.py` (Ollama, `nomic-embed-text-v2-moe`) is also unused.
+`HuggingFaceEmbeddings("all-MiniLM-L6-v2")` from `chroma_client.py` - a *different* embedding model from path A. `langchain-huggingface` is **not in requirements.txt** and is not installed in the local venv, so `chroma_client.py` would fail on import.
 
-What *is* still used from this package: `detector.py`, `extractors.py`, `chunker.py`, `qp_chunker.py` (imported by `rag_service.py`), and `extractors.py` / `chunker.py` are also imported by `evals/`.
+What *is* still used from this package: `detector.py`, `extractors.py`, `chunker.py`, `text_clean.py`, `qp_chunker.py` (imported by `rag_service.py`), and `extractors.py` / `chunker.py` / `text_clean.py` are also imported by `evals/`.
 Side effect: importing any module under `backend.rag_pipeline.indexing` first runs `backend/rag_pipeline/__init__.py` -> `indexing/__init__.py`, which imports `pipeline.py` and **compiles the LangGraph graph at import time**, so `langgraph` stays a runtime dependency of the app even though the graph is never invoked.
 Older docs described this graph as the integrated pipeline; in reality `rag_service.py` re-implements the four steps inline.
 
 ## System dependencies
 
-Tesseract OCR binary and poppler (for `pdf2image`) must be installed on the host; Ollama must be running with the chat and embedding models pulled
-(`ollama pull qwen3.5`, `ollama pull nomic-embed-text-v2-moe`); Chroma Cloud credentials in `backend/.env`.
-`rag_service.py` and `quiz_ai.py` call **Ollama** (chat + embeddings); the earlier Groq + HuggingFace-MiniLM implementation (last seen at commit `51f9eda`) is gone from the code, although `groq` is still installed in the local venv.
-Collections built with MiniLM embeddings are incompatible with the Ollama embedding model (different vector dimensions) - re-index existing classrooms after switching.
+Tesseract OCR binary and poppler (for `pdf2image`) must be installed on the host; Chroma Cloud credentials, `OPENAI_API_KEY` and `OPENROUTER_API_KEY` in `backend/.env` or the root `.env`.
+The app needs no local model server. `langchain-ollama` stays in requirements only for eval baselines.
+Quiz generation uses the same retrieval and model as the tutor, with its own prompt (see [backend.md](backend.md)).
+The earlier Groq + HuggingFace-MiniLM implementation (last seen at commit `51f9eda`) is gone from the code, although `groq` is still installed in the local venv.
+Collections are tied to their embedding model (different vector dimensions): after switching, change the collection prefix and run `backend.reindex_resources`.
