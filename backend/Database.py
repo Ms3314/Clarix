@@ -9,6 +9,12 @@ SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL")
 if not SQLALCHEMY_DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set (use the Supabase Postgres connection string)")
 
+# We ship psycopg2 only. Accept postgres://, postgresql:// and postgresql+psycopg:// strings (what some dashboards hand out).
+for _prefix in ("postgres://", "postgresql://", "postgresql+psycopg://"):
+    if SQLALCHEMY_DATABASE_URL.startswith(_prefix):
+        SQLALCHEMY_DATABASE_URL = "postgresql+psycopg2://" + SQLALCHEMY_DATABASE_URL[len(_prefix):]
+        break
+
 _engine_options = {}
 if not SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
     _engine_options["pool_pre_ping"] = True   # drop connections the database has closed
