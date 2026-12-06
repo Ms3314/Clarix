@@ -1,11 +1,11 @@
 # Design System
 
-Keep this file in sync with `frontend/src/index.css` and `frontend/src/components/ui/`. The direction is fixed: warm editorial look, sage-green accent, Playfair Display for display headings, Inter for everything else, light and dark themes.
+Keep this file in sync with `frontend/src/index.css` and `frontend/src/components/ui/`. The direction is fixed: warm cream/charcoal look, sage-green accent, **Inter only** (no display or decorative fonts), light and dark themes.
 
 ## Tokens (`index.css`, Tailwind `@theme`)
 
 - **Colour (semantic, never raw `zinc-*`/hex in components):** `background`, `surface`, `card`, `muted`, `border`, `input`, `ring`, `foreground` (primary text), `soft` (secondary text), `muted-foreground` (tertiary text), `subtle` (disabled/decorative), `primary` (actions), `brand` (green used as text/icons), `destructive`, `ink` (high-contrast fill). Status: `success`, `warning`, `info`. Dark mode overrides the same names under `:root.dark`.
-- **Type scale:** `text-2xs` (11px, captions/labels), `text-xs`, `text-sm` (default UI), `text-base` (reading text, chat), `text-lg`, `text-xl`, `text-2xl`, `text-3xl`. No arbitrary `text-[Npx]`. Display headings use `font-serif font-semibold tracking-tight`; page titles `text-3xl`, section titles `text-xl`.
+- **Type scale:** `text-2xs` (11px, captions/labels), `text-xs`, `text-sm` (default UI), `text-base` (reading text, chat), `text-lg`, `text-xl`, `text-2xl`, `text-3xl`. No arbitrary `text-[Npx]`. Headings are Inter `font-semibold tracking-tight`; page titles `text-3xl`, section titles `text-xl`. There is no serif face; do not add `font-serif` or load another font.
 - **Radius:** `rounded-lg` for controls (buttons, inputs), `rounded-xl` for cards and panels, `rounded-2xl` for dialogs and the auth card, `rounded-full` for badges, chips and avatars.
 - **Elevation:** `shadow-card` (resting cards), `shadow-float` (hover, popovers, auth card), `shadow-xl` only for dialogs and drawers.
 - **Eyebrow labels:** `text-2xs font-semibold uppercase tracking-widest text-muted-foreground`, used sparingly (group labels), never for buttons.
@@ -22,7 +22,7 @@ Legacy: the dark theme still remaps the `zinc-*`, `emerald-*`, `amber-*`, `red-*
 | `Badge` | Status and type chips (`default`, `secondary`, `outline`, `success`, `warning`, `destructive`). |
 | `Tabs` | Tab strip (`<Tabs value onChange tabs />`). |
 | `Dialog` | Modals (Radix). |
-| `EmptyState` | Icon, serif title, description, optional action. Use instead of ad-hoc "nothing here" text. |
+| `EmptyState` | Icon, title, description, optional action. Use instead of ad-hoc "nothing here" text. |
 | `PageHeader` | Page title, description, right-aligned actions. |
 
 App-level pieces: `PageLoader` (bobbing book; `compact` and `inline` variants, says "Waking the server up" after 4 s), `LoadError` (retryable failure state; distinguishes offline, 404/403 and other errors), `AuthCard` (standalone auth screens).

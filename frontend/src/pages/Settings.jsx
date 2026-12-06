@@ -139,7 +139,7 @@ export default function SettingsPage() {
       <div className="max-w-2xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-serif font-semibold tracking-tight text-foreground mb-2">Settings</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-foreground mb-2">Settings</h1>
           <p className="text-muted-foreground">Manage your profile and account preferences</p>
         </div>
 

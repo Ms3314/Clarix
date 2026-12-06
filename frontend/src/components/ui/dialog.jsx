@@ -31,7 +31,7 @@ DialogContent.displayName = "DialogContent"
 const DialogHeader = ({ className, ...props }) => <div className={cn("mb-4 space-y-1.5", className)} {...props} />
 const DialogFooter = ({ className, ...props }) => <div className={cn("mt-6 flex justify-end gap-2", className)} {...props} />
 const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn("font-serif text-xl font-semibold text-foreground", className)} {...props} />
+  <DialogPrimitive.Title ref={ref} className={cn("text-xl font-semibold text-foreground", className)} {...props} />
 ))
 DialogTitle.displayName = "DialogTitle"
 const DialogDescription = React.forwardRef(({ className, ...props }, ref) => (

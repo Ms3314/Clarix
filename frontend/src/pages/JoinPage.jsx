@@ -89,7 +89,7 @@ export default () => {
               <Clock className="w-6 h-6 text-amber-500" />
             )}
           </div>
-          <h1 className="text-xl font-serif font-semibold text-foreground mb-2">
+          <h1 className="text-xl font-semibold text-foreground mb-2">
             {joinState === 'success' ? 'Welcome!' : 'Request Sent'}
           </h1>
           <p className="text-sm text-muted-foreground mb-6">{joinMessage}</p>
@@ -158,7 +158,7 @@ export default () => {
           <div className="p-6 sm:p-8 space-y-6">
             {/* Title & Teacher */}
             <div>
-              <h1 className="text-2xl sm:text-3xl font-serif font-semibold text-foreground leading-tight mb-3">
+              <h1 className="text-2xl sm:text-3xl font-semibold text-foreground leading-tight mb-3">
                 {classInfo.name}
               </h1>
 

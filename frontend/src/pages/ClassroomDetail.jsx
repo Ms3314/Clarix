@@ -333,12 +333,12 @@ const ClassroomDetail = () => {
             </Button>
             {isEditing ? (
               <form onSubmit={saveEditedName} className="flex items-center gap-2">
-                <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="font-serif text-lg" autoFocus aria-label="Classroom name" />
+                <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="text-lg" autoFocus aria-label="Classroom name" />
                 <Button type="submit" size="sm">Save</Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setIsEditing(false)}>Cancel</Button>
               </form>
             ) : (
-              <h1 className="truncate font-serif text-3xl font-semibold tracking-tight text-foreground">{classroom.name}</h1>
+              <h1 className="truncate text-3xl font-semibold tracking-tight text-foreground">{classroom.name}</h1>
             )}
           </div>
 
@@ -382,7 +382,7 @@ const ClassroomDetail = () => {
                     <span className="rounded-lg bg-primary/10 p-1.5 text-brand"><item.icon className="size-4" /></span>
                   </div>
                   <div className="flex items-end justify-between">
-                    <span className="font-serif text-4xl font-semibold text-foreground">{item.count}</span>
+                    <span className="text-4xl font-semibold text-foreground">{item.count}</span>
                     <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setActiveTab(item.tab)}>View →</Button>
                   </div>
                 </Card>
@@ -392,7 +392,7 @@ const ClassroomDetail = () => {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
               {/* Activity Timeline */}
               <div className="lg:col-span-2 border rounded-2xl p-6 bg-surface/40 border-border">
-                <h2 className="mb-6 flex items-center gap-2 font-serif text-xl font-semibold text-foreground">
+                <h2 className="mb-6 flex items-center gap-2 text-xl font-semibold text-foreground">
                   Recent activity
                 </h2>
                 <div className="space-y-6 relative before:absolute before:inset-y-1 before:left-[19px] before:w-0.5 before:bg-border">
@@ -450,7 +450,7 @@ const ClassroomDetail = () => {
               {/* Faculty: visible to students and teachers */}
               {(classroom.faculty?.length ?? 0) > 0 && (
                 <div className="border rounded-2xl p-6 bg-surface/40 border-border h-fit">
-                  <h2 className="mb-4 font-serif text-xl font-semibold text-foreground">Faculty</h2>
+                  <h2 className="mb-4 text-xl font-semibold text-foreground">Faculty</h2>
                   <ul className="space-y-3">
                     {classroom.faculty.map((t) => (
                       <li key={t.id} className="flex items-center gap-3">
@@ -518,7 +518,7 @@ const ClassroomDetail = () => {
                 onSubmit={handlePostAnnouncement}
                 className="space-y-4 rounded-xl border border-border bg-card p-5"
               >
-                <h2 className="font-serif text-xl font-semibold text-foreground">Post an announcement</h2>
+                <h2 className="text-xl font-semibold text-foreground">Post an announcement</h2>
                 <Textarea
                   className="h-24"
                   placeholder="What would you like to share with your students today?"

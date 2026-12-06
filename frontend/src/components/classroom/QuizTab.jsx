@@ -328,10 +328,10 @@ export default function QuizTab({ classroomId, isTeacher }) {
           <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${passed ? 'bg-emerald-100' : 'bg-red-100'}`}>
             <Trophy className={`w-8 h-8 ${passed ? 'text-emerald-600' : 'text-red-500'}`} />
           </div>
-          <h2 className="text-2xl font-serif font-bold text-foreground mb-2">
+          <h2 className="text-2xl font-bold text-foreground mb-2">
             {passed ? 'Great Job!' : 'Keep Practicing!'}
           </h2>
-          <div className="text-5xl font-bold font-serif mb-2">
+          <div className="text-5xl font-bold mb-2">
             <span className={passed ? 'text-emerald-600' : 'text-red-500'}>{Math.round(attemptResult.score)}%</span>
           </div>
           <p className="text-sm text-muted-foreground mb-6">
@@ -439,7 +439,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
                     <p className="text-2xs text-muted-foreground">{entry.attempted_at ? new Date(entry.attempted_at).toLocaleDateString() : ''}</p>
                   </div>
                   <div className="text-right">
-                    <span className={`text-lg font-bold font-serif ${entry.score >= 40 ? 'text-emerald-600' : 'text-red-500'}`}>
+                    <span className={`text-lg font-bold ${entry.score >= 40 ? 'text-emerald-600' : 'text-red-500'}`}>
                       {Math.round(entry.score)}%
                     </span>
                   </div>
@@ -466,7 +466,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
         <div className="border rounded-xl p-6 bg-card border-border">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h2 className="text-xl font-serif font-semibold text-foreground">{quizDetail.title}</h2>
+              <h2 className="text-xl font-semibold text-foreground">{quizDetail.title}</h2>
               {quizDetail.description && (
                 <p className="text-sm text-muted-foreground mt-1">{quizDetail.description}</p>
               )}

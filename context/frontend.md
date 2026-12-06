@@ -54,11 +54,11 @@ All endpoints are listed in [backend.md](backend.md).
 
 ## Styling
 
-Actual UI is a **light, warm theme** (page bg `#faf8f6`, borders `#e8e4e0`, accent green `#4a7c59`; Inter + Playfair Display from Google Fonts in `index.html`) using Tailwind utilities. Theme tokens are in `src/index.css` (`@theme`).
+Actual UI is a **light, warm theme** (page bg `#faf8f6`, borders `#e8e4e0`, accent green `#4a7c59`; Inter from Google Fonts in `index.html`) using Tailwind utilities. Theme tokens are in `src/index.css` (`@theme`).
 
 ### Typography
 
-Two families only, both via `@theme` tokens: **Inter** (`font-sans`, the default for all UI text, inherited by buttons/inputs and sonner toasts) and **Playfair Display** (`font-serif`, reserved for page-level display headings: Index hero, Dashboard greeting, classroom title, Settings/Join titles, quiz titles, 404). Section headings, labels and body copy stay Inter. Don't hard-code other font families.
+One family only: **Inter** (`font-sans`, the default for all UI text, inherited by buttons/inputs and sonner toasts). The serif display face (Playfair Display) was removed; do not add another font.
 
 ### Light / dark theme
 

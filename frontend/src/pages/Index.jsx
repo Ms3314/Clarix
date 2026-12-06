@@ -80,7 +80,7 @@ export default () => {
         />
         <div className="flex-1 flex flex-col justify-center pb-20 pl-10 relative z-10">
           <div className="flex flex-col gap-5">
-            <h1 className="text-foreground text-5xl font-serif font-semibold leading-[1.1] tracking-tight max-w-[520px]">
+            <h1 className="text-foreground text-5xl font-semibold leading-[1.1] tracking-tight max-w-[520px]">
               The Classroom of your Dreams !!
             </h1>
             <p className="text-soft text-lg leading-relaxed max-w-[460px]">

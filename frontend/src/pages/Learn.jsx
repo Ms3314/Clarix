@@ -145,7 +145,7 @@ const Learn = () => {
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-3">
           <Button variant="outline" size="icon" className="lg:hidden" onClick={() => setHistoryOpen(true)} aria-label="Conversations"><History /></Button>
-          <h1 className="mr-2 hidden font-serif text-xl font-semibold text-foreground sm:block">Learn</h1>
+          <h1 className="mr-2 hidden text-xl font-semibold text-foreground sm:block">Learn</h1>
           <Select
             aria-label="Classroom"
             wrapperClassName="max-w-[16rem]"
@@ -184,7 +184,7 @@ const Learn = () => {
           {messages.length === 0 ? (
             <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-6 py-10 text-center">
               <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-primary/10 text-brand"><Sparkles className="size-7" strokeWidth={1.75} /></div>
-              <h2 className="font-serif text-3xl font-semibold text-foreground">What are you studying?</h2>
+              <h2 className="text-3xl font-semibold text-foreground">What are you studying?</h2>
               <p className="mt-2 max-w-md text-sm text-muted-foreground">
                 Ask anything about {selectedClassroom?.name || 'your classroom'}. Answers come from its notes and past papers, with sources.
               </p>

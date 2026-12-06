@@ -197,7 +197,7 @@ const Dashboard = () => {
 
                 {/* Content */}
                 <div className="p-4">
-                  <h3 className="font-serif text-lg font-semibold leading-tight text-foreground">
+                  <h3 className="text-lg font-semibold leading-tight text-foreground">
                     {cls.name}
                   </h3>
                   <div className="flex items-center gap-2 mt-2">
@@ -255,7 +255,7 @@ const Dashboard = () => {
         {user?.role === 'teacher' && (
           <section>
             <div className="mb-4 flex items-center gap-2">
-              <h2 className="font-serif text-2xl font-semibold text-foreground">Uploaded documents</h2>
+              <h2 className="text-2xl font-semibold text-foreground">Uploaded documents</h2>
               {!resourcesLoading && <Badge variant="secondary">{resources.length}</Badge>}
             </div>
 
