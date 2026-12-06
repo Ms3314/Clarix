@@ -1,0 +1,5 @@
+# Extra packages for evals/ only (run after: pip install -r backend/requirements.txt)
+langchain-ollama>=0.2.0   # nomic baseline and local generator runs
+sentence-transformers>=2.2.0
+rank_bm25
+deepeval

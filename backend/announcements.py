@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import Annotated
@@ -17,7 +18,7 @@ class AnnouncementCreate(BaseModel):
     content: str
 
 
-def _check_classroom_access(classroom_id: int, user: Users, db: Session) -> Classroom:
+def _check_classroom_access(classroom_id: uuid.UUID, user: Users, db: Session) -> Classroom:
     classroom = db.query(Classroom).filter(Classroom.id == classroom_id).first()
     if not classroom:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classroom not found")
@@ -36,7 +37,7 @@ def _check_classroom_access(classroom_id: int, user: Users, db: Session) -> Clas
 
 @router.get("/{classroom_id}/announcements")
 async def list_announcements(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -63,7 +64,7 @@ async def list_announcements(
 
 @router.post("/{classroom_id}/announcements", status_code=status.HTTP_201_CREATED)
 async def create_announcement(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     data: AnnouncementCreate,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -99,8 +100,8 @@ async def create_announcement(
 
 @router.delete("/{classroom_id}/announcements/{announcement_id}", status_code=status.HTTP_200_OK)
 async def delete_announcement(
-    classroom_id: int,
-    announcement_id: int,
+    classroom_id: uuid.UUID,
+    announcement_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
 ):

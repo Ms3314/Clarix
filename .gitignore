@@ -29,6 +29,8 @@ evals/corpus/*.pdf
 evals/corpus/pages.json
 evals/corpus/chapters/
 evals/.judge_cache/
-
+evals/
 # Generated tutor answers embed copyrighted book chunks
 evals/results/answers_*.jsonl
+
+context

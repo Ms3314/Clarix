@@ -11,8 +11,10 @@ Path alias `@` -> `src` (`frontend/vite.config.js`). Scripts: `npm run dev | bui
 | Route | Page | Guard |
 | --- | --- | --- |
 | `/` | `Index` - login / register toggle (register has a student/teacher role picker) | `GuestRoute` (redirects to `/dashboard` if a token exists) |
+| `/forgot-password` | `ForgotPassword` - asks for an email, shows a generic confirmation | guests only |
+| `/reset-password?token=` | `ResetPassword` - new password form, then back to sign in | none |
 | `/join/:code` | `JoinPage` - public classroom preview + join | none |
-| `/learn` | `Learn` - full-screen RAG tutor chat (own layout, no sidebar) | `ProtectedRoute` |
+| `/learn` | `Learn` - RAG tutor chat inside the app shell (`ProtectedLayout`) | `ProtectedLayout` |
 | `/dashboard` | `Dashboard` | `ProtectedLayout` (sidebar `AppLayout`) |
 | `/classroom/new` | `CreateClassroom` | `ProtectedLayout` |
 | `/classroom/:id` | `ClassroomDetail` | `ProtectedLayout` |
@@ -28,18 +30,18 @@ Guards only check that `localStorage['clarix_token']` exists; real validation ha
 - `classroomStore` - list from `GET /classrooms/` with 2-min staleness cache; `invalidate`.
 - `classroomDetailStore` - per-classroom entity cache keyed `id:entity` (`classroom, students, resources, quizzes, announcements, folders, pending`), 5-min staleness; `fetchAll` (all except `pending`), per-entity `fetchX(id, force)`, `invalidateEntity`, `setEntityData`.
 - `learnStore` - chat sessions + messages per session for `/learn`.
-- `uploadStore` - sequential upload queue (`addFiles` -> `processNext`, `retryAll`, `clearAll`) feeding the global `UploadBanner` in `layouts/AppLayout.jsx`; posts to `.../resources/upload`.
+- `uploadStore` - sequential upload queue (`addFiles` -> `processNext`, `retryAll`, `clearAll`) feeding the global `UploadBanner` in `layouts/AppLayout.jsx`; uploads each PDF straight to Supabase Storage with a signed URL (`.../resources/upload-url`), then calls `.../resources/register` so the API never receives the file body.
 - `lib/resetStores.js` - clears all five stores on login/logout (must be extended when a store is added). `learnStore.reset` exists but is not what `resetAllStores` calls.
 
 ## Pages worth knowing
 
 - **ClassroomDetail** (~880 lines) - the hub. Tabs: Overview, Students, then Announcements / Resources / Quizzes (shown only when the classroom's flag is on), plus Settings (teacher). Handles announcements, inviting students by email, approving/rejecting pending joins (teacher), folder create/delete, move/delete resources, upload dialog, and a "review sheet" generator that calls the legacy stateless `POST .../chat` and downloads the answer as `.txt`. Embeds `ResourceBrowser`, `PdfViewerPanel`, `ClassroomSettings`, `QuizTab`. Classroom rename via `PUT /classrooms/{id}` with only `{name}` (which resets other editable fields to defaults, see backend `ClassroomUpdate`).
-- **QuizTab** (~870 lines) - list / create / edit / take / results / leaderboard modes; manual builder (4 options) and AI generation (topic, difficulty, count; sends `title: "Quiz: <topic>"`); teacher sees attempts and leaderboard, student attempts once.
-- **Learn** - classroom picker (first classroom auto-selected), session sidebar, markdown-rendered chat against `.../chat/sessions/{sid}/messages`, resource list, and a PDF `<iframe>` of `file_url`. The sidebar groups conversations by a `timeCategory` field that nothing sets, so every conversation lands under "Older". The paperclip button only shows a toast. Session titles are set client-side to the first 25 chars, then replaced by the server's LLM title.
+- **QuizTab** (~870 lines) - list / create / edit / take / results / leaderboard modes; manual builder (4 options) and AI generation from the class notes (topic, difficulty, count; sends `title: "Quiz: <topic>"`; warns when fewer questions come back); teacher sees each AI question's explanation and source quote, attempts and leaderboard; student attempts once.
+- **Learn** - lives in the app shell; pieces are in `components/learn/` (`ConversationList`, `Message`, `Composer`, `SourceDrawer`, `Markdown`, `groupSessions`). Conversations are grouped Today / Yesterday / Previous 7 days / Older from `created_at`. The first message creates a session automatically. Assistant messages carry `sources` (notes by page, past papers by paper and question; stored in `chat_messages.sources`) shown as chips that open the cited PDF in a drawer at that page. Copy button, suggested prompts, mobile history drawer. No streaming yet.
 - **ResourceBrowser** - folder/file grid with drag-to-move; PDF thumbnails via `react-pdf` (pdf.js worker is loaded from `unpkg.com`, an external CDN dependency).
 - **PdfViewerPanel** - views a resource in `@embedpdf/react-pdf-viewer` and auto-saves annotations (exports every 3 s and `PUT`s `.../annotations` when the snapshot changed).
 - **Dashboard** - teacher: classrooms + all owned resources (`/teacher/resources`) + "Add New Classroom"; student: join by invite code (`POST /classrooms/join`).
-- **CreateClassroom** / **ClassroomSettings** - name, description, subject, icon (sigma/flask/scroll), banner (upload or preset Unsplash image URL), public/private, feature toggles; create also takes co-teacher emails.
+- **CreateClassroom** / **ClassroomSettings** - name, description, subject, syllabus (read by the AI tutor), icon (sigma/flask/scroll), banner (upload or preset Unsplash image URL), public/private, feature toggles; create also takes co-teacher emails.
 - **Settings** - `GET /profile/me/details`, upload (client-side 5 MB check) / delete profile picture, logout.
 - **Index** - `POST /auth/login`, `POST /auth/signup`; errors surface through `alert()`.
 - **JoinPage** - `GET /classrooms/info/{code}`, then `POST /classrooms/join`; logged-out users are sent to `/` with `join_redirect` saved.
@@ -47,15 +49,29 @@ Guards only check that `localStorage['clarix_token']` exists; real validation ha
 ## API layer
 
 `src/lib/api.js`: axios instance, `baseURL: 'http://localhost:8000'` (**hardcoded, no env var**), `withCredentials: true`, Bearer header from localStorage, 401 -> clear token + redirect to `/`.
-Backend endpoints with **no frontend caller**: all `/flashcards`, `DELETE /classrooms/{id}`, `DELETE .../students/{sid}`, `PUT .../folders/{fid}` (rename), `PUT .../resources/{rid}` (rename), `PUT .../resources/move-batch`, `GET .../chat/history`, `GET /profile/{user_id}/picture`, and the `/ws/...` WebSocket.
+Backend endpoints with **no frontend caller**: `DELETE /classrooms/{id}`, `DELETE .../students/{sid}`, `PUT .../folders/{fid}` (rename), `PUT .../resources/{rid}` (rename), `PUT .../resources/move-batch`, `GET .../chat/history`, `GET /profile/{user_id}/picture`.
 All endpoints are listed in [backend.md](backend.md).
 
 ## Styling
 
-Actual UI is a **light, warm theme** (page bg `#faf8f6`, borders `#e8e4e0`, accent green `#4a7c59`; Inter + Playfair Display from Google Fonts in `index.html`) using Tailwind utilities. Theme tokens are in `src/index.css` (`@theme`). The old `FRONTEND_DESIGN.md` (dark `#0d0d0d` theme) is archived and no longer matches.
+Actual UI is a **light, warm theme** (page bg `#faf8f6`, borders `#e8e4e0`, accent green `#4a7c59`; Inter from Google Fonts in `index.html`) using Tailwind utilities. Theme tokens are in `src/index.css` (`@theme`).
+
+### Typography
+
+One family only: **Inter** (`font-sans`, the default for all UI text, inherited by buttons/inputs and sonner toasts). The serif display face (Playfair Display) was removed; do not add another font.
+
+### Light / dark theme
+
+- Tailwind `dark` variant is class-based (`@custom-variant dark` in `src/index.css`); the `dark` class lives on `<html>`.
+- `src/index.css` holds the light palette in `@theme` and a warm-charcoal dark palette in `:root.dark` (same semantic tokens, plus remapped `zinc-*`, `emerald/amber/red/blue/green/orange-*` scales so existing utility classes adapt without `dark:` prefixes).
+  Extra semantic tokens beyond shadcn's: `surface` (subtle panel bg), `brand` (green for text/icons; lighter in dark), `soft`, `subtle`, `line-strong`, `ink`/`ink-foreground` (inverted solid buttons).
+  Use tokens (`bg-card`, `border-border`, `text-muted-foreground`, `text-brand`, ...) instead of hard-coded hex or `bg-white`; `text-white` is fine on green (`bg-primary`) buttons.
+- `index.html` has an inline script that applies the `dark` class before first paint (no flash). `components/theme-provider.jsx` (`ThemeProvider`, `useTheme`, mounted in `App.jsx`) keeps it in sync, persists an explicit choice in `localStorage['clarix_theme']` (`light` | `dark`), and defaults to / follows `prefers-color-scheme` until one is made. sonner's `<Toaster>` receives the theme.
+- `components/ThemeToggle.jsx` sits in the sidebar header (`AppSidebar`), and as a `floating` fixed top-right button on `Index`, `JoinPage` and `NotFound`.
+- Orphaned files (`ClassroomNav`, `StudentsTab`, `ResourcesTab`) still use inline hard-coded colors and are not themed.
 
 ## Dead / orphaned code
 
-Nothing imports these (the barrel `components/classroom/index.js` re-exports some of them but is itself unused): `ClassroomTabs`, `ComingSoonTabs` (the "Flashcards coming soon" stub), `OverviewTab`, `ResourcesTab`, `StudentsTab`, `ClassroomNav`, `CreateClassroomModal`,
-`components/chat/ChatTab`, `components/StudentProfileCard`, `hooks/use-toast.jsx`, `lib/supabase.js` (a Supabase JS client with placeholder URL/key from `VITE_SUPABASE_*`; the frontend uploads through the backend instead, so `@supabase/supabase-js` is an unneeded dependency),
+Nothing imports these (the barrel `components/classroom/index.js` re-exports some of them but is itself unused): `ClassroomTabs`, `OverviewTab`, `ResourcesTab`, `StudentsTab`, `ClassroomNav`, `CreateClassroomModal`,
+`components/StudentProfileCard`, `hooks/use-toast.jsx`, `lib/supabase.js` (a Supabase JS client with placeholder URL/key from `VITE_SUPABASE_*`; the frontend uploads through the backend instead, so `@supabase/supabase-js` is an unneeded dependency),
 and the Vite template leftovers `src/App.css`, `src/assets/*`. `frontend/public/icons.svg` is also unreferenced by the code reviewed.

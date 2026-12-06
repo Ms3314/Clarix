@@ -57,7 +57,7 @@ def build(embedding: str, chunk_size: int, overlap: int, clean: bool = False, ba
 
     pages = extract_text_from_pdf(str(PDF))
     if clean:
-        from evals.text_clean import strip_headers_footers
+        from backend.rag_pipeline.indexing.text_clean import strip_headers_footers
         pages = strip_headers_footers(pages)
     chunks = chunk_pages(pages, chunk_size=chunk_size, overlap=overlap)
     docs = [Document(page_content=c["text"],

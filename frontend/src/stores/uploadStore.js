@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import api from '@/lib/api'
+import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 
 let nextId = 1
@@ -65,15 +66,21 @@ const useUploadStore = create((set, get) => ({
     }))
 
     try {
-      const formData = new FormData()
-      formData.append('file', nextItem.file)
-      formData.append('resource_type', nextItem.type)
-      if (nextItem.folderId) {
-        formData.append('folder_id', String(nextItem.folderId))
-      }
+      // Send the PDF straight to Supabase Storage (the API only handles small bodies on Vercel),
+      // then ask the API to save and index it.
+      const { data: target } = await api.post(`/classrooms/${nextItem.classroomId}/resources/upload-url`, {
+        filename: nextItem.file.name,
+      })
+      const { error: uploadError } = await supabase.storage
+        .from(target.bucket)
+        .uploadToSignedUrl(target.path, target.token, nextItem.file, { contentType: 'application/pdf' })
+      if (uploadError) throw uploadError
 
-      await api.post(`/classrooms/${nextItem.classroomId}/resources/upload`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      await api.post(`/classrooms/${nextItem.classroomId}/resources/register`, {
+        path: target.path,
+        filename: nextItem.file.name,
+        folder_id: nextItem.folderId || null,
+        resource_type: nextItem.type,
       })
 
       set((state) => ({

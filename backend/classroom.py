@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import Annotated, List
@@ -36,7 +37,7 @@ router = APIRouter(
 db_dependency = Annotated[Session, Depends(get_db)]
 
 
-def _is_teacher_or_co_teacher(db: Session, classroom_id: int, user_id: int) -> bool:
+def _is_teacher_or_co_teacher(db: Session, classroom_id: uuid.UUID, user_id: uuid.UUID) -> bool:
     classroom = db.query(Classroom).filter(Classroom.id == classroom_id).first()
     if not classroom:
         return False
@@ -52,6 +53,7 @@ class ClassroomCreate(BaseModel):
     name: str
     description: str = ""
     subject: str = ""
+    syllabus: str = ""
     icon: str = "sigma"
     banner: str = ""
     banner_color: str = ""
@@ -59,10 +61,10 @@ class ClassroomCreate(BaseModel):
     teacher_emails: List[str] = []
 
 class ClassroomResponse(BaseModel):
-    id: int
+    id: uuid.UUID
     name: str
     description: str
-    teacher_id: int
+    teacher_id: uuid.UUID
     invite_code: str
     created_at: datetime
 
@@ -81,17 +83,17 @@ class ClassroomUpdate(BaseModel):
     name: str
     description: str = ""
     subject: str = ""
+    syllabus: str | None = None  # None keeps the current syllabus, so a rename can't wipe it
     icon: str = "sigma"
     banner: str = ""
     banner_color: str = ""
     is_public: bool = False
     resources_enabled: bool = True
     quizzes_enabled: bool = True
-    flashcards_enabled: bool = True
     announcements_enabled: bool = True
 
 class StudentResponse(BaseModel):
-    id: int
+    id: uuid.UUID
     username: str
     email: str
     unique_id: str
@@ -129,6 +131,7 @@ async def create_classroom(
         name=classroom_data.name,
         description=classroom_data.description,
         subject=classroom_data.subject,
+        syllabus=classroom_data.syllabus,
         icon=classroom_data.icon,
         banner=classroom_data.banner or None,
         banner_color=classroom_data.banner_color or None,
@@ -164,6 +167,7 @@ async def create_classroom(
             "name": new_classroom.name,
             "description": new_classroom.description,
             "subject": new_classroom.subject,
+            "syllabus": new_classroom.syllabus,
             "icon": new_classroom.icon,
             "banner": new_classroom.banner,
             "banner_color": new_classroom.banner_color,
@@ -205,7 +209,6 @@ async def list_classrooms(
                 "is_public": c.is_public,
                 "resources_enabled": c.resources_enabled,
                 "quizzes_enabled": c.quizzes_enabled,
-                "flashcards_enabled": c.flashcards_enabled,
                 "announcements_enabled": c.announcements_enabled,
                 "teacher_id": c.teacher_id,
                 "teacher_name": c.teacher.username if c.teacher else None,
@@ -243,7 +246,6 @@ async def get_classroom_by_invite(
         "is_public": classroom.is_public,
         "resources_enabled": classroom.resources_enabled,
         "quizzes_enabled": classroom.quizzes_enabled,
-        "flashcards_enabled": classroom.flashcards_enabled,
         "announcements_enabled": classroom.announcements_enabled,
         "teacher_id": classroom.teacher_id,
         "teacher_name": teacher_name,
@@ -255,7 +257,7 @@ async def get_classroom_by_invite(
 
 @router.get("/{classroom_id}")
 async def get_classroom(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -295,12 +297,12 @@ async def get_classroom(
         "name": classroom.name,
         "description": classroom.description,
         "subject": classroom.subject,
+        "syllabus": classroom.syllabus,
         "icon": classroom.icon,
         "banner": classroom.banner,
         "is_public": classroom.is_public,
         "resources_enabled": classroom.resources_enabled,
         "quizzes_enabled": classroom.quizzes_enabled,
-        "flashcards_enabled": classroom.flashcards_enabled,
         "announcements_enabled": classroom.announcements_enabled,
         "teacher_id": classroom.teacher_id,
         "invite_code": classroom.invite_code,
@@ -309,11 +311,16 @@ async def get_classroom(
         "resource_count": len(classroom.resources),
         "quiz_count": len(classroom.quizzes),
         "co_teachers": co_teachers,
+        # Visible to students too: names and photos only, no emails.
+        "faculty": [
+            {"id": t.id, "username": t.username, "profile_picture_url": t.profile_picture_url, "is_owner": t.id == classroom.teacher_id}
+            for t in [classroom.teacher] + [link.teacher for link in classroom.co_teacher_links] if t
+        ],
     }
 
 @router.put("/{classroom_id}")
 async def update_classroom(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: ClassroomUpdate,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -325,13 +332,14 @@ async def update_classroom(
     classroom.name = request.name
     classroom.description = request.description
     classroom.subject = request.subject
+    if request.syllabus is not None:
+        classroom.syllabus = request.syllabus
     classroom.icon = request.icon
     classroom.banner = request.banner or None
     classroom.banner_color = request.banner_color or None
     classroom.is_public = request.is_public
     classroom.resources_enabled = request.resources_enabled
     classroom.quizzes_enabled = request.quizzes_enabled
-    classroom.flashcards_enabled = request.flashcards_enabled
     classroom.announcements_enabled = request.announcements_enabled
     db.commit()
     db.refresh(classroom)
@@ -350,12 +358,12 @@ async def update_classroom(
         "name": classroom.name,
         "description": classroom.description,
         "subject": classroom.subject,
+        "syllabus": classroom.syllabus,
         "icon": classroom.icon,
         "banner": classroom.banner,
         "is_public": classroom.is_public,
         "resources_enabled": classroom.resources_enabled,
         "quizzes_enabled": classroom.quizzes_enabled,
-        "flashcards_enabled": classroom.flashcards_enabled,
         "announcements_enabled": classroom.announcements_enabled,
         "teacher_id": classroom.teacher_id,
         "invite_code": classroom.invite_code,
@@ -368,7 +376,7 @@ async def update_classroom(
 
 @router.post("/{classroom_id}/invite")
 async def invite_student(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: EnrollStudentRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -399,8 +407,8 @@ async def invite_student(
 
 @router.delete("/{classroom_id}/students/{student_id}")
 async def remove_student(
-    classroom_id: int,
-    student_id: int,
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -421,7 +429,7 @@ async def remove_student(
 
 @router.get("/{classroom_id}/students")
 async def list_students(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -506,7 +514,7 @@ async def join_classroom(
 
 @router.get("/{classroom_id}/pending")
 async def list_pending_students(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -534,8 +542,8 @@ async def list_pending_students(
 
 @router.post("/{classroom_id}/pending/{student_id}/approve")
 async def approve_student(
-    classroom_id: int,
-    student_id: int,
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -557,8 +565,8 @@ async def approve_student(
 
 @router.delete("/{classroom_id}/pending/{student_id}/reject")
 async def reject_student(
-    classroom_id: int,
-    student_id: int,
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -580,7 +588,7 @@ async def reject_student(
 
 @router.delete("/{classroom_id}")
 async def delete_classroom(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):

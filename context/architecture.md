@@ -7,13 +7,14 @@
    |  axios, baseURL http://localhost:8000 (hardcoded), JWT in localStorage + Bearer header
    v
  FastAPI app  (backend/main.py, :8000)
-   |- routers: auth, classroom, resources(+chat), quiz, flashcard, announcements, profile
-   |- SQLAlchemy ---------------> relational DB   (DATABASE_URL; SQLite or Postgres)
+   |- routers: auth, classroom, resources(+chat), quiz, announcements, profile
+   |- SQLAlchemy ---------------> relational DB   (DATABASE_URL; Supabase Postgres)
    |- supabase-py --------------> Supabase Storage (buckets: classroom-resources, profile-pictures; both public)
    |- rag_service.py --+--------> Chroma Cloud    (one collection per classroom)
-   |                   |--------> Ollama          (embeddings + chat LLM, localhost:11434)
+   |                   |--------> OpenRouter      (tutor LLM: DeepSeek V4 Flash)
+   |                   |--------> OpenAI          (embeddings: text-embedding-3-large)
    |                   `--------> Tesseract/poppler (OCR, local binaries)
-   `- quiz_ai.py -------------> Ollama          (MCQ generation)
+   `- quiz_ai.py -------------> rag_service retrieval + OpenRouter (MCQs from class notes)
 ```
 
 No background workers or queues: PDF indexing, LLM calls and quiz generation all run **synchronously inside the request**.
@@ -25,18 +26,17 @@ No background workers or queues: PDF indexing, LLM calls and quiz generation all
 Clarix/
 |- AGENTS.md                 agent instructions; points to context/
 |- README.md                 product pitch + quick start (already uses backend/ and frontend/)
-|- context/                  this documentation; index in README.md; historical docs in archive/
+|- context/                  this documentation; index in README.md
 |- evals/                    offline RAG evaluation harness (see evals.md); not imported by the app
 |- venv/                     local virtualenv (gitignored)
 |- backend/
-|   |- main.py               app, hand-rolled CORS middleware, router wiring, WebSocket rooms, startup migrations, /teacher/resources
+|   |- main.py               app, hand-rolled CORS middleware, router wiring, startup migrations, /teacher/resources
 |   |- Database.py           engine / SessionLocal / Base / get_db  (reads DATABASE_URL)
 |   |- models.py             all ORM models
 |   |- auth.py               /auth/* + get_current_user / teacher / student
 |   |- classroom.py          /classrooms CRUD, invite/join/approve, banners, co-teachers
 |   |- resources.py          folders, resource upload/move/delete, annotations, chat sessions + RAG chat
-|   |- quiz.py, quiz_ai.py   quiz CRUD, attempt, leaderboard; Ollama MCQ generation
-|   |- flashcard.py          flashcard CRUD (no UI)
+|   |- quiz.py, quiz_ai.py   quiz CRUD, attempt, leaderboard; MCQ generation from class notes
 |   |- announcements.py      announcements
 |   |- profile.py            profile pictures
 |   |- rag_service.py        the RAG used in production (index, query, answer, title)
@@ -66,10 +66,10 @@ upload bytes to Supabase -> insert `Resource` -> **synchronously** `rag_service.
 (detect handwriting -> extract -> chunk -> embed -> add to Chroma) -> set `indexed` / `indexed_at`. Indexing failures are swallowed (`indexed=false`, upload still returns 201). Details: [rag-pipeline.md](rag-pipeline.md).
 
 **Ask the tutor.** `POST /classrooms/{id}/chat/sessions/{sid}/messages {query}` -> save user message, auto-title the
-session on the first message (LLM), load history, `generate_rag_response()` (top-4 similarity search in the classroom's
-Chroma collection -> prompt -> Ollama), save + return the assistant message. The frontend `/learn` page uses this; `ClassroomDetail`'s "review sheet" button uses the stateless `POST /{id}/chat`.
+session on the first message (from the query text), load history, `generate_rag_response()` (top-5 similarity search in the classroom's
+Chroma collection -> prompt with the teacher's syllabus -> DeepSeek via OpenRouter), save + return the assistant message. The frontend `/learn` page uses this; `ClassroomDetail`'s "review sheet" button uses the stateless `POST /{id}/chat`.
 
-**Quiz.** Teacher builds manually or `POST /{id}/quizzes/generate {title, topic, difficulty, num_questions}` (LLM, *not* grounded in uploaded PDFs).
+**Quiz.** Teacher builds manually or `POST /{id}/quizzes/generate {title, topic, difficulty, num_questions}` (LLM, grounded in the classroom's indexed notes; see [backend.md](backend.md)).
 Student `POST /{id}/quizzes/{qid}/attempt {answers:[int]}` -> server grades by position, one attempt per student.
 
 ## Cross-cutting conventions
@@ -77,6 +77,6 @@ Student `POST /{id}/quizzes/{qid}/attempt {answers:[int]}` -> server grades by p
 - Backend imports are absolute (`from backend.x import ...`), so the app must be launched from the repo root as the `backend` package (`uvicorn backend.main:app`). `main.py` inserts the repo root into `sys.path`, but only *after* its first `from backend import ...`, so `cd backend && uvicorn main:app` does not work.
 - Env loading: `main.py`, `rag_service.py` load `backend/.env` explicitly; `Database.py`, `auth.py`, `quiz_ai.py`, `profile.py` call bare `load_dotenv()` (searches upward from the calling file, so it also finds `backend/.env`).
 - Every router re-implements classroom access checks inline (owner / co-teacher / approved student); there is no shared helper, so the rules differ per module (see [backend.md](backend.md) and [status-and-gotchas.md](status-and-gotchas.md)).
-- Feature flags per classroom (`resources_enabled`, `quizzes_enabled`, `flashcards_enabled`, `announcements_enabled`) are stored and returned by the API; only the frontend uses them (tab visibility). The backend never enforces them.
+- Feature flags per classroom (`resources_enabled`, `quizzes_enabled`, `announcements_enabled`) are stored and returned by the API; only the frontend uses them (tab visibility). The backend never enforces them.
 - Supabase client is lazily created and duplicated in `resources.py`, `classroom.py`, `profile.py` and `main.py` (startup bucket check). It returns `None` (-> 503, or 500 in `profile.py`) when `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` are unset or the URL still contains `your-project`.
 - `get_db` is defined three times (`Database.py`, `main.py`, `auth.py`); behaviour is identical and most routers import the `Database.py` one.

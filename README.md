@@ -16,14 +16,13 @@ tutor that answers from *that* material instead of generic knowledge.
 | RAG tutor: per-student chat sessions over the classroom's resources | Working (no citations yet) |
 | Quizzes: manual and AI-generated, attempts, leaderboard | Working |
 | Announcements | Working |
-| Flashcards | Backend only |
-| Group/peer chat, podcast-style lessons | Planned |
+| Podcast-style lessons | Planned |
 
 ## Stack
 
 - **Frontend**: React 19, Vite, Tailwind CSS 4, Zustand, React Router (`frontend/`)
 - **Backend**: FastAPI, SQLAlchemy (Postgres/Supabase), JWT auth (`backend/`)
-- **RAG**: PyMuPDF and Tesseract extraction, LangChain, Chroma Cloud, Ollama for chat and embeddings
+- **RAG**: PyMuPDF and Tesseract extraction, LangChain, Chroma Cloud, DeepSeek via OpenRouter for answers and quizzes, OpenAI embeddings
 - **Evals**: offline retrieval and generation evals on a textbook test set (`evals/`)
 
 ## Repository layout
@@ -38,8 +37,7 @@ AGENTS.md   instructions for AI coding agents working in this repo
 
 ## Running locally
 
-Requires Python 3.13, Node 20+, Tesseract and poppler (for PDF OCR), and Ollama with the chat and
-embedding models pulled. Copy `backend/example.env` to `backend/.env` and fill it in.
+Requires Python 3.13, Node 20+, Tesseract and poppler (for PDF OCR), and OpenRouter and OpenAI API keys. Copy `backend/example.env` to `backend/.env` and fill it in.
 
 ```bash
 # backend (from the repo root)

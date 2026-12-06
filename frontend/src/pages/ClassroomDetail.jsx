@@ -1,4 +1,13 @@
 import { useState, useEffect } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input, Textarea, Label } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
+import { Tabs } from '@/components/ui/tabs'
+import { EmptyState } from '@/components/ui/empty-state'
+import LoadError from '@/components/LoadError'
+import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
+import PageLoader from '@/components/PageLoader'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft, Edit3, Folder, HelpCircle, Users, Sparkles, Megaphone, CheckSquare,
@@ -23,12 +32,12 @@ import useUploadStore from '@/stores/uploadStore'
 const ClassroomDetail = () => {
   const { id } = useParams()
   const navigate = useNavigate()
-  const numericId = Number(id)
+  const numericId = id
 
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)
   const {
-    getEntityData, fetchAll, fetchPending: fetchPendingStore,
+    getEntityData, getEntityError, fetchAll, fetchPending: fetchPendingStore,
     invalidateEntity, setEntityData,
     fetchStudents: fetchStudentsStore, fetchResources: fetchResourcesStore,
     fetchAnnouncements: fetchAnnouncementsStore,
@@ -280,19 +289,23 @@ const ClassroomDetail = () => {
     setShowAIModal(false)
   }
 
-  if (pageLoading) {
+  if (pageLoading || (!classroom && !getEntityError(numericId, 'classroom'))) {
     return (
-      <div className="flex items-center justify-center p-12 min-h-[60vh]">
-        <div className="text-lg text-zinc-400">Loading classroom...</div>
-      </div>
+      <PageLoader label="Loading classroom" />
     )
   }
 
   if (!classroom) {
     return (
-      <div className="flex items-center justify-center p-12 min-h-[60vh]">
-        <div className="text-lg text-zinc-400">Classroom not found</div>
-      </div>
+      <LoadError
+        error={getEntityError(numericId, 'classroom')}
+        notFoundText="Classroom not found, or you don't have access to it."
+        onRetry={async () => {
+          setPageLoading(true)
+          await fetchAll(numericId, true)
+          setPageLoading(false)
+        }}
+      />
     )
   }
 
@@ -311,91 +324,48 @@ const ClassroomDetail = () => {
 
   return (
     <div className="p-6">
-      <div className="max-w-6xl mx-auto space-y-6 select-none">
-        {/* Top Navigation Row */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-200">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => navigate('/dashboard')}
-              className="p-2 border border-[#eae6e1] hover:bg-[#faf7f3] transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-
+      <div className="max-w-6xl mx-auto space-y-6 ">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button variant="outline" size="icon" onClick={() => navigate('/dashboard')} aria-label="Back to dashboard">
+              <ArrowLeft />
+            </Button>
             {isEditing ? (
               <form onSubmit={saveEditedName} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="px-3 py-1 text-lg font-serif  border focus:outline-none bg-white border-zinc-900 text-zinc-900"
-                  autoFocus
-                />
-                <button type="submit" className="px-2.5 py-1 text-xs uppercase tracking-wider font-bold bg-[#1c1b1a] text-white cursor-pointer hover:bg-amber-600 border border-zinc-900">
-                  Save
-                </button>
-                <button type="button" onClick={() => setIsEditing(false)} className="px-2.5 py-1 text-xs uppercase tracking-wider font-bold bg-zinc-500 text-white cursor-pointer hover:bg-zinc-400 border border-transparent">
-                  Cancel
-                </button>
+                <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="text-lg" autoFocus aria-label="Classroom name" />
+                <Button type="submit" size="sm">Save</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setIsEditing(false)}>Cancel</Button>
               </form>
             ) : (
-              <div className="flex items-start gap-3">
-                <div>
-                  <h1 className="text-2xl lg:text-3xl font-serif font-semibold  tracking-tight leading-none text-[#1c1b1a]">
-                    {classroom.name}
-                  </h1>
-                </div>
-              </div>
+              <h1 className="truncate text-3xl font-semibold tracking-tight text-foreground">{classroom.name}</h1>
             )}
           </div>
 
           {isTeacher && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center justify-center w-8 h-8 rounded border border-zinc-300 text-zinc-500 hover:bg-zinc-100 hover:border-zinc-400 transition-all cursor-pointer">
-                  <MoreVertical className="w-4 h-4" />
-                </button>
+                <Button variant="outline" size="icon" aria-label="Classroom actions"><MoreVertical /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[160px]">
-                <DropdownMenuItem
-                  onClick={() => { setIsEditing(true); setEditName(classroom.name) }}
-                  className="text-xs gap-2 cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  Edit Class Label
+                <DropdownMenuItem onClick={() => { setIsEditing(true); setEditName(classroom.name) }} className="gap-2 cursor-pointer">
+                  <Edit3 className="size-4" /> Rename classroom
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
-                    const link = `${window.location.origin}/join/${classroom.invite_code}`
-                    navigator.clipboard.writeText(link)
+                    navigator.clipboard.writeText(`${window.location.origin}/join/${classroom.invite_code}`)
                     toast.success('Join link copied!')
                   }}
-                  className="text-xs gap-2 cursor-pointer"
+                  className="gap-2 cursor-pointer"
                 >
-                  <Link className="w-3.5 h-3.5" />
-                  Share Link
+                  <Link className="size-4" /> Copy join link
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
         </div>
 
-        {/* Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 border-b border-zinc-200">
-          {tabs.map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest relative whitespace-nowrap cursor-pointer ${
-                activeTab === tab
-                  ? 'text-zinc-900 border-b-2 border-zinc-900 font-bold'
-                  : 'text-zinc-400 hover:text-zinc-900'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
+        <Tabs value={activeTab} onChange={setActiveTab} tabs={tabs} />
 
         {/* Overview Tab */}
         {activeTab === 'Overview' && (
@@ -406,83 +376,69 @@ const ClassroomDetail = () => {
                 ...(classroom?.quizzes_enabled ?? true ? [{ label: 'Quizzes', icon: HelpCircle, count: quizzes.length, tab: 'Quizzes' }] : []),
                 { label: 'Students', icon: Users, count: students.length, tab: 'Students' },
               ].map((item) => (
-                <div
-                  key={item.label}
-                  className="border-l-2 p-5 flex flex-col justify-between h-[120px] transition-all duration-300 bg-white border-zinc-900 border-t border-r border-b border-zinc-150"
-                >
+                <Card key={item.label} className="flex h-32 flex-col justify-between p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px]  uppercase tracking-widest text-zinc-400">
-                      {item.label}
-                    </span>
-                    <span className="p-1.5 border bg-[#faf7f3] border-zinc-150">
-                      <item.icon className="w-3.5 h-3.5" />
-                    </span>
+                    <span className="text-sm font-medium text-muted-foreground">{item.label}</span>
+                    <span className="rounded-lg bg-primary/10 p-1.5 text-brand"><item.icon className="size-4" /></span>
                   </div>
-                  <div className="flex items-end justify-between mt-2">
-                    <span className="text-4xl font-serif font-semibold  text-zinc-900">
-                      {item.count}
-                    </span>
-                    <button
-                      onClick={() => setActiveTab(item.tab)}
-                      className="text-xs font-bold uppercase tracking-widest hover:underline text-[#1c1b1a]"
-                    >
-                      Inspect →
-                    </button>
+                  <div className="flex items-end justify-between">
+                    <span className="text-4xl font-semibold text-foreground">{item.count}</span>
+                    <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setActiveTab(item.tab)}>View →</Button>
                   </div>
-                </div>
+                </Card>
               ))}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
               {/* Activity Timeline */}
-              <div className="lg:col-span-2 border rounded-2xl p-6 bg-[#fdfaf7]/40 border-[#eae7e4]">
-                <h3 className="text-lg font-bold font-sans tracking-tight mb-6 flex items-center gap-2 text-[#1c1b1a]">
-                  Recent Activity
-                </h3>
-                <div className="space-y-6 relative before:absolute before:inset-y-1 before:left-[19px] before:w-0.5 before:bg-zinc-200">
+              <div className="lg:col-span-2 border rounded-2xl p-6 bg-surface/40 border-border">
+                <h2 className="mb-6 flex items-center gap-2 text-xl font-semibold text-foreground">
+                  Recent activity
+                </h2>
+                <div className="space-y-6 relative before:absolute before:inset-y-1 before:left-[19px] before:w-0.5 before:bg-border">
                   {resources.length === 0 && announcements.length === 0 && quizzes.length === 0 ? (
-                    <p className="text-sm text-zinc-400 text-center py-8">No activity yet. Start by adding resources or posting announcements.</p>
+                    <p className="text-sm text-muted-foreground text-center py-8">No activity yet. Start by adding resources or posting announcements.</p>
                   ) : (
                     <>
                       {resources.slice(0, 2).map((res) => (
                         <div key={res.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-white border-zinc-100 text-[#4a7c59] z-10">
+                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-brand z-10">
                             <FileText className="w-3.5 h-3.5" />
                           </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-white border-[#eae7e4] text-zinc-700">
+                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-emerald-500">Resource Uploaded</span>
-                              <span className="text-2xs  text-zinc-400">{res.created_at ? new Date(res.created_at).toLocaleDateString() : 'Recently'}</span>
+                              <span className="text-xs  font-semibold text-brand">Resource Uploaded</span>
+                              <span className="text-2xs  text-muted-foreground">{res.created_at ? new Date(res.created_at).toLocaleDateString() : 'Recently'}</span>
                             </div>
-                            <p className="text-sm font-sans font-medium line-clamp-1 text-zinc-950">"{res.filename}" was compiled to classroom folders.</p>
+                            <p className="text-sm font-sans font-medium line-clamp-1 text-foreground">{res.filename} was added to the classroom.</p>
                           </div>
                         </div>
                       ))}
                       {announcements.slice(0, 1).map((ann) => (
                         <div key={ann.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-white border-zinc-100 text-amber-500 z-10">
+                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-brand z-10">
                             <Megaphone className="w-3.5 h-3.5" />
                           </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-white border-[#eae7e4] text-zinc-700">
+                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-[#8c52ff]">Announcement</span>
-                              <span className="text-2xs  text-zinc-400">{ann.created_at ? new Date(ann.created_at).toLocaleDateString() : ''}</span>
+                              <span className="text-xs  font-semibold text-brand">Announcement</span>
+                              <span className="text-2xs  text-muted-foreground">{ann.created_at ? new Date(ann.created_at).toLocaleDateString() : ''}</span>
                             </div>
-                            <p className="text-sm font-sans line-clamp-2 text-zinc-950">{ann.content}</p>
+                            <p className="text-sm font-sans line-clamp-2 text-foreground">{ann.content}</p>
                           </div>
                         </div>
                       ))}
                       {quizzes.slice(0, 1).map((quiz) => (
                         <div key={quiz.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-white border-zinc-100 text-teal-500 z-10">
+                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-brand z-10">
                             <CheckSquare className="w-3.5 h-3.5" />
                           </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-white border-[#eae7e4] text-zinc-700">
+                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-teal-400">Quiz Published</span>
-                              <span className="text-2xs  text-zinc-400">{quiz.created_at ? new Date(quiz.created_at).toLocaleDateString() : ''}</span>
+                              <span className="text-xs  font-semibold text-brand">Quiz Published</span>
+                              <span className="text-2xs  text-muted-foreground">{quiz.created_at ? new Date(quiz.created_at).toLocaleDateString() : ''}</span>
                             </div>
-                            <p className="text-sm font-sans line-clamp-1 text-zinc-950">"{quiz.title}" is now active with {quiz.question_count || 0} questions.</p>
+                            <p className="text-sm font-sans line-clamp-1 text-foreground">"{quiz.title}" is now active with {quiz.question_count || 0} questions.</p>
                           </div>
                         </div>
                       ))}
@@ -491,26 +447,46 @@ const ClassroomDetail = () => {
                 </div>
               </div>
 
+              {/* Faculty: visible to students and teachers */}
+              {(classroom.faculty?.length ?? 0) > 0 && (
+                <div className="border rounded-2xl p-6 bg-surface/40 border-border h-fit">
+                  <h2 className="mb-4 text-xl font-semibold text-foreground">Faculty</h2>
+                  <ul className="space-y-3">
+                    {classroom.faculty.map((t) => (
+                      <li key={t.id} className="flex items-center gap-3">
+                        <ProfilePictureAvatar profilePictureUrl={t.profile_picture_url} username={t.username} size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">{t.username}</p>
+                          <p className="text-2xs uppercase tracking-widest text-muted-foreground">
+                            {t.is_owner ? 'Teacher' : 'Co-teacher'}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {/* Right Widgets */}
               {/* <div className="space-y-6">
                 {/* AI Insights */}
-                {/* <div className="rounded-2xl border p-6 flex flex-col justify-between transition-colors duration-300 bg-gradient-to-b from-white to-[#fbf9f6] border-[#eae7e4] text-[#1c1b1a]">
+                {/* <div className="rounded-2xl border p-6 flex flex-col justify-between transition-colors duration-300 bg-gradient-to-b from-card to-muted border-border text-foreground">
                   <div className="space-y-4">
                     <div className="flex items-center gap-2">
-                      <span className="p-1.5 rounded-lg bg-green-150 text-[#4a7c59]">
+                      <span className="p-1.5 rounded-lg bg-green-150 text-brand">
                         <Sparkles className="w-4 h-4 animate-pulse" />
                       </span>
                       <h4 className="font-bold text-sm tracking-tight font-sans">AI Insights</h4>
                     </div>
-                    <p className="text-xs leading-relaxed font-sans text-zinc-600">
+                    <p className="text-xs leading-relaxed font-sans text-soft">
                       Based on available resources, you can generate a comprehensive review sheet for your students covering all key topics in <strong>"{classroom.name}"</strong>.
                     </p>
                   </div>
-                  <div className="pt-5 border-t border-dashed mt-4 border-zinc-100">
+                  <div className="pt-5 border-t border-dashed mt-4 border-border">
                     <button
                       onClick={handleGenerateReview}
                       disabled={generatingAI}
-                      className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold rounded-xl cursor-pointer transition-all active:scale-95 text-white bg-[#4a7c59] hover:bg-[#35583f] disabled:bg-zinc-200"
+                      className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold rounded-xl cursor-pointer transition-all active:scale-95 text-white bg-primary hover:bg-[#35583f] disabled:bg-border"
                     >
                       {generatingAI ? (
                         <>
@@ -525,9 +501,9 @@ const ClassroomDetail = () => {
                 </div> */}
 
                 {/* Upcoming */}
-                {/* <div className="rounded-2xl border p-6 space-y-4 bg-white border-[#eae7e4]">
-                  <h4 className="font-bold text-sm tracking-tight font-sans text-zinc-900">Upcoming</h4>
-                  <p className="text-xs text-zinc-400">No upcoming events scheduled.</p>
+                {/* <div className="rounded-2xl border p-6 space-y-4 bg-card border-border">
+                  <h4 className="font-bold text-sm tracking-tight font-sans text-foreground">Upcoming</h4>
+                  <p className="text-xs text-muted-foreground">No upcoming events scheduled.</p>
                 </div> */}
               {/* </div> */}
             </div>
@@ -540,59 +516,53 @@ const ClassroomDetail = () => {
             {isTeacher && (
               <form
                 onSubmit={handlePostAnnouncement}
-                className="border rounded-xl p-5 space-y-4 bg-white border-[#eae7e4]"
+                className="space-y-4 rounded-xl border border-border bg-card p-5"
               >
-                <h4 className="text-sm font-bold font-sans tracking-tight">Post New Announcement</h4>
-                <textarea
-                  className="w-full h-24 p-3 rounded-lg border text-sm focus:outline-none bg-[#fdfaf7] border-[#d4d2d0] text-zinc-800 placeholder:text-zinc-400 focus:border-[#4a7c59]"
+                <h2 className="text-xl font-semibold text-foreground">Post an announcement</h2>
+                <Textarea
+                  className="h-24"
                   placeholder="What would you like to share with your students today?"
+                  aria-label="Announcement"
                   value={announcementMsg}
                   onChange={(e) => setAnnouncementMsg(e.target.value)}
                 />
                 <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={announcementPosting || !announcementMsg.trim()}
-                    className="py-2 px-4 text-xs font-semibold rounded-lg text-white cursor-pointer transition-colors bg-[#4a7c59] hover:bg-[#32533c] disabled:bg-zinc-200"
-                  >
-                    {announcementPosting ? 'Posting...' : 'Publish Announcement'}
-                  </button>
+                  <Button type="submit" disabled={announcementPosting || !announcementMsg.trim()}>
+                    {announcementPosting ? 'Posting…' : 'Publish'}
+                  </Button>
                 </div>
               </form>
             )}
 
             <div className="space-y-4">
               {announcements.length === 0 ? (
-                <p className="text-sm text-zinc-400  text-center py-6">No announcements shared yet.</p>
+                <EmptyState icon={Megaphone} title="No announcements yet" description={isTeacher ? 'Post one above to keep your students in the loop.' : 'Your teacher has not posted anything yet.'} />
               ) : (
                 announcements.map((ann) => (
-                  <div key={ann.id} className="border rounded-xl p-5 bg-white border-[#eae7e4]">
+                  <Card key={ann.id} className="p-5">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center font-bold text-xs text-indigo-700">
-                          {(ann.teacher_name || 'T').charAt(0)}
+                        <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-brand">
+                          {(ann.teacher_name || 'T').charAt(0).toUpperCase()}
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <h4 className="font-bold text-xs leading-none">{ann.teacher_name || 'Teacher'}</h4>
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-700 leading-none">Instructor</span>
+                            <h3 className="text-sm font-medium text-foreground">{ann.teacher_name || 'Teacher'}</h3>
+                            <Badge variant="secondary">Instructor</Badge>
                           </div>
-                          <span className="text-3xs  text-zinc-400 leading-none mt-0.5 block">
+                          <span className="text-2xs  text-muted-foreground leading-none mt-0.5 block">
                             {ann.created_at ? new Date(ann.created_at).toLocaleDateString() : ''}
                           </span>
                         </div>
                       </div>
                       {isTeacher && (
-                        <button
-                          onClick={() => handleDeleteAnnouncement(ann.id)}
-                          className="p-1.5 text-zinc-400 hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <Button variant="ghost" size="icon-sm" aria-label="Delete announcement" className="hover:text-destructive" onClick={() => handleDeleteAnnouncement(ann.id)}>
+                          <Trash2 />
+                        </Button>
                       )}
                     </div>
-                    <p className="text-sm leading-relaxed">{ann.content}</p>
-                  </div>
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap">{ann.content}</p>
+                  </Card>
                 ))
               )}
             </div>
@@ -605,74 +575,45 @@ const ClassroomDetail = () => {
             {isTeacher && (
               <form
                 onSubmit={handleInviteStudent}
-                className="border rounded-xl p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end bg-white border-[#eae7e4]"
+                className="grid grid-cols-1 items-end gap-4 rounded-xl border border-border bg-card p-5 sm:grid-cols-3"
               >
-                <div className="space-y-1.5">
-                  <label className="text-2xs  text-zinc-400 block">Student Name</label>
-                  <input
-                    type="text"
-                    className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-[#fdfaf7] border-[#d4d2d0]"
-                    placeholder="e.g. Alishba Khan"
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                  />
+                <div>
+                  <Label htmlFor="student-name">Student name</Label>
+                  <Input id="student-name" placeholder="e.g. Alishba Khan" value={studentName} onChange={(e) => setStudentName(e.target.value)} />
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-2xs  text-zinc-400 block">Student Email</label>
-                  <input
-                    type="email"
-                    className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-[#fdfaf7] border-[#d4d2d0]"
-                    placeholder="e.g. khan@student.com"
-                    value={studentEmail}
-                    onChange={(e) => setStudentEmail(e.target.value)}
-                    required
-                  />
+                <div>
+                  <Label htmlFor="student-email">Student email</Label>
+                  <Input id="student-email" type="email" placeholder="e.g. khan@student.com" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} required />
                 </div>
-                <button
-                  type="submit"
-                  disabled={inviteLoading || !studentEmail.trim()}
-                  className="w-full py-2 px-4 text-xs font-semibold rounded-lg text-white cursor-pointer transition-colors bg-[#4a7c59] hover:bg-[#32533c] disabled:bg-zinc-200"
-                >
-                  {inviteLoading ? 'Inviting...' : 'Add Student'}
-                </button>
+                <Button type="submit" disabled={inviteLoading || !studentEmail.trim()}>
+                  {inviteLoading ? 'Inviting…' : 'Add student'}
+                </Button>
               </form>
             )}
 
             {/* Pending Requests */}
             {isTeacher && pendingStudents.length > 0 && (
-              <div className="border rounded-xl overflow-hidden border-[#eae7e4]">
-                <div className="px-4 py-3 bg-zinc-50 border-b border-[#eae7e4]">
-                  <span className="text-2xs  font-bold tracking-wider text-zinc-500 uppercase">
+              <div className="border rounded-xl overflow-hidden border-border">
+                <div className="px-4 py-3 bg-surface border-b border-border">
+                  <span className="text-2xs  font-bold tracking-wider text-muted-foreground uppercase">
                     Pending Requests ({pendingStudents.length})
                   </span>
                 </div>
-                <div className="divide-y divide-zinc-100">
+                <div className="divide-y divide-border">
                   {pendingStudents.map((student) => (
-                    <div key={student.id} className="px-4 py-3 flex items-center justify-between bg-white">
+                    <div key={student.id} className="px-4 py-3 flex items-center justify-between bg-card">
                       <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-full bg-zinc-100 text-zinc-500 flex items-center justify-center font-extrabold text-2xs">
+                        <div className="w-7 h-7 rounded-full bg-muted text-muted-foreground flex items-center justify-center font-extrabold text-2xs">
                           {(student.username || student.email || '?').charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <p className="text-xs font-semibold text-zinc-800">{student.username || student.email}</p>
-                          <p className="text-2xs  text-zinc-400">{student.email}</p>
+                          <p className="text-xs font-semibold text-soft">{student.username || student.email}</p>
+                          <p className="text-2xs  text-muted-foreground">{student.email}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleApproveStudent(student.id)}
-                          disabled={actionLoading === student.id}
-                          className="px-3 py-1.5 text-2xs font-bold uppercase tracking-wider rounded-lg text-white bg-[#4a7c59] hover:bg-[#3d6b4c] transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                          {actionLoading === student.id ? '...' : 'Approve'}
-                        </button>
-                        <button
-                          onClick={() => handleRejectStudent(student.id)}
-                          disabled={actionLoading === student.id}
-                          className="px-3 py-1.5 text-2xs font-bold uppercase tracking-wider rounded-lg text-zinc-500 bg-white border border-[#eae7e4] hover:bg-red-50 hover:text-red-500 hover:border-red-200 transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                          {actionLoading === student.id ? '...' : 'Reject'}
-                        </button>
+                        <Button size="sm" onClick={() => handleApproveStudent(student.id)} disabled={actionLoading === student.id}>Approve</Button>
+                        <Button size="sm" variant="outline" onClick={() => handleRejectStudent(student.id)} disabled={actionLoading === student.id}>Reject</Button>
                       </div>
                     </div>
                   ))}
@@ -680,31 +621,31 @@ const ClassroomDetail = () => {
               </div>
             )}
 
-            <div className="border rounded-xl overflow-hidden border-[#eae7e4]">
+            <div className="border rounded-xl overflow-hidden border-border">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="text-2xs  text-zinc-400 uppercase border-b bg-zinc-50 border-[#eae7e4]">
+                  <tr className="text-2xs  text-muted-foreground uppercase border-b bg-surface border-border">
                     <th className="py-3 px-4">Student</th>
                     <th className="py-3 px-4">Email</th>
                     <th className="py-3 px-4">Joined</th>
                   </tr>
                 </thead>
-                <tbody className="text-xs divide-y divide-zinc-100">
+                <tbody className="text-xs divide-y divide-border">
                   {students.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="py-6 text-center text-zinc-400 ">No students enrolled yet.</td>
+                      <td colSpan={3} className="py-6 text-center text-muted-foreground ">No students enrolled yet.</td>
                     </tr>
                   ) : (
                     students.map((student) => (
-                      <tr key={student.id} className="text-zinc-800">
+                      <tr key={student.id} className="text-soft">
                         <td className="py-3 px-4 flex items-center gap-2.5">
                           <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-extrabold text-2xs leading-none">
                             {(student.username || student.email || 'S').charAt(0).toUpperCase()}
                           </div>
                           <span className="font-semibold">{student.username || student.email}</span>
                         </td>
-                        <td className="py-3 px-4  text-zinc-400">{student.email || '—'}</td>
-                        <td className="py-3 px-4 text-zinc-400">{student.enrolled_at ? new Date(student.enrolled_at).toLocaleDateString() : '—'}</td>
+                        <td className="py-3 px-4  text-muted-foreground">{student.email || '—'}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{student.enrolled_at ? new Date(student.enrolled_at).toLocaleDateString() : '—'}</td>
                       </tr>
                     ))
                   )}
@@ -764,15 +705,15 @@ const ClassroomDetail = () => {
       {/* Upload confirmation dialog */}
       {showUploadDialog && dialogFiles.length > 0 && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowUploadDialog(false)}>
-          <div className="bg-white rounded-xl w-full max-w-lg shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-zinc-800">Confirm Upload</h3>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-500">
+          <div className="bg-card rounded-xl w-full max-w-lg shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+              <h3 className="text-sm font-bold text-soft">Confirm Upload</h3>
+              <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
                 {dialogFiles.length} file{dialogFiles.length > 1 ? 's' : ''}
               </span>
             </div>
             <div className="px-5 py-4 space-y-3 max-h-96 overflow-y-auto">
-              <p className="text-xs text-zinc-500 font-medium">Set type for each file:</p>
+              <p className="text-xs text-muted-foreground font-medium">Set type for each file:</p>
               {dialogFiles.map((f, i) => {
                 const type = dialogFileTypes[i] || 'notes'
                 const setType = (t) => {
@@ -784,21 +725,21 @@ const ClassroomDetail = () => {
                   <button
                     type="button"
                     onClick={() => setType(t)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-semibold border cursor-pointer transition-all shrink-0 ${type === t ? activeColor : 'border-zinc-200 text-zinc-400 hover:border-zinc-300'}`}
+                    className={`px-2 py-0.5 rounded text-2xs font-semibold border cursor-pointer transition-all shrink-0 ${type === t ? activeColor : 'border-border text-muted-foreground hover:border-input'}`}
                   >
                     {label}
                   </button>
                 )
                 return (
-                  <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-zinc-50 border border-zinc-100 group">
-                    <FileText className="w-4 h-4 text-zinc-400 shrink-0" />
+                  <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-surface border border-border group">
+                    <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-zinc-700 truncate">{f.name}</p>
+                      <p className="text-xs font-medium text-soft truncate">{f.name}</p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       {chip('notes', 'Notes', 'border-blue-400 bg-blue-100 text-blue-700', 'blue')}
                       {chip('pyq', 'PYQ', 'border-amber-400 bg-amber-100 text-amber-700', 'amber')}
-                      {chip('other', 'Other', 'border-zinc-400 bg-zinc-200 text-zinc-600', 'zinc')}
+                      {chip('other', 'Other', 'border-line-strong bg-border text-soft', 'zinc')}
                     </div>
                     <button
                       type="button"
@@ -808,7 +749,7 @@ const ClassroomDetail = () => {
                         setDialogFiles(nextFiles)
                         setDialogFileTypes(nextTypes)
                       }}
-                      className="p-1 text-zinc-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shrink-0"
+                      className="p-1 text-subtle hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shrink-0"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -816,16 +757,16 @@ const ClassroomDetail = () => {
                 )
               })}
             </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-zinc-100 bg-zinc-50">
+            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-border bg-surface">
               <button
                 onClick={() => { setShowUploadDialog(false); setDialogFiles([]); setDialogFileTypes([]) }}
-                className="px-4 py-2 text-xs font-semibold text-zinc-600 border border-zinc-200 rounded-lg hover:bg-zinc-100 cursor-pointer transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-soft border border-border rounded-lg hover:bg-muted cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmUpload}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#4a7c59] rounded-lg hover:bg-[#35583f] cursor-pointer transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-white bg-primary rounded-lg hover:bg-[#35583f] cursor-pointer transition-colors"
               >
                 Upload {dialogFiles.length} file{dialogFiles.length > 1 ? 's' : ''}
               </button>
@@ -836,20 +777,20 @@ const ClassroomDetail = () => {
 
       {showAIModal && aiMaterial && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-2xl border p-6 space-y-4 shadow-xl bg-white border-[#eae7e4] text-[#1c1b1a]">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <div className="flex items-center gap-2 text-[#4a7c59]">
+          <div className="w-full max-w-2xl rounded-2xl border p-6 space-y-4 shadow-xl bg-card border-border text-foreground">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2 text-brand">
                 <Sparkles className="w-5 h-5 animate-pulse" />
                 <h3 className="font-bold text-base font-sans tracking-tight">Generated Review Material</h3>
               </div>
-              <button onClick={() => setShowAIModal(false)} className="text-zinc-400 hover:text-zinc-900 font-semibold cursor-pointer text-sm">
+              <button onClick={() => setShowAIModal(false)} className="text-muted-foreground hover:text-foreground font-semibold cursor-pointer text-sm">
                 Close
               </button>
             </div>
-            <div className="max-h-[350px] overflow-y-auto p-4 rounded-xl border font-sans text-xs leading-relaxed space-y-3 border-zinc-100 bg-[#fdfaf7]/30 whitespace-pre-wrap">
+            <div className="max-h-[350px] overflow-y-auto p-4 rounded-xl border font-sans text-xs leading-relaxed space-y-3 border-border bg-surface/30 whitespace-pre-wrap">
               {aiMaterial}
             </div>
-            <div className="flex flex-wrap gap-3 justify-end pt-3 border-t border-zinc-100">
+            <div className="flex flex-wrap gap-3 justify-end pt-3 border-t border-border">
               <button
                 onClick={() => {
                   const blob = new Blob([aiMaterial], { type: 'text/plain' })
@@ -859,13 +800,13 @@ const ClassroomDetail = () => {
                   a.download = `Review-${classroom.name}-${new Date().toISOString().split('T')[0]}.txt`
                   a.click()
                 }}
-                className="py-2 px-4 rounded-xl text-xs font-semibold border cursor-pointer transition-colors border-[#eae7e4] text-zinc-500 hover:bg-zinc-50 bg-white"
+                className="py-2 px-4 rounded-xl text-xs font-semibold border cursor-pointer transition-colors border-border text-muted-foreground hover:bg-surface bg-card"
               >
                 Download (.txt)
               </button>
               <button
                 onClick={saveAIToResources}
-                className="py-2 px-4 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all bg-[#4a7c59] hover:bg-[#35583f]"
+                className="py-2 px-4 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all bg-primary hover:bg-[#35583f]"
               >
                 Save to Resources
               </button>

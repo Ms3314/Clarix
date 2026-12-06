@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import {
   Save, Upload, Shuffle, Globe, Lock, Sigma, FlaskConical, ScrollText,
-  BookOpen, HelpCircle, Layers, Megaphone,
+  BookOpen, HelpCircle, Megaphone,
 } from 'lucide-react'
 import api from '@/lib/api'
 import { toast } from 'sonner'
@@ -24,7 +24,6 @@ const ICONS = [
 const FEATURES = [
   { key: 'resources_enabled', label: 'Resources', desc: 'Allow file uploads and document management', icon: BookOpen },
   { key: 'quizzes_enabled', label: 'Quizzes', desc: 'Enable quiz creation and attempts', icon: HelpCircle },
-  { key: 'flashcards_enabled', label: 'Flashcards', desc: 'Allow flashcard creation and review', icon: Layers },
   { key: 'announcements_enabled', label: 'Announcements', desc: 'Post and view class announcements', icon: Megaphone },
 ]
 
@@ -34,6 +33,7 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
   const [name, setName] = useState(classroom?.name || '')
   const [subject, setSubject] = useState(classroom?.subject || '')
   const [description, setDescription] = useState(classroom?.description || '')
+  const [syllabus, setSyllabus] = useState(classroom?.syllabus || '')
   const [icon, setIcon] = useState(classroom?.icon || 'sigma')
   const [banner, setBanner] = useState(classroom?.banner || '')
   const [bannerFile, setBannerFile] = useState(null)
@@ -42,7 +42,6 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
   const [features, setFeatures] = useState({
     resources_enabled: classroom?.resources_enabled ?? true,
     quizzes_enabled: classroom?.quizzes_enabled ?? true,
-    flashcards_enabled: classroom?.flashcards_enabled ?? true,
     announcements_enabled: classroom?.announcements_enabled ?? true,
   })
 
@@ -51,13 +50,13 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
       setName(classroom.name || '')
       setSubject(classroom.subject || '')
       setDescription(classroom.description || '')
+      setSyllabus(classroom.syllabus || '')
       setIcon(classroom.icon || 'sigma')
       setBanner(classroom.banner || '')
       setIsPublic(classroom.is_public ?? true)
       setFeatures({
         resources_enabled: classroom.resources_enabled ?? true,
         quizzes_enabled: classroom.quizzes_enabled ?? true,
-        flashcards_enabled: classroom.flashcards_enabled ?? true,
         announcements_enabled: classroom.announcements_enabled ?? true,
       })
       setBannerFile(null)
@@ -113,6 +112,7 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
         name: name.trim(),
         subject: subject.trim(),
         description: description.trim(),
+        syllabus: syllabus.trim(),
         icon,
         banner: bannerUrl,
         is_public: isPublic,
@@ -134,7 +134,7 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
   return (
     <div className="space-y-8 animate-fade-in max-w-4xl">
       {/* Banner */}
-      <div className="relative rounded-xl overflow-hidden bg-zinc-200 h-40 sm:h-48">
+      <div className="relative rounded-xl overflow-hidden bg-border h-40 sm:h-48">
         {(bannerPreview || banner) && (
           <img
             src={bannerPreview || banner}
@@ -154,7 +154,7 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white/90 rounded-lg hover:bg-white transition-colors text-zinc-700 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-card/90 rounded-lg hover:bg-card transition-colors text-soft cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             {bannerFile ? 'Change' : 'Upload'}
@@ -162,7 +162,7 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
           <button
             type="button"
             onClick={randomBanner}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white/90 rounded-lg hover:bg-white transition-colors text-zinc-700 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-card/90 rounded-lg hover:bg-card transition-colors text-soft cursor-pointer"
           >
             <Shuffle className="w-3.5 h-3.5" />
             Random
@@ -173,24 +173,24 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main Details */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-xl border border-[#e8e4e0] shadow-sm">
-            <div className="px-6 py-4 border-b border-[#e8e4e0]">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-600">Class Details</h3>
+          <div className="bg-card rounded-xl border border-border shadow-sm">
+            <div className="px-6 py-4 border-b border-border">
+              <h3 className="text-sm font-bold uppercase tracking-widest text-soft">Class Details</h3>
             </div>
             <div className="p-6 space-y-5">
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 block mb-2">
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
                   Class name <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-[#d4d0cc] text-sm bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#4a7c59]/20 focus:border-[#4a7c59] transition-all"
+                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 block mb-2">
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
                   Subject
                 </label>
                 <input
@@ -198,27 +198,42 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="e.g. Mathematics, Science, History"
-                  className="w-full px-4 py-3 rounded-xl border border-[#d4d0cc] text-sm bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#4a7c59]/20 focus:border-[#4a7c59] transition-all"
+                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 block mb-2">
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
                   Description
                 </label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
-                  className="w-full px-4 py-3 rounded-xl border border-[#d4d0cc] text-sm bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#4a7c59]/20 focus:border-[#4a7c59] transition-all resize-none"
+                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
                 />
+              </div>
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
+                  Syllabus
+                </label>
+                <textarea
+                  value={syllabus}
+                  onChange={(e) => setSyllabus(e.target.value)}
+                  rows={6}
+                  placeholder={'One chapter or topic per line, e.g.\nScheduling: Introduction\nPaging: Faster Translations (TLBs)'}
+                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
+                />
+                <p className="text-xs text-muted-foreground mt-1.5">
+                  The AI tutor declines questions outside this list. If it is empty, the tutor goes by the class name, subject and description.
+                </p>
               </div>
             </div>
           </div>
 
           {/* Feature Toggles */}
-          <div className="bg-white rounded-xl border border-[#e8e4e0] shadow-sm">
-            <div className="px-6 py-4 border-b border-[#e8e4e0]">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-600">Features</h3>
+          <div className="bg-card rounded-xl border border-border shadow-sm">
+            <div className="px-6 py-4 border-b border-border">
+              <h3 className="text-sm font-bold uppercase tracking-widest text-soft">Features</h3>
             </div>
             <div className="p-6 space-y-4">
               {FEATURES.map((feat) => {
@@ -227,26 +242,26 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
                 return (
                   <div
                     key={feat.key}
-                    className="flex items-center justify-between p-4 rounded-xl border border-[#eae7e4] bg-[#fdfaf7]/30"
+                    className="flex items-center justify-between p-4 rounded-xl border border-border bg-surface/30"
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`p-2 rounded-lg ${enabled ? 'bg-[#4a7c59]/10 text-[#4a7c59]' : 'bg-zinc-100 text-zinc-400'}`}>
+                      <div className={`p-2 rounded-lg ${enabled ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
                         <Icon className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-zinc-800">{feat.label}</p>
-                        <p className="text-xs text-zinc-400">{feat.desc}</p>
+                        <p className="text-sm font-semibold text-soft">{feat.label}</p>
+                        <p className="text-xs text-muted-foreground">{feat.desc}</p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => toggleFeature(feat.key)}
                       className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer ${
-                        enabled ? 'bg-[#4a7c59]' : 'bg-zinc-300'
+                        enabled ? 'bg-primary' : 'bg-border'
                       }`}
                     >
                       <span
-                        className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${
+                        className={`absolute top-0.5 left-0.5 w-5 h-5 bg-card rounded-full shadow-sm transition-transform ${
                           enabled ? 'translate-x-5' : 'translate-x-0'
                         }`}
                       />
@@ -261,9 +276,9 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
         {/* Sidebar */}
         <div className="space-y-6">
           {/* Icon */}
-          <div className="bg-white rounded-xl border border-[#e8e4e0] shadow-sm">
-            <div className="px-6 py-4 border-b border-[#e8e4e0]">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-600">Icon</h3>
+          <div className="bg-card rounded-xl border border-border shadow-sm">
+            <div className="px-6 py-4 border-b border-border">
+              <h3 className="text-sm font-bold uppercase tracking-widest text-soft">Icon</h3>
             </div>
             <div className="p-6 space-y-3">
               {ICONS.map((ic) => {
@@ -276,14 +291,14 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
                     onClick={() => setIcon(ic.value)}
                     className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       selected
-                        ? 'border-[#4a7c59] bg-[#4a7c59]/5 ring-1 ring-[#4a7c59]/30'
-                        : 'border-[#d4d0cc] bg-white hover:border-zinc-300'
+                        ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                        : 'border-input bg-card hover:border-input'
                     }`}
                   >
-                    <div className={`p-2 rounded-lg ${selected ? 'bg-[#4a7c59]/10 text-[#4a7c59]' : 'bg-zinc-100 text-zinc-500'}`}>
+                    <div className={`p-2 rounded-lg ${selected ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
                       <Icon className="w-4 h-4" />
                     </div>
-                    <span className={`text-sm font-semibold ${selected ? 'text-[#4a7c59]' : 'text-zinc-700'}`}>
+                    <span className={`text-sm font-semibold ${selected ? 'text-brand' : 'text-soft'}`}>
                       {ic.label}
                     </span>
                   </button>
@@ -293,9 +308,9 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
           </div>
 
           {/* Visibility */}
-          <div className="bg-white rounded-xl border border-[#e8e4e0] shadow-sm">
-            <div className="px-6 py-4 border-b border-[#e8e4e0]">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-zinc-600">Visibility</h3>
+          <div className="bg-card rounded-xl border border-border shadow-sm">
+            <div className="px-6 py-4 border-b border-border">
+              <h3 className="text-sm font-bold uppercase tracking-widest text-soft">Visibility</h3>
             </div>
             <div className="p-6 space-y-3">
               <button
@@ -303,16 +318,16 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
                 onClick={() => setIsPublic(true)}
                 className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${
                   isPublic
-                    ? 'border-[#4a7c59] bg-[#4a7c59]/5 ring-1 ring-[#4a7c59]/30'
-                    : 'border-[#d4d0cc] bg-white hover:border-zinc-300'
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                    : 'border-input bg-card hover:border-input'
                 }`}
               >
-                <div className={`p-2 rounded-lg ${isPublic ? 'bg-[#4a7c59]/10 text-[#4a7c59]' : 'bg-zinc-100 text-zinc-500'}`}>
+                <div className={`p-2 rounded-lg ${isPublic ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
                   <Globe className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className={`text-sm font-semibold ${isPublic ? 'text-[#4a7c59]' : 'text-zinc-700'}`}>Public</p>
-                  <p className="text-xs text-zinc-400 mt-0.5">Anyone with the code can join</p>
+                  <p className={`text-sm font-semibold ${isPublic ? 'text-brand' : 'text-soft'}`}>Public</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Anyone with the code can join</p>
                 </div>
               </button>
               <button
@@ -320,16 +335,16 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
                 onClick={() => setIsPublic(false)}
                 className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${
                   !isPublic
-                    ? 'border-[#4a7c59] bg-[#4a7c59]/5 ring-1 ring-[#4a7c59]/30'
-                    : 'border-[#d4d0cc] bg-white hover:border-zinc-300'
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                    : 'border-input bg-card hover:border-input'
                 }`}
               >
-                <div className={`p-2 rounded-lg ${!isPublic ? 'bg-[#4a7c59]/10 text-[#4a7c59]' : 'bg-zinc-100 text-zinc-500'}`}>
+                <div className={`p-2 rounded-lg ${!isPublic ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
                   <Lock className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className={`text-sm font-semibold ${!isPublic ? 'text-[#4a7c59]' : 'text-zinc-700'}`}>Private</p>
-                  <p className="text-xs text-zinc-400 mt-0.5">Only invited students can join</p>
+                  <p className={`text-sm font-semibold ${!isPublic ? 'text-brand' : 'text-soft'}`}>Private</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Only invited students can join</p>
                 </div>
               </button>
             </div>
@@ -342,7 +357,7 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
         <button
           onClick={handleSave}
           disabled={saving || !name.trim()}
-          className="flex items-center gap-2 px-6 py-2.5 text-sm font-semibold rounded-xl bg-[#4a7c59] text-white hover:bg-[#3d6b4c] disabled:bg-zinc-200 disabled:text-zinc-400 transition-all cursor-pointer"
+          className="flex items-center gap-2 px-6 py-2.5 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-[#3d6b4c] disabled:bg-border disabled:text-muted-foreground transition-all cursor-pointer"
         >
           <Save className="w-4 h-4" />
           {saving ? 'Saving...' : 'Save Changes'}

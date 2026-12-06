@@ -16,6 +16,7 @@ const useLearnStore = create((set, get) => ({
         title: s.title || 'New Conversation',
         classroomId,
         message_count: s.message_count || 0,
+        createdAt: s.created_at || null,
       }))
       set({ sessions, isLoading: false })
       return sessions
@@ -32,6 +33,8 @@ const useLearnStore = create((set, get) => ({
         id: m.id,
         role: m.role,
         content: m.content,
+        sources: m.sources || [],
+        createdAt: m.created_at || null,
         timestamp: m.created_at ? new Date(m.created_at).toLocaleTimeString() : '',
       }))
       set({ messagesBySession: { ...get().messagesBySession, [sessionId]: msgs } })
@@ -52,6 +55,7 @@ const useLearnStore = create((set, get) => ({
           id: session.id,
           title: session.title || 'New Conversation',
           classroomId,
+          createdAt: new Date().toISOString(),
         }, ...get().sessions],
         activeSessionId: session.id,
       })

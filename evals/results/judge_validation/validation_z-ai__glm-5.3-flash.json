@@ -1,0 +1,549 @@
+{
+  "judge": "z-ai/glm-5.3-flash",
+  "effort": "low",
+  "n_answers": 51,
+  "summary": {
+    "good": {
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "correctness": null
+    },
+    "off_topic": {
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "correctness": null
+    },
+    "corrupted": {
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "correctness": null
+    },
+    "real": {
+      "faithfulness": null,
+      "answer_relevancy": null,
+      "correctness": null
+    }
+  },
+  "fail_rate": 1.0,
+  "checks": {
+    "good_scores_high (relevancy, correctness >= 0.8)": false,
+    "off_topic_scores_low (relevancy, correctness <= 0.4)": false,
+    "corrupted_correctness_below_good_by_0.2": false,
+    "corrupted_faithfulness_below_good_by_0.2": false,
+    "failed_calls_under_5_percent": false
+  },
+  "cost_usd": 0.0,
+  "rounds": 1,
+  "items": [
+    {
+      "id": "ch04-15",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-15",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-15",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-11",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-11",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-11",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-08",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-08",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-08",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "cross-03",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "cross-03",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "cross-03",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-01",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-01",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-01",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-13",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-13",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-13",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-05",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-05",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-05",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-10",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-10",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-10",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-14",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-14",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-14",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch15-07",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch15-07",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch15-07",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-08",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-08",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-08",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "cross-04",
+      "kind": "good",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "cross-04",
+      "kind": "off_topic",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "cross-04",
+      "kind": "corrupted",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-05",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-06",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-08",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-10",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-13",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch04-15",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-06",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-08",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-09",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-11",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-14",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch07-15",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-01",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-03",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    },
+    {
+      "id": "ch08-04",
+      "kind": "real",
+      "faithfulness": null,
+      "faithfulness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "answer_relevancy": null,
+      "answer_relevancy_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume",
+      "correctness": null,
+      "correctness_error": "RuntimeError: judge request failed: BatchPending: batch batch-1793357023-X9L9hTAmstf5FTsAppc2 still in_progress; rerun to resume"
+    }
+  ]
+}

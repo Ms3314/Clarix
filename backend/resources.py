@@ -1,3 +1,5 @@
+import json
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from typing import Annotated, Optional
@@ -7,6 +9,7 @@ from backend.models import Users, Classroom, Resource, Folder, ChatSession, Chat
 from backend.Database import get_db
 from backend.rag_service import index_resource, generate_rag_response, generate_conversation_title, delete_resource_from_vectorstore
 import os
+import re
 import tempfile
 import time
 from datetime import datetime
@@ -68,7 +71,7 @@ class UpdateResourceRequest(BaseModel):
 
 class CreateFolderRequest(BaseModel):
     name: str
-    parent_id: int | None = None
+    parent_id: uuid.UUID | None = None
 
 
 class RenameFolderRequest(BaseModel):
@@ -76,12 +79,12 @@ class RenameFolderRequest(BaseModel):
 
 
 class MoveResourceRequest(BaseModel):
-    folder_id: int | None = None
+    folder_id: uuid.UUID | None = None
 
 
 class BatchMoveItem(BaseModel):
-    resource_id: int
-    folder_id: int | None = None
+    resource_id: uuid.UUID
+    folder_id: uuid.UUID | None = None
 
 
 def get_resource_response(resource: Resource):
@@ -98,7 +101,7 @@ def get_resource_response(resource: Resource):
     }
 
 
-def _check_teacher_access(classroom_id: int, teacher_id: int, db: Session):
+def _check_teacher_access(classroom_id: uuid.UUID, teacher_id: uuid.UUID, db: Session):
     from backend.models import ClassroomTeacher
     classroom = db.query(Classroom).filter(Classroom.id == classroom_id).first()
     if not classroom:
@@ -118,7 +121,7 @@ def _check_teacher_access(classroom_id: int, teacher_id: int, db: Session):
 
 @router.get("/{classroom_id}/folders")
 async def list_folders(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -144,7 +147,7 @@ async def list_folders(
 
 @router.post("/{classroom_id}/folders", status_code=201)
 async def create_folder(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: CreateFolderRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -159,8 +162,8 @@ async def create_folder(
 
 @router.put("/{classroom_id}/folders/{folder_id}")
 async def rename_folder(
-    classroom_id: int,
-    folder_id: int,
+    classroom_id: uuid.UUID,
+    folder_id: uuid.UUID,
     request: RenameFolderRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -176,8 +179,8 @@ async def rename_folder(
 
 @router.delete("/{classroom_id}/folders/{folder_id}")
 async def delete_folder(
-    classroom_id: int,
-    folder_id: int,
+    classroom_id: uuid.UUID,
+    folder_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
 ):
@@ -197,8 +200,8 @@ async def delete_folder(
 
 @router.put("/{classroom_id}/resources/{resource_id}/move")
 async def move_resource(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     request: MoveResourceRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -214,7 +217,7 @@ async def move_resource(
 
 @router.put("/{classroom_id}/resources/move-batch")
 async def move_resources_batch(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: list[BatchMoveItem],
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -230,8 +233,8 @@ async def move_resources_batch(
 
 @router.get("/{classroom_id}/resources/{resource_id}/annotations")
 async def get_annotations(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -250,8 +253,8 @@ class SaveAnnotationsRequest(BaseModel):
 
 @router.put("/{classroom_id}/resources/{resource_id}/annotations")
 async def save_annotations(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     request: SaveAnnotationsRequest,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -265,15 +268,7 @@ async def save_annotations(
     return {"message": "Annotations saved"}
 
 
-@router.post("/{classroom_id}/resources/upload", status_code=status.HTTP_201_CREATED)
-async def upload_resource(
-    classroom_id: int,
-    file: UploadFile = File(...),
-    folder_id: Optional[int] = Form(None),
-    resource_type: str = Form('notes'),
-    teacher: Users = Depends(get_current_teacher),
-    db: Session = Depends(get_db)
-):
+def _owned_classroom(db: Session, classroom_id: uuid.UUID, teacher: Users, folder_id: Optional[uuid.UUID]) -> Classroom:
     classroom = db.query(Classroom).filter(
         Classroom.id == classroom_id,
         Classroom.teacher_id == teacher.id
@@ -285,23 +280,18 @@ async def upload_resource(
         folder = db.query(Folder).filter(Folder.id == folder_id, Folder.classroom_id == classroom_id).first()
         if not folder:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    return classroom
 
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
 
-    file_bytes = await file.read()
-    file_size = len(file_bytes)
-    timestamp = int(time.time() * 1000)
-    file_path = f"public/{timestamp}-{file.filename}"
-
-    full_url = _upload_to_supabase(file_bytes, file_path, "application/pdf")
-
+def _create_and_index(db: Session, classroom_id: uuid.UUID, folder_id: Optional[uuid.UUID], filename: str,
+                      full_url: str, file_bytes: bytes, resource_type: str) -> Resource:
+    """Save the Resource row, then index the PDF (PYQs use the QP chunker, notes/other the regular one)."""
     resource = Resource(
         classroom_id=classroom_id,
         folder_id=folder_id,
-        filename=file.filename,
+        filename=filename,
         file_path=full_url,
-        file_size=file_size,
+        file_size=len(file_bytes),
         resource_type=resource_type,
         indexed=False
     )
@@ -309,14 +299,13 @@ async def upload_resource(
     db.commit()
     db.refresh(resource)
 
-    # Index the resource (PYQs use QP chunker, notes/other use regular chunker)
     indexed = False
     try:
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
             tmp.write(file_bytes)
             tmp_path = tmp.name
 
-        indexed = index_resource(tmp_path, classroom_id, resource.id, resource_type)
+        indexed = index_resource(tmp_path, classroom_id, resource.id, resource_type, filename)
         os.remove(tmp_path)
     except Exception as e:
         print(f"[Resources] Error indexing resource: {e}")
@@ -326,7 +315,112 @@ async def upload_resource(
     resource.indexed = indexed
     resource.indexed_at = datetime.utcnow() if indexed else None
     db.commit()
+    return resource
 
+
+@router.post("/{classroom_id}/resources/upload", status_code=status.HTTP_201_CREATED)
+async def upload_resource(
+    classroom_id: uuid.UUID,
+    file: UploadFile = File(...),
+    folder_id: Optional[uuid.UUID] = Form(None),
+    resource_type: str = Form('notes'),
+    teacher: Users = Depends(get_current_teacher),
+    db: Session = Depends(get_db)
+):
+    """Upload through the API. Fine locally; on Vercel bodies over ~4.5 MB are rejected, so the app uses
+    upload-url + register below instead."""
+    _owned_classroom(db, classroom_id, teacher, folder_id)
+
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
+
+    file_bytes = await file.read()
+    timestamp = int(time.time() * 1000)
+    file_path = f"public/{timestamp}-{file.filename}"
+
+    full_url = _upload_to_supabase(file_bytes, file_path, "application/pdf")
+    resource = _create_and_index(db, classroom_id, folder_id, file.filename, full_url, file_bytes, resource_type)
+
+    return {
+        "message": "Resource uploaded successfully",
+        "resource": get_resource_response(resource)
+    }
+
+
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "50")) * 1024 * 1024
+
+
+class UploadUrlRequest(BaseModel):
+    filename: str
+
+
+class RegisterResourceRequest(BaseModel):
+    path: str
+    filename: str
+    folder_id: Optional[uuid.UUID] = None
+    resource_type: str = "notes"
+
+
+def _classroom_prefix(classroom_id: uuid.UUID) -> str:
+    return f"public/c{classroom_id}/"
+
+
+@router.post("/{classroom_id}/resources/upload-url")
+async def create_upload_url(
+    classroom_id: uuid.UUID,
+    data: UploadUrlRequest,
+    teacher: Users = Depends(get_current_teacher),
+    db: Session = Depends(get_db)
+):
+    """Step 1 of a direct upload: a one-time signed URL so the browser can send the PDF straight to
+    Supabase Storage instead of through this API."""
+    _owned_classroom(db, classroom_id, teacher, None)
+    if not data.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
+
+    supabase = get_supabase_client()
+    if not supabase:
+        raise HTTPException(status_code=503, detail="Supabase not configured")
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", data.filename)
+    path = f"{_classroom_prefix(classroom_id)}{int(time.time() * 1000)}-{safe_name}"
+    signed = supabase.storage.from_(BUCKET_NAME).create_signed_upload_url(path)
+    return {"bucket": BUCKET_NAME, "path": path, "token": signed["token"]}
+
+
+@router.post("/{classroom_id}/resources/register", status_code=status.HTTP_201_CREATED)
+async def register_resource(
+    classroom_id: uuid.UUID,
+    data: RegisterResourceRequest,
+    teacher: Users = Depends(get_current_teacher),
+    db: Session = Depends(get_db)
+):
+    """Step 2 of a direct upload: the PDF is already in Supabase Storage; save it and index it."""
+    _owned_classroom(db, classroom_id, teacher, data.folder_id)
+    if not data.path.startswith(_classroom_prefix(classroom_id)) or not data.path.lower().endswith(".pdf"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid file path")
+
+    supabase = get_supabase_client()
+    if not supabase:
+        raise HTTPException(status_code=503, detail="Supabase not configured")
+    try:
+        file_bytes = supabase.storage.from_(BUCKET_NAME).download(data.path)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uploaded file not found in storage")
+
+    # The browser uploaded this, so check it really is a PDF of a sane size before spending embedding money on it.
+    if not file_bytes.startswith(b"%PDF-") or len(file_bytes) > MAX_UPLOAD_BYTES:
+        try:
+            supabase.storage.from_(BUCKET_NAME).remove([data.path])
+        except Exception:
+            pass
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File must be a PDF under {MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
+        )
+
+    full_url = f"{os.getenv('SUPABASE_URL')}/storage/v1/object/public/{BUCKET_NAME}/{data.path}"
+    resource = _create_and_index(db, classroom_id, data.folder_id, data.filename, full_url, file_bytes, data.resource_type)
     return {
         "message": "Resource uploaded successfully",
         "resource": get_resource_response(resource)
@@ -335,7 +429,7 @@ async def upload_resource(
 
 @router.get("/{classroom_id}/resources")
 async def list_resources(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -361,7 +455,7 @@ async def list_resources(
 
 @router.get("/{classroom_id}/chat/sessions")
 async def list_sessions(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -403,7 +497,7 @@ async def list_sessions(
 
 @router.post("/{classroom_id}/chat/sessions")
 async def create_session(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: CreateSessionRequest,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -443,10 +537,32 @@ async def create_session(
     }
 
 
+def _load_sources(raw):
+    try:
+        return json.loads(raw) if raw else []
+    except ValueError:
+        return []
+
+
+def _attach_file_urls(db, classroom_id, sources):
+    """Add the file URL of each cited resource so the UI can open it at the cited page."""
+    ids = []
+    for s in sources:
+        try:
+            ids.append(uuid.UUID(s["resource_id"]))
+        except (TypeError, ValueError, KeyError):
+            pass
+    urls = {}
+    if ids:
+        for r in db.query(Resource).filter(Resource.id.in_(ids), Resource.classroom_id == classroom_id).all():
+            urls[str(r.id)] = r.file_path
+    return [{**s, "file_url": urls.get(s.get("resource_id"))} for s in sources if urls.get(s.get("resource_id"))]
+
+
 @router.get("/{classroom_id}/chat/sessions/{session_id}")
 async def get_session(
-    classroom_id: int,
-    session_id: int,
+    classroom_id: uuid.UUID,
+    session_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -490,6 +606,7 @@ async def get_session(
                 "id": m.id,
                 "role": m.role,
                 "content": m.content,
+                "sources": _load_sources(m.sources),
                 "created_at": m.created_at.isoformat() if m.created_at else None,
             }
             for m in messages
@@ -499,8 +616,8 @@ async def get_session(
 
 @router.post("/{classroom_id}/chat/sessions/{session_id}/messages")
 async def send_message(
-    classroom_id: int,
-    session_id: int,
+    classroom_id: uuid.UUID,
+    session_id: uuid.UUID,
     request: SendMessageRequest,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -550,10 +667,11 @@ async def send_message(
     ]
 
     # Call RAG with conversation context
-    response = generate_rag_response(request.query, classroom_id, conversation_history)
+    response, sources = generate_rag_response(request.query, classroom_id, conversation_history)
+    sources = _attach_file_urls(db, classroom_id, sources)
 
     # Save assistant response
-    assistant_msg = ChatMessage(session_id=session_id, role="assistant", content=response)
+    assistant_msg = ChatMessage(session_id=session_id, role="assistant", content=response, sources=json.dumps(sources) if sources else None)
     db.add(assistant_msg)
     db.commit()
     db.refresh(assistant_msg)
@@ -566,6 +684,7 @@ async def send_message(
             "id": assistant_msg.id,
             "role": "assistant",
             "content": response,
+            "sources": sources,
             "created_at": assistant_msg.created_at.isoformat() if assistant_msg.created_at else None,
         },
         "session": {
@@ -577,7 +696,7 @@ async def send_message(
 
 @router.get("/{classroom_id}/chat/history")
 async def get_chat_history(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -602,7 +721,7 @@ async def get_chat_history(
 
 @router.post("/{classroom_id}/chat")
 async def chat_with_resources(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: ChatRequest,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -623,14 +742,14 @@ async def chat_with_resources(
         if not enrollment:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
-    response = generate_rag_response(request.query, classroom_id)
+    response, _sources = generate_rag_response(request.query, classroom_id)
     return {"response": response}
 
 
 @router.delete("/{classroom_id}/resources/{resource_id}")
 async def delete_resource(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -668,8 +787,8 @@ async def delete_resource(
 
 @router.put("/{classroom_id}/resources/{resource_id}")
 async def update_resource(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     request: UpdateResourceRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)

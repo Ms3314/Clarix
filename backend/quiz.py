@@ -1,13 +1,15 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import Annotated, List
 from backend.auth import get_current_teacher, get_current_student, get_current_user
 from backend.models import Users, Classroom, Quiz, QuizQuestion, QuizAttempt, Enrollment
 from backend.Database import SessionLocal, get_db
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
+from typing import Literal, Optional
 import json
-from backend.quiz_ai import generate_quiz
+from backend.quiz_ai import generate_questions, retrieve_exam_hints, retrieve_notes
 
 router = APIRouter(
     prefix="/classrooms",
@@ -21,6 +23,10 @@ class QuestionCreate(BaseModel):
     options: List[str]
     correct_answer: int
     order: int = 0
+    explanation: Optional[str] = None
+    source_quote: Optional[str] = None
+    source_name: Optional[str] = None
+    source_page: Optional[int] = None
 
 class QuizCreate(BaseModel):
     title: str
@@ -37,7 +43,7 @@ class QuizAttemptRequest(BaseModel):
     answers: List[int]
 
 class QuizResponse(BaseModel):
-    id: int
+    id: uuid.UUID
     title: str
     description: str
     is_ai_generated: bool
@@ -46,14 +52,15 @@ class QuizResponse(BaseModel):
 
 class GenerateQuizRequest(BaseModel):
     title: str
-    topic: str
-    difficulty: str = "medium"
-    num_questions: int = 5
+    topic: str = Field(min_length=1)
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    num_questions: int = Field(default=5, ge=1, le=20)
+    include_past_papers: bool = False   # also write questions from past-paper questions, cited as such
 
 
 @router.post("/{classroom_id}/quizzes", status_code=status.HTTP_201_CREATED)
 async def create_quiz(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     quiz_data: QuizCreate,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -96,7 +103,7 @@ async def create_quiz(
 
 @router.get("/{classroom_id}/quizzes")
 async def list_quizzes(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -132,8 +139,8 @@ async def list_quizzes(
 
 @router.get("/{classroom_id}/quizzes/{quiz_id}")
 async def get_quiz(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -159,12 +166,17 @@ async def get_quiz(
 
     questions = []
     for q in quiz.questions:
+        is_teacher = user.role == "teacher"
         questions.append({
             "id": q.id,
             "question": q.question,
             "options": json.loads(q.options),
-            "correct_answer": q.correct_answer if user.role == "teacher" else None,
-            "order": q.order
+            "correct_answer": q.correct_answer if is_teacher else None,
+            "order": q.order,
+            "explanation": q.explanation if is_teacher else None,
+            "source_quote": q.source_quote if is_teacher else None,
+            "source_name": q.source_name if is_teacher else None,
+            "source_page": q.source_page if is_teacher else None,
         })
 
     return {
@@ -178,8 +190,8 @@ async def get_quiz(
 
 @router.post("/{classroom_id}/quizzes/{quiz_id}/attempt")
 async def attempt_quiz(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     attempt_data: QuizAttemptRequest,
     student: Users = Depends(get_current_student),
     db: Session = Depends(get_db)
@@ -233,8 +245,8 @@ async def attempt_quiz(
 
 @router.get("/{classroom_id}/quizzes/{quiz_id}/attempts")
 async def get_quiz_attempts(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -263,8 +275,8 @@ async def get_quiz_attempts(
 
 @router.get("/{classroom_id}/quizzes/{quiz_id}/leaderboard")
 async def get_quiz_leaderboard(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -294,7 +306,7 @@ async def get_quiz_leaderboard(
 
 @router.post("/{classroom_id}/quizzes/generate")
 async def generate_ai_quiz(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     data: GenerateQuizRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -310,16 +322,35 @@ async def generate_ai_quiz(
             detail="Classroom not found"
         )
 
-    questions = generate_quiz(
-        topic=data.topic,
-        difficulty=data.difficulty,
-        num_questions=data.num_questions
-    )
+    docs = retrieve_notes(data.topic, classroom_id, data.num_questions, data.include_past_papers)
+    if not docs:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No indexed notes found for this classroom. Upload notes, or wait for them to be indexed, then try again."
+        )
+
+    try:
+        questions, reason = generate_questions(
+            data.topic, data.difficulty, data.num_questions, docs,
+            exam_hints=retrieve_exam_hints(data.topic, classroom_id),
+        )
+    except Exception as e:   # bad model replies, missing key, provider errors
+        print(f"[Quiz] Generation failed: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Quiz generation is unavailable right now. Please try again in a moment."
+        )
+
+    if not questions:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=reason or f'Could not write questions on "{data.topic}" that are supported by your notes.'
+        )
 
     quiz = Quiz(
         classroom_id=classroom_id,
         title=data.title,
-        description=f"AI Generated Quiz on {data.topic}",
+        description=f"AI generated from class notes on {data.topic}",
         created_by=teacher.id,
         is_ai_generated=True
     )
@@ -335,7 +366,11 @@ async def generate_ai_quiz(
             question=q["question"],
             options=json.dumps(q["options"]),
             correct_answer=q["correct_answer"],
-            order=index + 1
+            order=index + 1,
+            explanation=q["explanation"],
+            source_quote=q["source_quote"],
+            source_name=q["source_name"],
+            source_page=q["source_page"]
         )
 
         db.add(question)
@@ -345,13 +380,14 @@ async def generate_ai_quiz(
     return {
         "message": "AI Quiz created successfully",
         "quiz_id": quiz.id,
-        "question_count": len(questions)
+        "question_count": len(questions),
+        "requested_count": data.num_questions
     }
 
 @router.put("/{classroom_id}/quizzes/{quiz_id}")
 async def update_quiz(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     quiz_data: QuizUpdate,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -401,7 +437,11 @@ async def update_quiz(
                 question=q_data.question,
                 options=json.dumps(q_data.options),
                 correct_answer=q_data.correct_answer,
-                order=q_data.order
+                order=q_data.order,
+                explanation=q_data.explanation,
+                source_quote=q_data.source_quote,
+                source_name=q_data.source_name,
+                source_page=q_data.source_page
             )
 
             db.add(question)
@@ -415,8 +455,8 @@ async def update_quiz(
 
 @router.delete("/{classroom_id}/quizzes/{quiz_id}")
 async def delete_quiz(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):

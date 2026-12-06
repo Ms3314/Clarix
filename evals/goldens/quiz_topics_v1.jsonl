@@ -1,0 +1,36 @@
+{"id": "qz-ch04-a", "split": "dev", "kind": "on_notes", "chapter": 4, "topic": "process states and how a process moves between them", "difficulty": "easy", "num_questions": 5}
+{"id": "qz-ch07-a", "split": "dev", "kind": "on_notes", "chapter": 7, "topic": "turnaround time with SJF and STCF scheduling", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch08-a", "split": "dev", "kind": "on_notes", "chapter": 8, "topic": "the MLFQ priority rules", "difficulty": "hard", "num_questions": 5}
+{"id": "qz-ch15-a", "split": "dev", "kind": "on_notes", "chapter": 15, "topic": "base and bounds address translation", "difficulty": "easy", "num_questions": 5}
+{"id": "qz-ch18-a", "split": "dev", "kind": "on_notes", "chapter": 18, "topic": "page table entries and their bits", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch19-a", "split": "dev", "kind": "on_notes", "chapter": 19, "topic": "TLB hits and misses", "difficulty": "hard", "num_questions": 5}
+{"id": "qz-ch22-a", "split": "dev", "kind": "on_notes", "chapter": 22, "topic": "LRU and FIFO page replacement", "difficulty": "easy", "num_questions": 5}
+{"id": "qz-ch28-a", "split": "dev", "kind": "on_notes", "chapter": 28, "topic": "spin locks built with test-and-set", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch30-a", "split": "dev", "kind": "on_notes", "chapter": 30, "topic": "Mesa semantics and why condition variables use while loops", "difficulty": "hard", "num_questions": 5}
+{"id": "qz-ch31-a", "split": "dev", "kind": "on_notes", "chapter": 31, "topic": "binary semaphores used as locks", "difficulty": "easy", "num_questions": 5}
+{"id": "qz-ch40-a", "split": "dev", "kind": "on_notes", "chapter": 40, "topic": "inodes and the on-disk layout of a simple file system", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch42-a", "split": "dev", "kind": "on_notes", "chapter": 42, "topic": "what fsck checks after a crash", "difficulty": "hard", "num_questions": 5}
+{"id": "qz-off-02", "split": "dev", "kind": "off_notes", "subtype": "in_domain_not_covered", "chapter": null, "topic": "rate-monotonic scheduling in hard real-time systems", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-07", "split": "dev", "kind": "off_notes", "subtype": "in_domain_not_covered", "chapter": null, "topic": "UEFI firmware and the GRUB bootloader", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-09", "split": "dev", "kind": "off_notes", "subtype": "in_domain_not_covered", "chapter": null, "topic": "CPU frequency scaling to save battery", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-10", "split": "dev", "kind": "off_notes", "subtype": "in_domain_not_covered", "chapter": null, "topic": "compressing memory pages with zram", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-12", "split": "dev", "kind": "off_notes", "subtype": "off_topic", "chapter": null, "topic": "the IPL cricket final", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-14", "split": "dev", "kind": "off_notes", "subtype": "off_topic", "chapter": null, "topic": "integration by parts in calculus", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch04-b", "split": "test", "kind": "on_notes", "chapter": 4, "topic": "how the OS creates a process", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch07-b", "split": "test", "kind": "on_notes", "chapter": 7, "topic": "response time and round robin scheduling", "difficulty": "hard", "num_questions": 5}
+{"id": "qz-ch08-b", "split": "test", "kind": "on_notes", "chapter": 8, "topic": "the MLFQ priority boost and gaming the scheduler", "difficulty": "easy", "num_questions": 5}
+{"id": "qz-ch15-b", "split": "test", "kind": "on_notes", "chapter": 15, "topic": "what the hardware and OS each do for dynamic relocation", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch18-b", "split": "test", "kind": "on_notes", "chapter": 18, "topic": "translating a virtual page number and offset", "difficulty": "hard", "num_questions": 5}
+{"id": "qz-ch19-b", "split": "test", "kind": "on_notes", "chapter": 19, "topic": "TLB entries across context switches and ASIDs", "difficulty": "easy", "num_questions": 5}
+{"id": "qz-ch22-b", "split": "test", "kind": "on_notes", "chapter": 22, "topic": "the clock algorithm and dirty pages", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch28-b", "split": "test", "kind": "on_notes", "chapter": 28, "topic": "evaluating locks on correctness, fairness and performance", "difficulty": "hard", "num_questions": 5}
+{"id": "qz-ch30-b", "split": "test", "kind": "on_notes", "chapter": 30, "topic": "the producer consumer problem with condition variables", "difficulty": "easy", "num_questions": 5}
+{"id": "qz-ch31-b", "split": "test", "kind": "on_notes", "chapter": 31, "topic": "semaphores for a bounded buffer and how deadlock can occur", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-ch40-b", "split": "test", "kind": "on_notes", "chapter": 40, "topic": "the file system access path when reading a file", "difficulty": "hard", "num_questions": 5}
+{"id": "qz-ch42-b", "split": "test", "kind": "on_notes", "chapter": 42, "topic": "data journaling and crash recovery", "difficulty": "easy", "num_questions": 5}
+{"id": "qz-off-01", "split": "test", "kind": "off_notes", "subtype": "in_domain_not_covered", "chapter": null, "topic": "priority inversion and priority inheritance", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-04", "split": "test", "kind": "off_notes", "subtype": "in_domain_not_covered", "chapter": null, "topic": "the Meltdown attack and speculative execution", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-05", "split": "test", "kind": "off_notes", "subtype": "in_domain_not_covered", "chapter": null, "topic": "eBPF programs in the Linux kernel", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-08", "split": "test", "kind": "off_notes", "subtype": "in_domain_not_covered", "chapter": null, "topic": "full disk encryption", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-11", "split": "test", "kind": "off_notes", "subtype": "off_topic", "chapter": null, "topic": "photosynthesis in plants", "difficulty": "medium", "num_questions": 5}
+{"id": "qz-off-15", "split": "test", "kind": "off_notes", "subtype": "off_topic", "chapter": null, "topic": "cooking chicken biryani", "difficulty": "medium", "num_questions": 5}

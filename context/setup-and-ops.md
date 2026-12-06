@@ -4,7 +4,7 @@
 
 - Python 3.13 (README requirement), a virtualenv (`venv/` at repo root is gitignored).
 - Node 20+ (Vite 8) and npm.
-- **Ollama** running locally with the models: `ollama pull qwen3.5` and `ollama pull nomic-embed-text-v2-moe`.
+- **OpenRouter** and **OpenAI** API keys for the tutor and its embeddings.
 - **Tesseract** and **poppler** installed (`brew install tesseract poppler`) - needed by `pytesseract` / `pdf2image`.
 - A Supabase project (Storage) and a Chroma Cloud database. Without Supabase configured, resource/banner uploads return 503 and profile-picture upload returns 500.
 
@@ -12,12 +12,14 @@
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | SQLAlchemy URL (**required**; import-time crash if missing). The template uses `sqlite:///./todosapp.db` (relative to the launch directory) |
+| `DATABASE_URL` | Supabase Postgres connection string (**required**, locally and on Vercel; import-time crash if missing). Use the pooler string |
 | `SECRET_KEY` | JWT signing key (falls back to a hardcoded default in `auth.py` if unset) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | Storage (buckets `classroom-resources`, `profile-pictures`, created public on startup) |
 | `CHROMA_API_KEY`, `CHROMA_TENANT`, `CHROMA_DATABASE` | Chroma Cloud (tenant/database default to `"default"`) |
-| `OLLAMA_MODEL` | Chat/quiz model, default `qwen3.5:latest` (read in `rag_service.py`, `quiz_ai.py`, `qp_chunker.py`; **not listed in `example.env`**) |
-| `OPENAI_API_KEY` | Listed in `example.env` but **not read by the backend any more**; only the evals use OpenAI embeddings (root `.env`, see [evals.md](evals.md)) |
+| `OPENROUTER_API_KEY` | Tutor answers and AI quizzes (also read from the root `.env`) |
+| `TUTOR_MODEL` | Optional model for the tutor and AI quizzes, default `deepseek/deepseek-v4-flash` |
+| `QUIZ_CHECK_MODEL` | Optional model that checks AI quiz answers, default `openai/gpt-oss-120b` |
+| `OPENAI_API_KEY` | Embeddings, `text-embedding-3-large` (also read from the root `.env`) |
 
 A local `.env` may omit most of these; check it directly rather than assuming (the one on the author's machine defined only `DATABASE_URL` and `SECRET_KEY`, so uploads and RAG would not work there).
 `frontend/.env` exists but the code only reads `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (in the unused `lib/supabase.js`).
@@ -33,18 +35,29 @@ cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
 Run the backend **from the repo root** as `backend.main:app`: `main.py` does `from backend import models, auth` before it adds the repo root to `sys.path`, so `cd backend && uvicorn main:app` fails.
-Because the frontend's API URL is hardcoded to `http://localhost:8000`, the backend must be on that port. The SQLite file (if used) is created relative to where uvicorn is launched.
+Because the frontend's API URL is hardcoded to `http://localhost:8000`, the backend must be on that port.
 
 Other commands: `npm run build`, `npm run lint` (ESLint 9).
 
 ## requirements.txt notes
 
 All pins are `>=`; `backend/requirements.txt` lists `fastapi`, `uvicorn`, `sqlalchemy`, `python-jose`, `bcrypt`, `supabase`, LangChain pieces (`langchain`, `-core`, `-community`, `-chroma`, `-openai`, `-ollama`), `langgraph`, `chromadb`, `sentence-transformers`, PDF/OCR libs (`pymupdf`, `pdf2image`, `pytesseract`, `Pillow`), `openai`.
-- Used by the app: `langchain-ollama`, `langchain-chroma`, `chromadb`, `langchain-core`, PDF/OCR libs, `langgraph` (only because `rag_pipeline/__init__.py` compiles the graph at import).
-- Not used by the app: `openai`, `langchain-openai` (evals only), `sentence-transformers` (only the unused HuggingFace path), `langchain-community`, `langchain`.
+- Used by the app: `openai`, `langchain-openai`, `langchain-chroma`, `chromadb`, `langchain-core`, PDF/OCR libs, `langgraph` (only because `rag_pipeline/__init__.py` compiles the graph at import).
+- Not used by the app: `langchain-ollama` (eval baselines only), `sentence-transformers` (only the unused HuggingFace path), `langchain-community`, `langchain`.
 - Imported somewhere but **missing from requirements**: `langchain-huggingface` (only the unused `chroma_client.py`). `groq` is installed in the local venv but nothing imports it.
 
 ## Tests, CI, deployment
 
-No automated tests for the app, no CI config, no Dockerfile in the repo (the `evals/` harness is separate, see [evals.md](evals.md)). The old `TESTING_GUIDE.md` (archived) was a manual checklist for the profile-picture feature only.
+No automated tests for the app, no CI config, no Dockerfile in the repo (the `evals/` harness is separate, see [evals.md](evals.md)).
 Git workflow: feature branches (`feat/ai`, `feat/local-ai`, `feat/quiz1`, ...) merged to `main` through numbered PRs by collaborator Kash4511.
+
+## Deploying on Vercel (added 2026-12-06, untested end to end)
+
+Two Vercel projects from this one repo, both on the free plan:
+
+- **Backend project (root directory = repo root):** `api/index.py` exposes the FastAPI `app`, `vercel.json` rewrites every path to it, the root `requirements.txt` includes `backend/requirements.txt`, and `.vercelignore` keeps frontend/evals/docs out of the bundle. Set the env vars from `backend/example.env`, including `CORS_ORIGINS` (the frontend's Vercel URL; the API only answers listed origins) and `DATABASE_URL` (Supabase Postgres; `psycopg2-binary` is in the requirements). OCR is off by default on Vercel (`OCR_ENABLED`), so text PDFs index and scanned PDFs index nothing.
+- **Frontend project (root directory = `frontend`):** Vite preset, `frontend/vercel.json` rewrites to `index.html` for client-side routes. Set `VITE_API_URL` to the backend project's URL before building (it is baked in).
+- Auth works cross-site through the `Authorization` header; the cookie is not needed.
+- `backend/requirements.txt` no longer has `sentence-transformers` or `langchain-ollama`; eval-only packages are in `evals/requirements.txt`.
+- **Uploads:** the browser sends PDFs straight to Supabase Storage (signed URL), so Vercel's ~4.5 MB request-body limit does not apply; `register` then downloads the file and indexes it. Untested against a real Supabase project.
+- **Known limits, not yet checked:** the function timeout for indexing a large PDF is untested. Startup `ALTER TABLE` migrations on Postgres and a full login against the deployed backend are also unverified. Cloudflare Workers was ruled out for the backend (no PyMuPDF or `chromadb` client in Pyodide, no threads).

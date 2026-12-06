@@ -9,6 +9,7 @@ evals/
   goldens/             the test set; see goldens/README.md
     goldens_v1.jsonl   150 frozen goldens (75 dev / 75 test)
     reserve_v1.jsonl   64 held-back goldens for a later test
+    quiz_topics_v1.jsonl  36 quiz topics (18 dev / 18 test), on-notes and off-notes
   results/             JSON per run + RESULTS.md (findings)
   .index/              local Chroma indexes (git-ignored, rebuildable)
 
@@ -17,9 +18,9 @@ evals/
   freeze_goldens.py    picks the balanced 150 and the dev/test split (fixed seed)
   apply_review.py      applies AI-review fixes to drafts
   check_rewrites.py    applies/validates tone rewrites of questions
-  text_clean.py        strips running headers/footers from extracted pages
   retrieval_index.py   builds a local index (embedding, chunk size, overlap, --clean)
   run_retrieval.py     retrieval metrics: Hit/Recall/Precision@k, MRR (dense, bm25 or hybrid)
+  run_quiz_eval.py     the app's quiz pipeline over the topics, with the checks that need no judge; dry run unless --run
 ```
 
 ## Setup

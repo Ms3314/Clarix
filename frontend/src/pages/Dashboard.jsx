@@ -12,12 +12,19 @@ import { toast } from 'sonner'
 import { useSidebar } from '@/components/ui/sidebar'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import useAuthStore from '@/stores/authStore'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { EmptyState } from '@/components/ui/empty-state'
+import { PageHeader } from '@/components/ui/page-header'
+import LoadError from '@/components/LoadError'
+import PageLoader from '@/components/PageLoader'
 import useClassroomStore from '@/stores/classroomStore'
 
 const Dashboard = () => {
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)
-  const { classrooms, fetchClassrooms, invalidate: invalidateClassrooms } = useClassroomStore()
+  const { classrooms, error: classroomsError, fetchClassrooms } = useClassroomStore()
   const [pageLoading, setPageLoading] = useState(true)
   const [copiedId, setCopiedId] = useState(null)
   const [inviteCode, setInviteCode] = useState('')
@@ -90,90 +97,75 @@ const Dashboard = () => {
 
   if (pageLoading) {
     return (
-      <div className="flex items-center justify-center p-12 min-h-[60vh]">
-        <div className="text-lg text-zinc-400">Loading...</div>
-      </div>
+      <PageLoader label="Loading your classrooms" />
+    )
+  }
+
+  if (classroomsError && classrooms.length === 0) {
+    return (
+      <LoadError
+        error={classroomsError}
+        onRetry={async () => {
+          setPageLoading(true)
+          await fetchClassrooms(true)
+          setPageLoading(false)
+        }}
+      />
     )
   }
 
   return (
     <div className="p-6">
-      <div className="max-w-7xl mx-auto space-y-12 select-none">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between pb-6 border-b border-zinc-200 gap-4">
-          <div>
-            <h1 className="text-4xl lg:text-5xl font-serif  tracking-tight text-zinc-900">
-              {getGreeting()}, {user?.username || 'there'}
-            </h1>
-          </div>
-
-          {user?.role === 'teacher' && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center justify-center w-8 h-8 rounded border border-[#e0dcd6] text-zinc-400 hover:bg-zinc-50 hover:border-zinc-400 hover:text-zinc-600 transition-all cursor-pointer">
-                  <MoreVertical className="w-4 h-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-[160px] p-1">
-                <DropdownMenuItem
-                  onClick={() => navigate('/classroom/new')}
-                  className="text-xs gap-2 cursor-pointer rounded-md"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add New Classroom
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+      <div className="max-w-7xl mx-auto space-y-10">
+        <PageHeader
+          title={`${getGreeting()}, ${user?.username || 'there'}`}
+          description={user?.role === 'teacher' ? 'Your classrooms and uploaded documents.' : 'Your classrooms. Pick one to see notes, quizzes and announcements.'}
+          actions={user?.role === 'teacher' && (
+            <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>
           )}
-        </div>
+        />
 
         {/* Join Classroom — Student */}
         {user?.role === 'student' && (
-          <form onSubmit={handleJoinClassroom} className="flex items-center gap-3 p-4 border bg-white border-[#eae6e1]">
-            <LogIn className="w-4 h-4 text-zinc-400 shrink-0" />
-            <input
-              type="text"
+          <form onSubmit={handleJoinClassroom} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
+            <LogIn className="size-4 shrink-0 text-muted-foreground" />
+            <Input
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-              placeholder="Enter invite code..."
-              className="flex-1 px-3 py-2 text-xs  border focus:outline-none bg-[#faf7f3] border-[#eae6e1] text-zinc-800 placeholder:text-zinc-400 uppercase tracking-wider"
+              placeholder="Enter invite code"
+              aria-label="Invite code"
+              className="min-w-40 flex-1 uppercase tracking-wider"
               maxLength={10}
             />
-            <button
-              type="submit"
-              disabled={joining || !inviteCode.trim()}
-              className="px-4 py-2 text-xs uppercase tracking-widest font-bold border transition-all cursor-pointer bg-[#1c1b1a] text-white border-zinc-900 hover:bg-[#faf7f3] hover:text-[#1c1b1a] disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {joining ? 'Joining...' : 'Join Classroom'}
-            </button>
+            <Button type="submit" disabled={joining || !inviteCode.trim()}>
+              {joining ? 'Joining…' : 'Join classroom'}
+            </Button>
           </form>
         )}
 
         {/* Classrooms Grid */}
         {classrooms.length === 0 && (
-          <div className="text-center py-16">
-            <p className="text-zinc-400 text-sm">
-              {user?.role === 'teacher'
-                ? 'No classrooms created yet. Create your first classroom!'
-                : 'No classrooms enrolled yet.'}
-            </p>
-
-          </div>
+          <EmptyState
+            icon={GraduationCap}
+            title={user?.role === 'teacher' ? 'Create your first classroom' : 'No classrooms yet'}
+            description={user?.role === 'teacher' ? 'Add notes and past papers, and your students get an AI tutor that cites them.' : 'Enter an invite code from your teacher to join a classroom.'}
+            action={user?.role === 'teacher' && <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>}
+          />
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {classrooms.map((cls) => {
             const colors = ['#4a7c59', '#7c4a4a', '#4a5f7c', '#7c6a4a', '#4a6b7c', '#6a4a7c']
-            const fallbackColor = colors[cls.id % colors.length]
+            const fallbackColor = colors[[...String(cls.id)].reduce((h, ch) => h + ch.charCodeAt(0), 0) % colors.length]
 
             return (
               <div
                 key={cls.id}
                 onClick={() => handleSelect(cls)}
-                className="group relative overflow-hidden rounded-lg border border-[#e0dcd6] transition-all duration-200 cursor-pointer bg-white hover:shadow-md hover:border-zinc-400"
+                className="group relative overflow-hidden rounded-xl border border-border bg-card shadow-card cursor-pointer transition-all duration-200 hover:shadow-float hover:border-line-strong"
               >
                 {/* Banner */}
-                <div className="h-28 sm:h-32 relative overflow-hidden bg-zinc-200">
+                <div className="h-28 sm:h-32 relative overflow-hidden bg-border">
                   {cls.banner ? (
                     <img
                       src={cls.banner}
@@ -205,7 +197,7 @@ const Dashboard = () => {
 
                 {/* Content */}
                 <div className="p-4">
-                  <h3 className="text-base font-semibold text-zinc-900 leading-tight mb-0.5 group-hover:underline">
+                  <h3 className="text-lg font-semibold leading-tight text-foreground">
                     {cls.name}
                   </h3>
                   <div className="flex items-center gap-2 mt-2">
@@ -214,7 +206,7 @@ const Dashboard = () => {
                       username={cls.teacher_name}
                       size="sm"
                     />
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-muted-foreground">
                       {cls.teacher_name || 'Teacher'}
                     </p>
                   </div>
@@ -222,7 +214,7 @@ const Dashboard = () => {
 
                 {/* Teacher badge */}
                 {user?.id === cls.teacher_id && (
-                  <div className="absolute top-2 left-2 z-10 flex items-center gap-1 px-2 py-0.5 rounded bg-black/50 text-white text-[9px] font-semibold uppercase tracking-wider backdrop-blur-sm">
+                  <div className="absolute top-3 left-3 z-10 flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-0.5 text-2xs font-semibold text-white backdrop-blur-sm">
                     <GraduationCap className="w-3 h-3" />
                     Teacher
                   </div>
@@ -230,17 +222,14 @@ const Dashboard = () => {
 
                 {/* Bottom bar */}
                 <div className="px-4 pb-3 flex items-center justify-between">
-                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">
+                  <span className="text-xs text-muted-foreground">
                     {cls.student_count || 0} students
                   </span>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex items-center justify-center w-7 h-7 rounded border border-[#e0dcd6] text-zinc-400 hover:bg-zinc-50 hover:border-zinc-400 hover:text-zinc-600 transition-all cursor-pointer"
-                      >
-                        <MoreVertical className="w-3.5 h-3.5" />
-                      </button>
+                      <Button variant="ghost" size="icon-sm" aria-label="Classroom actions" onClick={(e) => e.stopPropagation()}>
+                        <MoreVertical />
+                      </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-[140px]">
                       <DropdownMenuItem
@@ -264,59 +253,46 @@ const Dashboard = () => {
 
         {/* Uploaded Documents - Teacher Only */}
         {user?.role === 'teacher' && (
-          <div className="pt-4">
-            <div className="flex items-center gap-2 mb-6">
-              <FileText className="w-4 h-4 text-zinc-500" />
-              <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-600">
-                Uploaded Documents
-              </h2>
-              {!resourcesLoading && (
-                <span className="text-[10px] px-2 py-0.5 border bg-[#faf7f3] text-zinc-500">
-                  {resources.length} total
-                </span>
-              )}
+          <section>
+            <div className="mb-4 flex items-center gap-2">
+              <h2 className="text-2xl font-semibold text-foreground">Uploaded documents</h2>
+              {!resourcesLoading && <Badge variant="secondary">{resources.length}</Badge>}
             </div>
 
             {resourcesLoading ? (
-              <div className="text-sm text-zinc-400">Loading...</div>
+              <PageLoader compact label="Loading documents" />
             ) : resources.length === 0 ? (
-              <div className="text-sm text-zinc-400 py-8 text-center border border-dashed border-[#eae6e1]">
-                No documents uploaded yet. Upload PDFs in any classroom to see them here.
-              </div>
+              <EmptyState
+                className="rounded-xl border border-dashed border-border py-10"
+                icon={FileText}
+                title="No documents yet"
+                description="Upload PDFs inside a classroom and they will show up here."
+              />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {resources.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="flex items-center gap-3 p-3 border bg-white border-[#eae6e1] hover:border-zinc-300 transition-colors"
-                  >
-                    <div className="p-2 border bg-[#faf7f3] border-[#eae6e1] shrink-0">
-                      <FileText className="w-3.5 h-3.5 text-zinc-600" />
-                    </div>
+                  <div key={doc.id} className="flex items-start gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-line-strong">
+                    <div className="rounded-lg bg-primary/10 p-2 text-brand"><FileText className="size-4" /></div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-zinc-800 truncate">
-                        {doc.filename}
-                      </p>
-                      <p className="text-[10px] text-zinc-400 uppercase tracking-wider mt-0.5">
+                      <p className="truncate text-sm font-medium text-foreground">{doc.filename}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
                         {doc.classroom_name}
-                        {doc.file_size && ` · ${(doc.file_size / 1024).toFixed(0)} KB`}
+                        {doc.file_size ? ` · ${(doc.file_size / 1024).toFixed(0)} KB` : ''}
                       </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {doc.resource_type && (
-                        <span className={`text-[9px] uppercase tracking-widest px-1.5 py-0.5 border ${doc.resource_type === 'pyq' ? 'text-amber-600 border-amber-200 bg-amber-50' : doc.resource_type === 'notes' ? 'text-blue-600 border-blue-200 bg-blue-50' : 'text-zinc-500 border-zinc-200 bg-zinc-50'}`}>
-                          {doc.resource_type === 'pyq' ? 'PYQ' : doc.resource_type === 'notes' ? 'Notes' : 'Other'}
-                        </span>
-                      )}
-                      <span className={`text-[9px] uppercase tracking-widest px-1.5 py-0.5 border ${doc.indexed ? 'text-emerald-600 border-emerald-200 bg-emerald-50' : 'text-amber-600 border-amber-200 bg-amber-50'}`}>
-                        {doc.indexed ? 'Indexed' : 'Pending'}
-                      </span>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {doc.resource_type && (
+                          <Badge variant={doc.resource_type === 'pyq' ? 'warning' : doc.resource_type === 'notes' ? 'default' : 'outline'}>
+                            {doc.resource_type === 'pyq' ? 'PYQ' : doc.resource_type === 'notes' ? 'Notes' : 'Other'}
+                          </Badge>
+                        )}
+                        <Badge variant={doc.indexed ? 'success' : 'warning'}>{doc.indexed ? 'Indexed' : 'Pending'}</Badge>
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         )}
       </div>
 
