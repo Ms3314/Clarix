@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import Annotated, List
@@ -42,7 +43,7 @@ class QuizAttemptRequest(BaseModel):
     answers: List[int]
 
 class QuizResponse(BaseModel):
-    id: int
+    id: uuid.UUID
     title: str
     description: str
     is_ai_generated: bool
@@ -59,7 +60,7 @@ class GenerateQuizRequest(BaseModel):
 
 @router.post("/{classroom_id}/quizzes", status_code=status.HTTP_201_CREATED)
 async def create_quiz(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     quiz_data: QuizCreate,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -102,7 +103,7 @@ async def create_quiz(
 
 @router.get("/{classroom_id}/quizzes")
 async def list_quizzes(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -138,8 +139,8 @@ async def list_quizzes(
 
 @router.get("/{classroom_id}/quizzes/{quiz_id}")
 async def get_quiz(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -189,8 +190,8 @@ async def get_quiz(
 
 @router.post("/{classroom_id}/quizzes/{quiz_id}/attempt")
 async def attempt_quiz(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     attempt_data: QuizAttemptRequest,
     student: Users = Depends(get_current_student),
     db: Session = Depends(get_db)
@@ -244,8 +245,8 @@ async def attempt_quiz(
 
 @router.get("/{classroom_id}/quizzes/{quiz_id}/attempts")
 async def get_quiz_attempts(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -274,8 +275,8 @@ async def get_quiz_attempts(
 
 @router.get("/{classroom_id}/quizzes/{quiz_id}/leaderboard")
 async def get_quiz_leaderboard(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -305,7 +306,7 @@ async def get_quiz_leaderboard(
 
 @router.post("/{classroom_id}/quizzes/generate")
 async def generate_ai_quiz(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     data: GenerateQuizRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -385,8 +386,8 @@ async def generate_ai_quiz(
 
 @router.put("/{classroom_id}/quizzes/{quiz_id}")
 async def update_quiz(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     quiz_data: QuizUpdate,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -454,8 +455,8 @@ async def update_quiz(
 
 @router.delete("/{classroom_id}/quizzes/{quiz_id}")
 async def delete_quiz(
-    classroom_id: int,
-    quiz_id: int,
+    classroom_id: uuid.UUID,
+    quiz_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):

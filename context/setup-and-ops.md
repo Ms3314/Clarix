@@ -12,7 +12,7 @@
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | SQLAlchemy URL (**required**; import-time crash if missing). The template uses `sqlite:///./todosapp.db` (relative to the launch directory) |
+| `DATABASE_URL` | SQLAlchemy URL. Unset locally it defaults to `backend/clarix.db`; required on Vercel. The template uses `sqlite:///./clarix.db` |
 | `SECRET_KEY` | JWT signing key (falls back to a hardcoded default in `auth.py` if unset) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | Storage (buckets `classroom-resources`, `profile-pictures`, created public on startup) |
 | `CHROMA_API_KEY`, `CHROMA_TENANT`, `CHROMA_DATABASE` | Chroma Cloud (tenant/database default to `"default"`) |

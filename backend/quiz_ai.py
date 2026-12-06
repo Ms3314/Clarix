@@ -1,3 +1,4 @@
+import uuid
 import json
 import os
 import random
@@ -78,7 +79,7 @@ def note_chunk_count(num_questions: int) -> int:
     return min(max(RETRIEVAL_K, num_questions * 2), MAX_NOTE_CHUNKS)
 
 
-def retrieve_notes(topic: str, classroom_id: int, num_questions: int, include_past_papers: bool = False):
+def retrieve_notes(topic: str, classroom_id: uuid.UUID, num_questions: int, include_past_papers: bool = False):
     """Material the questions may be written from. Past-paper questions are left out unless the teacher opts in."""
     k = note_chunk_count(num_questions)
     if include_past_papers:
@@ -86,7 +87,7 @@ def retrieve_notes(topic: str, classroom_id: int, num_questions: int, include_pa
     return query_resources(topic, classroom_id, k=k, chunk_type={"$ne": "question"})
 
 
-def retrieve_exam_hints(topic: str, classroom_id: int, k: int = EXAM_HINT_K) -> str:
+def retrieve_exam_hints(topic: str, classroom_id: uuid.UUID, k: int = EXAM_HINT_K) -> str:
     """Past-paper questions on the topic, as text, to show the model what the exams ask. Empty if there are none."""
     docs = query_resources(topic, classroom_id, k=k, chunk_type="question")
     lines = []

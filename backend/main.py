@@ -158,22 +158,7 @@ async def startup_event():
     except Exception as e:
         print(f"[Startup] Quiz question migration note: {e}")
 
-    # Create folders table if missing
-    try:
-        with engine.connect() as conn:
-            conn.exec_driver_sql("""
-                CREATE TABLE IF NOT EXISTS folders (
-                    id SERIAL PRIMARY KEY,
-                    classroom_id INTEGER NOT NULL REFERENCES classrooms(id),
-                    name VARCHAR NOT NULL,
-                    parent_id INTEGER REFERENCES folders(id),
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-            conn.commit()
-            print("[Startup] Ensured folders table exists")
-    except Exception as e:
-        print(f"[Startup] Folders table migration note: {e}")
+    uuid_type = "UUID" if engine.dialect.name == "postgresql" else "CHAR(32)"
 
     # Add folder_id / resource_type to resources if missing
     try:
@@ -182,16 +167,16 @@ async def startup_event():
         res_columns = [c['name'] for c in inspector.get_columns('resources')]
         with engine.connect() as conn:
             if 'folder_id' not in res_columns:
-                conn.exec_driver_sql("ALTER TABLE resources ADD COLUMN folder_id INTEGER REFERENCES folders(id)")
+                conn.exec_driver_sql(f"ALTER TABLE resources ADD COLUMN folder_id {uuid_type} REFERENCES folders(id)")
                 print("[Startup] Added folder_id column to resources")
             if 'resource_type' not in res_columns:
                 conn.exec_driver_sql("ALTER TABLE resources ADD COLUMN resource_type VARCHAR DEFAULT 'notes'")
                 print("[Startup] Added resource_type column to resources")
             if 'personal_copy_of' not in res_columns:
-                conn.exec_driver_sql("ALTER TABLE resources ADD COLUMN personal_copy_of INTEGER REFERENCES resources(id)")
+                conn.exec_driver_sql(f"ALTER TABLE resources ADD COLUMN personal_copy_of {uuid_type} REFERENCES resources(id)")
                 print("[Startup] Added personal_copy_of column to resources")
             if 'owner_id' not in res_columns:
-                conn.exec_driver_sql("ALTER TABLE resources ADD COLUMN owner_id INTEGER REFERENCES users(id)")
+                conn.exec_driver_sql(f"ALTER TABLE resources ADD COLUMN owner_id {uuid_type} REFERENCES users(id)")
                 print("[Startup] Added owner_id column to resources")
             if 'annotations_data' not in res_columns:
                 conn.exec_driver_sql("ALTER TABLE resources ADD COLUMN annotations_data TEXT")

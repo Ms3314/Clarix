@@ -6,10 +6,11 @@ layer, so OCR text is not in the estimate. Run from the repo root.
 
 Usage:
   python3 -m backend.reindex_resources                  # dry run, all classrooms
-  python3 -m backend.reindex_resources --classroom 3    # dry run, one classroom
-  python3 -m backend.reindex_resources --classroom 3 --run
+  python3 -m backend.reindex_resources --classroom <classroom-uuid>    # dry run, one classroom
+  python3 -m backend.reindex_resources --classroom <classroom-uuid> --run
 """
 import argparse
+import uuid
 import tempfile
 from datetime import datetime
 
@@ -35,7 +36,7 @@ def count_chars(url: str) -> int:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--classroom", type=int, help="only this classroom id")
+    ap.add_argument("--classroom", type=uuid.UUID, help="only this classroom id (UUID)")
     ap.add_argument("--run", action="store_true", help="actually embed and write; without it, only estimate")
     a = ap.parse_args()
 

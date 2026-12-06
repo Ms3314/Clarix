@@ -4,6 +4,8 @@ Source: `backend/models.py` (SQLAlchemy declarative `Base` from `backend/Databas
 Tables are created on startup via `Base.metadata.create_all`, then `backend/main.py` runs ad-hoc `ALTER TABLE` migrations (below).
 There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 
+**All primary keys and foreign keys are UUIDs** (`sqlalchemy.Uuid(as_uuid=True)`, generated in Python with `uuid.uuid4`): native `UUID` on Postgres, `CHAR(32)` on SQLite. Ids reach the API and the frontend as strings; the frontend must never coerce them with `Number()`. JWTs carry the user id as a string; Chroma metadata stores `classroom_id`/`resource_id` as strings. A database created with the old integer ids cannot be reused: point `DATABASE_URL` at a fresh one (the default local file is `backend/clarix.db`).
+
 ## Tables
 
 | Table | Model | Key columns / notes |
@@ -31,14 +33,12 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 ## Startup migrations (`backend/main.py` `startup_event`)
 
 Idempotent, each block wrapped in try/except that only prints a `[Startup]` note on failure:
-`chat_sessions.title`; `quiz_questions` source columns (`explanation, source_quote, source_name, source_page`); classroom columns (`subject, syllabus, icon, is_public, banner, banner_color`, 3 flags); `folders` table
-(raw `CREATE TABLE IF NOT EXISTS ... id SERIAL PRIMARY KEY` - **PostgreSQL syntax**, a no-op on SQLite because `create_all` already made the table);
-resources columns (`folder_id, resource_type, personal_copy_of, owner_id, annotations_data`); users columns (`profile_picture_url, profile_picture_updated_at`);
+`chat_sessions.title`; `quiz_questions` source columns (`explanation, source_quote, source_name, source_page`); classroom columns (`subject, syllabus, icon, is_public, banner, banner_color`, 3 flags); resources columns (`folder_id, resource_type, personal_copy_of, owner_id, annotations_data`); users columns (`profile_picture_url, profile_picture_updated_at`);
 then ensure Supabase buckets `classroom-resources` and `profile-pictures` exist (created public). The bucket step is skipped when `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` are unset or placeholder.
 There is no separate SQL migration file: these startup blocks add the profile columns automatically.
 
 ## Database engine
 
-`DATABASE_URL` from `backend/.env`. `backend/example.env` shows `sqlite:///./todosapp.db` (a relative path, so the file lands in whatever directory uvicorn is started from; `*.db` is gitignored and the tracked root `todosapp.db` was deleted).
+`DATABASE_URL` from `backend/.env`. `backend/example.env` shows `sqlite:///./clarix.db` (a relative path, so the file lands in whatever directory uvicorn is started from; `*.db` is gitignored and the tracked root `todosapp.db` was deleted).
 `create_engine` is called with no `connect_args`; with the installed SQLAlchemy 2.0.x, SQLite file databases get `check_same_thread=False` automatically, so this is not a problem.
-The raw `SERIAL` SQL and the Supabase storage usage suggest the real deployment target is PostgreSQL (Supabase); the README stack line says Postgres/Supabase. Confirm which one your `.env` uses before debugging DB issues.
+The Supabase storage usage suggests the real deployment target is PostgreSQL (Supabase); the README stack line says Postgres/Supabase. Confirm which one your `.env` uses before debugging DB issues.

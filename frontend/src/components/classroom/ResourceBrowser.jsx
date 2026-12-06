@@ -113,7 +113,7 @@ export default function ResourceBrowser({
     e.preventDefault()
     e.stopPropagation()
     setDragOverId(null)
-    const resId = Number(e.dataTransfer.getData('text/plain')) || dragSourceId
+    const resId = e.dataTransfer.getData('text/plain') || dragSourceId
     if (resId) onMoveResource(resId, folderId)
     setDragSourceId(null)
   }, [dragSourceId, onMoveResource])
@@ -121,7 +121,7 @@ export default function ResourceBrowser({
   const handleDropOnRoot = useCallback((e) => {
     e.preventDefault()
     setDragOverId(null)
-    const resId = Number(e.dataTransfer.getData('text/plain')) || dragSourceId
+    const resId = e.dataTransfer.getData('text/plain') || dragSourceId
     if (resId) onMoveResource(resId, null)
     setDragSourceId(null)
   }, [dragSourceId, onMoveResource])

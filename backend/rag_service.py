@@ -1,3 +1,4 @@
+import uuid
 import os
 import re
 from pathlib import Path
@@ -52,7 +53,7 @@ def get_embeddings():
     return OpenAIEmbeddings(model=EMBEDDING_MODEL)
 
 
-def _resolve_syllabus(classroom_id: int) -> str:
+def _resolve_syllabus(classroom_id: uuid.UUID) -> str:
     """The teacher's syllabus, or what the class settings say about the class when none is set."""
     from backend.Database import SessionLocal
     from backend.models import Classroom
@@ -69,7 +70,7 @@ def _resolve_syllabus(classroom_id: int) -> str:
         db.close()
 
 
-def _resolve_invite_code(classroom_id: int) -> str:
+def _resolve_invite_code(classroom_id: uuid.UUID) -> str:
     from backend.Database import SessionLocal
     from backend.models import Classroom
     db = SessionLocal()
@@ -80,7 +81,7 @@ def _resolve_invite_code(classroom_id: int) -> str:
         db.close()
 
 
-def get_vectorstore(classroom_id: int):
+def get_vectorstore(classroom_id: uuid.UUID):
     import chromadb
     from langchain_chroma import Chroma
     invite_code = _resolve_invite_code(classroom_id)
@@ -97,7 +98,7 @@ def get_vectorstore(classroom_id: int):
     )
 
 
-def index_resource(file_path: str, classroom_id: int, resource_id: int, resource_type: str = 'notes', source_name: str | None = None) -> bool:
+def index_resource(file_path: str, classroom_id: uuid.UUID, resource_id: uuid.UUID, resource_type: str = 'notes', source_name: str | None = None) -> bool:
     try:
         from backend.rag_pipeline.indexing.detector import is_handwritten
         from backend.rag_pipeline.indexing.extractors import extract_text
@@ -116,8 +117,8 @@ def index_resource(file_path: str, classroom_id: int, resource_id: int, resource
         if resource_type == 'pyq':
             from backend.rag_pipeline.indexing.qp_chunker import smart_chunk_question_paper
             extra_meta = {
-                "classroom_id": classroom_id,
-                "resource_id": resource_id,
+                "classroom_id": str(classroom_id),
+                "resource_id": str(resource_id),
                 "source": source_name or file_path,
             }
             documents = smart_chunk_question_paper(pages, extra_metadata=extra_meta)
@@ -127,8 +128,8 @@ def index_resource(file_path: str, classroom_id: int, resource_id: int, resource
             documents = create_langchain_documents(strip_headers_footers(pages))
             chunk_type = 'note' if resource_type == 'notes' else resource_type
             for doc in documents:
-                doc.metadata["classroom_id"] = classroom_id
-                doc.metadata["resource_id"] = resource_id
+                doc.metadata["classroom_id"] = str(classroom_id)
+                doc.metadata["resource_id"] = str(resource_id)
                 doc.metadata["source"] = source_name or file_path
                 doc.metadata["chunk_type"] = chunk_type
 
@@ -151,7 +152,7 @@ def index_resource(file_path: str, classroom_id: int, resource_id: int, resource
         return False
 
 
-def index_resource_from_url(url: str, classroom_id: int, resource_id: int, resource_type: str = 'notes', source_name: str | None = None) -> bool:
+def index_resource_from_url(url: str, classroom_id: uuid.UUID, resource_id: uuid.UUID, resource_type: str = 'notes', source_name: str | None = None) -> bool:
     import tempfile
     import httpx
     try:
@@ -173,7 +174,7 @@ def index_resource_from_url(url: str, classroom_id: int, resource_id: int, resou
         return False
 
 
-def index_question_paper(file_path: str, classroom_id: int, resource_id: int) -> bool:
+def index_question_paper(file_path: str, classroom_id: uuid.UUID, resource_id: uuid.UUID) -> bool:
     try:
         from backend.rag_pipeline.indexing.detector import is_handwritten
         from backend.rag_pipeline.indexing.extractors import extract_text
@@ -188,8 +189,8 @@ def index_question_paper(file_path: str, classroom_id: int, resource_id: int) ->
             return False
 
         extra_meta = {
-            "classroom_id": classroom_id,
-            "resource_id": resource_id,
+            "classroom_id": str(classroom_id),
+            "resource_id": str(resource_id),
             "source": file_path,
         }
 
@@ -213,7 +214,7 @@ def index_question_paper(file_path: str, classroom_id: int, resource_id: int) ->
         return False
 
 
-def index_question_paper_from_url(url: str, classroom_id: int, resource_id: int) -> bool:
+def index_question_paper_from_url(url: str, classroom_id: uuid.UUID, resource_id: uuid.UUID) -> bool:
     import tempfile
     import httpx
     try:
@@ -237,7 +238,7 @@ def index_question_paper_from_url(url: str, classroom_id: int, resource_id: int)
 
 def query_resources(
     query: str,
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     k: int = RETRIEVAL_K,
     chunk_type: str | dict | None = None,
     answer_type: str | None = None,
@@ -266,10 +267,10 @@ def query_resources(
         return []
 
 
-def delete_resource_from_vectorstore(classroom_id: int, resource_id: int):
+def delete_resource_from_vectorstore(classroom_id: uuid.UUID, resource_id: uuid.UUID):
     try:
         vectorstore = get_vectorstore(classroom_id)
-        vectorstore._collection.delete(where={"resource_id": resource_id})
+        vectorstore._collection.delete(where={"resource_id": str(resource_id)})
         print(f"[RAG] Deleted vectorstore entries for resource {resource_id} in classroom {classroom_id}")
         return True
     except Exception as e:
@@ -277,7 +278,7 @@ def delete_resource_from_vectorstore(classroom_id: int, resource_id: int):
         return False
 
 
-def find_related_notes(question_text: str, classroom_id: int, k: int = 3):
+def find_related_notes(question_text: str, classroom_id: uuid.UUID, k: int = 3):
     return query_resources(
         query=question_text,
         classroom_id=classroom_id,
@@ -288,7 +289,7 @@ def find_related_notes(question_text: str, classroom_id: int, k: int = 3):
 
 def find_similar_questions(
     query: str,
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     k: int = 5,
     answer_type: str | None = None,
     year: int | None = None,
@@ -318,7 +319,7 @@ def format_context(results):
     return context
 
 
-def generate_rag_response(query: str, classroom_id: int, conversation_history: list | None = None):
+def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
     results = query_resources(query, classroom_id)
     if not results:
         return (

@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta, datetime
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -43,7 +44,7 @@ class UserLogin(BaseModel):
     password: str
 
 class UserResponse(BaseModel):
-    id: int
+    id: uuid.UUID
     username: str
     email: str
     role: str
@@ -77,8 +78,12 @@ async def get_current_user(request: Request, db: db_dependency):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username: str = payload.get("sub")
-        user_id: int = payload.get("id")
-        if username is None or user_id is None:
+        raw_id = payload.get("id")
+        if username is None or raw_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        try:
+            user_id = uuid.UUID(str(raw_id))
+        except ValueError:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
         user = db.query(Users).filter(Users.id == user_id).first()
@@ -108,8 +113,8 @@ def authenticate_user(username: str, password: str, db: Session):
         return False
     return user
 
-def create_access_token(username: str, user_id: int, role: str, expires_delta: timedelta):
-    encode = {'sub': username, 'id': user_id, 'role': role}
+def create_access_token(username: str, user_id: uuid.UUID, role: str, expires_delta: timedelta):
+    encode = {'sub': username, 'id': str(user_id), 'role': role}
     expires = datetime.utcnow() + expires_delta
     encode.update({'exp': expires})
     return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
@@ -284,7 +289,11 @@ async def reset_password(data: ResetPasswordRequest, db: db_dependency):
         raise invalid
     if claims.get("purpose") != "password_reset":
         raise invalid
-    user = db.query(Users).filter(Users.id == int(claims.get("sub", 0))).first()
+    try:
+        user_id = uuid.UUID(str(claims.get("sub")))
+    except ValueError:
+        raise invalid
+    user = db.query(Users).filter(Users.id == user_id).first()
     if not user or claims.get("pw") != _password_fingerprint(user):
         raise invalid
     user.hashed_password = bcrypt.hashpw(data.new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")

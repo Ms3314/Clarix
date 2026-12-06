@@ -149,7 +149,7 @@ const Learn = () => {
   };
 
   const handleClassroomChange = (classroomId) => {
-    const match = classrooms.find((c) => c.id === Number(classroomId));
+    const match = classrooms.find((c) => String(c.id) === String(classroomId));
     if (match) setSelectedClassroom(match);
   };
 

@@ -23,7 +23,7 @@ import useUploadStore from '@/stores/uploadStore'
 const ClassroomDetail = () => {
   const { id } = useParams()
   const navigate = useNavigate()
-  const numericId = Number(id)
+  const numericId = id
 
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)

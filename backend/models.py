@@ -1,5 +1,5 @@
 from backend.Database import Base
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, Float
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, Float, Uuid
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -7,7 +7,7 @@ import uuid
 class Users(Base):
     __tablename__ = 'users'
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     username = Column(String, unique=True, index=True)
     email = Column(String, unique=True, index=True)
     hashed_password = Column(String)
@@ -29,9 +29,9 @@ class Users(Base):
 class ClassroomTeacher(Base):
     __tablename__ = 'classroom_teachers'
 
-    id = Column(Integer, primary_key=True, index=True)
-    classroom_id = Column(Integer, ForeignKey('classrooms.id'), nullable=False)
-    teacher_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    classroom_id = Column(Uuid(as_uuid=True), ForeignKey('classrooms.id'), nullable=False)
+    teacher_id = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=False)
 
     classroom = relationship("Classroom", back_populates="co_teacher_links")
     teacher = relationship("Users", back_populates="co_teaching_links")
@@ -40,7 +40,7 @@ class ClassroomTeacher(Base):
 class Classroom(Base):
     __tablename__ = 'classrooms'
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     name = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     subject = Column(String, nullable=True)
@@ -52,7 +52,7 @@ class Classroom(Base):
     resources_enabled = Column(Boolean, default=True)
     quizzes_enabled = Column(Boolean, default=True)
     announcements_enabled = Column(Boolean, default=True)
-    teacher_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    teacher_id = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=False)
     invite_code = Column(String, unique=True, default=lambda: str(uuid.uuid4())[:6].upper())
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -68,9 +68,9 @@ class Classroom(Base):
 class Enrollment(Base):
     __tablename__ = 'enrollments'
 
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    classroom_id = Column(Integer, ForeignKey('classrooms.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    user_id = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=False)
+    classroom_id = Column(Uuid(as_uuid=True), ForeignKey('classrooms.id'), nullable=False)
     status = Column(String, default='approved')  # 'pending', 'approved', 'rejected'
     enrolled_at = Column(DateTime, default=datetime.utcnow)
 
@@ -81,10 +81,10 @@ class Enrollment(Base):
 class Folder(Base):
     __tablename__ = 'folders'
 
-    id = Column(Integer, primary_key=True, index=True)
-    classroom_id = Column(Integer, ForeignKey('classrooms.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    classroom_id = Column(Uuid(as_uuid=True), ForeignKey('classrooms.id'), nullable=False)
     name = Column(String, nullable=False)
-    parent_id = Column(Integer, ForeignKey('folders.id'), nullable=True)
+    parent_id = Column(Uuid(as_uuid=True), ForeignKey('folders.id'), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     classroom = relationship("Classroom")
@@ -96,17 +96,17 @@ class Folder(Base):
 class Resource(Base):
     __tablename__ = 'resources'
 
-    id = Column(Integer, primary_key=True, index=True)
-    classroom_id = Column(Integer, ForeignKey('classrooms.id'), nullable=False)
-    folder_id = Column(Integer, ForeignKey('folders.id'), nullable=True)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    classroom_id = Column(Uuid(as_uuid=True), ForeignKey('classrooms.id'), nullable=False)
+    folder_id = Column(Uuid(as_uuid=True), ForeignKey('folders.id'), nullable=True)
     filename = Column(String, nullable=False)
     file_path = Column(String, nullable=False)
     file_size = Column(Integer, nullable=True)
     resource_type = Column(String, default='notes')  # 'notes', 'pyq', 'other'
     indexed = Column(Boolean, default=False)
     indexed_at = Column(DateTime, nullable=True)
-    personal_copy_of = Column(Integer, ForeignKey('resources.id'), nullable=True)
-    owner_id = Column(Integer, ForeignKey('users.id'), nullable=True)
+    personal_copy_of = Column(Uuid(as_uuid=True), ForeignKey('resources.id'), nullable=True)
+    owner_id = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=True)
     annotations_data = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -119,11 +119,11 @@ class Resource(Base):
 class Quiz(Base):
     __tablename__ = 'quizzes'
 
-    id = Column(Integer, primary_key=True, index=True)
-    classroom_id = Column(Integer, ForeignKey('classrooms.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    classroom_id = Column(Uuid(as_uuid=True), ForeignKey('classrooms.id'), nullable=False)
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
-    created_by = Column(Integer, ForeignKey('users.id'), nullable=False)
+    created_by = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=False)
     is_ai_generated = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -136,8 +136,8 @@ class Quiz(Base):
 class QuizQuestion(Base):
     __tablename__ = 'quiz_questions'
 
-    id = Column(Integer, primary_key=True, index=True)
-    quiz_id = Column(Integer, ForeignKey('quizzes.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    quiz_id = Column(Uuid(as_uuid=True), ForeignKey('quizzes.id'), nullable=False)
     question = Column(Text, nullable=False)
     options = Column(Text, nullable=False)  # JSON string of options
     correct_answer = Column(Integer, nullable=False)  # Index of correct option
@@ -154,9 +154,9 @@ class QuizQuestion(Base):
 class QuizAttempt(Base):
     __tablename__ = 'quiz_attempts'
 
-    id = Column(Integer, primary_key=True, index=True)
-    quiz_id = Column(Integer, ForeignKey('quizzes.id'), nullable=False)
-    student_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    quiz_id = Column(Uuid(as_uuid=True), ForeignKey('quizzes.id'), nullable=False)
+    student_id = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=False)
     score = Column(Float, nullable=True)
     total_questions = Column(Integer, nullable=False)
     answers = Column(Text, nullable=True)  # JSON string of student answers
@@ -169,9 +169,9 @@ class QuizAttempt(Base):
 class Announcement(Base):
     __tablename__ = 'announcements'
 
-    id = Column(Integer, primary_key=True, index=True)
-    classroom_id = Column(Integer, ForeignKey('classrooms.id'), nullable=False)
-    teacher_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    classroom_id = Column(Uuid(as_uuid=True), ForeignKey('classrooms.id'), nullable=False)
+    teacher_id = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=False)
     title = Column(String, nullable=False)
     content = Column(Text, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -182,9 +182,9 @@ class Announcement(Base):
 class ChatSession(Base):
     __tablename__ = 'chat_sessions'
 
-    id = Column(Integer, primary_key=True, index=True)
-    classroom_id = Column(Integer, ForeignKey('classrooms.id'), nullable=False)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    classroom_id = Column(Uuid(as_uuid=True), ForeignKey('classrooms.id'), nullable=False)
+    user_id = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=False)
     title = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -196,8 +196,8 @@ class ChatSession(Base):
 class ChatMessage(Base):
     __tablename__ = 'chat_messages'
 
-    id = Column(Integer, primary_key=True, index=True)
-    session_id = Column(Integer, ForeignKey('chat_sessions.id'), nullable=False)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    session_id = Column(Uuid(as_uuid=True), ForeignKey('chat_sessions.id'), nullable=False)
     role = Column(String, nullable=False)  # 'user' or 'assistant'
     content = Column(Text, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)

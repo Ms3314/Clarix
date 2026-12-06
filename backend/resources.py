@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from typing import Annotated, Optional
@@ -69,7 +70,7 @@ class UpdateResourceRequest(BaseModel):
 
 class CreateFolderRequest(BaseModel):
     name: str
-    parent_id: int | None = None
+    parent_id: uuid.UUID | None = None
 
 
 class RenameFolderRequest(BaseModel):
@@ -77,12 +78,12 @@ class RenameFolderRequest(BaseModel):
 
 
 class MoveResourceRequest(BaseModel):
-    folder_id: int | None = None
+    folder_id: uuid.UUID | None = None
 
 
 class BatchMoveItem(BaseModel):
-    resource_id: int
-    folder_id: int | None = None
+    resource_id: uuid.UUID
+    folder_id: uuid.UUID | None = None
 
 
 def get_resource_response(resource: Resource):
@@ -99,7 +100,7 @@ def get_resource_response(resource: Resource):
     }
 
 
-def _check_teacher_access(classroom_id: int, teacher_id: int, db: Session):
+def _check_teacher_access(classroom_id: uuid.UUID, teacher_id: uuid.UUID, db: Session):
     from backend.models import ClassroomTeacher
     classroom = db.query(Classroom).filter(Classroom.id == classroom_id).first()
     if not classroom:
@@ -119,7 +120,7 @@ def _check_teacher_access(classroom_id: int, teacher_id: int, db: Session):
 
 @router.get("/{classroom_id}/folders")
 async def list_folders(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -145,7 +146,7 @@ async def list_folders(
 
 @router.post("/{classroom_id}/folders", status_code=201)
 async def create_folder(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: CreateFolderRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -160,8 +161,8 @@ async def create_folder(
 
 @router.put("/{classroom_id}/folders/{folder_id}")
 async def rename_folder(
-    classroom_id: int,
-    folder_id: int,
+    classroom_id: uuid.UUID,
+    folder_id: uuid.UUID,
     request: RenameFolderRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -177,8 +178,8 @@ async def rename_folder(
 
 @router.delete("/{classroom_id}/folders/{folder_id}")
 async def delete_folder(
-    classroom_id: int,
-    folder_id: int,
+    classroom_id: uuid.UUID,
+    folder_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
 ):
@@ -198,8 +199,8 @@ async def delete_folder(
 
 @router.put("/{classroom_id}/resources/{resource_id}/move")
 async def move_resource(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     request: MoveResourceRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -215,7 +216,7 @@ async def move_resource(
 
 @router.put("/{classroom_id}/resources/move-batch")
 async def move_resources_batch(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: list[BatchMoveItem],
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db),
@@ -231,8 +232,8 @@ async def move_resources_batch(
 
 @router.get("/{classroom_id}/resources/{resource_id}/annotations")
 async def get_annotations(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -251,8 +252,8 @@ class SaveAnnotationsRequest(BaseModel):
 
 @router.put("/{classroom_id}/resources/{resource_id}/annotations")
 async def save_annotations(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     request: SaveAnnotationsRequest,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -266,7 +267,7 @@ async def save_annotations(
     return {"message": "Annotations saved"}
 
 
-def _owned_classroom(db: Session, classroom_id: int, teacher: Users, folder_id: Optional[int]) -> Classroom:
+def _owned_classroom(db: Session, classroom_id: uuid.UUID, teacher: Users, folder_id: Optional[uuid.UUID]) -> Classroom:
     classroom = db.query(Classroom).filter(
         Classroom.id == classroom_id,
         Classroom.teacher_id == teacher.id
@@ -281,7 +282,7 @@ def _owned_classroom(db: Session, classroom_id: int, teacher: Users, folder_id: 
     return classroom
 
 
-def _create_and_index(db: Session, classroom_id: int, folder_id: Optional[int], filename: str,
+def _create_and_index(db: Session, classroom_id: uuid.UUID, folder_id: Optional[uuid.UUID], filename: str,
                       full_url: str, file_bytes: bytes, resource_type: str) -> Resource:
     """Save the Resource row, then index the PDF (PYQs use the QP chunker, notes/other the regular one)."""
     resource = Resource(
@@ -318,9 +319,9 @@ def _create_and_index(db: Session, classroom_id: int, folder_id: Optional[int], 
 
 @router.post("/{classroom_id}/resources/upload", status_code=status.HTTP_201_CREATED)
 async def upload_resource(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     file: UploadFile = File(...),
-    folder_id: Optional[int] = Form(None),
+    folder_id: Optional[uuid.UUID] = Form(None),
     resource_type: str = Form('notes'),
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -355,17 +356,17 @@ class UploadUrlRequest(BaseModel):
 class RegisterResourceRequest(BaseModel):
     path: str
     filename: str
-    folder_id: Optional[int] = None
+    folder_id: Optional[uuid.UUID] = None
     resource_type: str = "notes"
 
 
-def _classroom_prefix(classroom_id: int) -> str:
+def _classroom_prefix(classroom_id: uuid.UUID) -> str:
     return f"public/c{classroom_id}/"
 
 
 @router.post("/{classroom_id}/resources/upload-url")
 async def create_upload_url(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     data: UploadUrlRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -388,7 +389,7 @@ async def create_upload_url(
 
 @router.post("/{classroom_id}/resources/register", status_code=status.HTTP_201_CREATED)
 async def register_resource(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     data: RegisterResourceRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -427,7 +428,7 @@ async def register_resource(
 
 @router.get("/{classroom_id}/resources")
 async def list_resources(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -453,7 +454,7 @@ async def list_resources(
 
 @router.get("/{classroom_id}/chat/sessions")
 async def list_sessions(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -495,7 +496,7 @@ async def list_sessions(
 
 @router.post("/{classroom_id}/chat/sessions")
 async def create_session(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: CreateSessionRequest,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -537,7 +538,7 @@ async def create_session(
 
 @router.get("/{classroom_id}/chat/sessions/{session_id}")
 async def get_session(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     session_id: int,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -591,7 +592,7 @@ async def get_session(
 
 @router.post("/{classroom_id}/chat/sessions/{session_id}/messages")
 async def send_message(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     session_id: int,
     request: SendMessageRequest,
     user: Users = Depends(get_current_user),
@@ -669,7 +670,7 @@ async def send_message(
 
 @router.get("/{classroom_id}/chat/history")
 async def get_chat_history(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -694,7 +695,7 @@ async def get_chat_history(
 
 @router.post("/{classroom_id}/chat")
 async def chat_with_resources(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: ChatRequest,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -721,8 +722,8 @@ async def chat_with_resources(
 
 @router.delete("/{classroom_id}/resources/{resource_id}")
 async def delete_resource(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -760,8 +761,8 @@ async def delete_resource(
 
 @router.put("/{classroom_id}/resources/{resource_id}")
 async def update_resource(
-    classroom_id: int,
-    resource_id: int,
+    classroom_id: uuid.UUID,
+    resource_id: uuid.UUID,
     request: UpdateResourceRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)

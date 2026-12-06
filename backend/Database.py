@@ -11,7 +11,7 @@ if not SQLALCHEMY_DATABASE_URL:
     if os.getenv("VERCEL"):
         raise RuntimeError("DATABASE_URL must be set (use the Supabase Postgres connection string)")
     # Local default: the SQLite file in backend/, whatever folder the server is started from.
-    SQLALCHEMY_DATABASE_URL = f"sqlite:///{Path(__file__).parent / 'todosapp.db'}"
+    SQLALCHEMY_DATABASE_URL = f"sqlite:///{Path(__file__).parent / 'clarix.db'}"
     print(f"[Database] DATABASE_URL not set; using {SQLALCHEMY_DATABASE_URL}")
 
 _engine_options = {}

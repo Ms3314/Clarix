@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import Annotated
@@ -126,7 +127,7 @@ async def delete_profile_picture(
 
 @router.get("/{user_id}/picture")
 async def get_user_profile_picture(
-    user_id: int,
+    user_id: uuid.UUID,
     db: Session = Depends(get_db)
 ):
     """Get profile picture URL for a specific user"""

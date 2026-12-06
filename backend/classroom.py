@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import Annotated, List
@@ -36,7 +37,7 @@ router = APIRouter(
 db_dependency = Annotated[Session, Depends(get_db)]
 
 
-def _is_teacher_or_co_teacher(db: Session, classroom_id: int, user_id: int) -> bool:
+def _is_teacher_or_co_teacher(db: Session, classroom_id: uuid.UUID, user_id: uuid.UUID) -> bool:
     classroom = db.query(Classroom).filter(Classroom.id == classroom_id).first()
     if not classroom:
         return False
@@ -60,10 +61,10 @@ class ClassroomCreate(BaseModel):
     teacher_emails: List[str] = []
 
 class ClassroomResponse(BaseModel):
-    id: int
+    id: uuid.UUID
     name: str
     description: str
-    teacher_id: int
+    teacher_id: uuid.UUID
     invite_code: str
     created_at: datetime
 
@@ -92,7 +93,7 @@ class ClassroomUpdate(BaseModel):
     announcements_enabled: bool = True
 
 class StudentResponse(BaseModel):
-    id: int
+    id: uuid.UUID
     username: str
     email: str
     unique_id: str
@@ -256,7 +257,7 @@ async def get_classroom_by_invite(
 
 @router.get("/{classroom_id}")
 async def get_classroom(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -314,7 +315,7 @@ async def get_classroom(
 
 @router.put("/{classroom_id}")
 async def update_classroom(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: ClassroomUpdate,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -370,7 +371,7 @@ async def update_classroom(
 
 @router.post("/{classroom_id}/invite")
 async def invite_student(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     request: EnrollStudentRequest,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
@@ -401,8 +402,8 @@ async def invite_student(
 
 @router.delete("/{classroom_id}/students/{student_id}")
 async def remove_student(
-    classroom_id: int,
-    student_id: int,
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -423,7 +424,7 @@ async def remove_student(
 
 @router.get("/{classroom_id}/students")
 async def list_students(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -508,7 +509,7 @@ async def join_classroom(
 
 @router.get("/{classroom_id}/pending")
 async def list_pending_students(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -536,8 +537,8 @@ async def list_pending_students(
 
 @router.post("/{classroom_id}/pending/{student_id}/approve")
 async def approve_student(
-    classroom_id: int,
-    student_id: int,
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -559,8 +560,8 @@ async def approve_student(
 
 @router.delete("/{classroom_id}/pending/{student_id}/reject")
 async def reject_student(
-    classroom_id: int,
-    student_id: int,
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
@@ -582,7 +583,7 @@ async def reject_student(
 
 @router.delete("/{classroom_id}")
 async def delete_classroom(
-    classroom_id: int,
+    classroom_id: uuid.UUID,
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
