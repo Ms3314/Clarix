@@ -6,6 +6,8 @@ import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import useAuthStore from "@/stores/authStore";
 import Index from "./pages/Index";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import CreateClassroom from "./pages/CreateClassroom";
 import ClassroomDetail from "./pages/ClassroomDetail";
@@ -58,6 +60,8 @@ const App = () => (
       <AuthHydrator />
       <Routes>
         <Route path="/" element={<GuestRoute><Index /></GuestRoute>} />
+        <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/join/:code" element={<JoinPage />} />
         <Route path="/learn" element={<ProtectedRoute><Learn /></ProtectedRoute>} />
         <Route element={<ProtectedLayout />}>

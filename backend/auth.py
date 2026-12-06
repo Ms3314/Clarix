@@ -8,6 +8,9 @@ from starlette import status as starlette_status
 from backend.Database import SessionLocal
 from backend.models import Users
 import bcrypt
+import hashlib
+import os
+import httpx
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 from jose import jwt, JWTError
 from fastapi import Request, Response
@@ -175,6 +178,90 @@ async def login_for_access_token(login_request: UserLogin,
             'is_active': user.is_active
         }
     }
+
+RESET_TOKEN_MINUTES = 30
+MIN_PASSWORD_LENGTH = 8
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+
+def _password_fingerprint(user: Users) -> str:
+    """Changes whenever the password changes, so a reset link stops working once it has been used."""
+    return hashlib.sha256(user.hashed_password.encode("utf-8")).hexdigest()[:16]
+
+
+def create_reset_token(user: Users) -> str:
+    claims = {
+        "sub": str(user.id),
+        "purpose": "password_reset",
+        "pw": _password_fingerprint(user),
+        "exp": datetime.utcnow() + timedelta(minutes=RESET_TOKEN_MINUTES),
+    }
+    return jwt.encode(claims, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def _send_reset_email(to_email: str, link: str) -> None:
+    api_key = os.getenv("RESEND_API_KEY")
+    if not api_key:
+        # Local development only: show the link in the server console. Never on Vercel.
+        if not os.getenv("VERCEL"):
+            print(f"[Auth] Password reset link for {to_email}: {link}")
+        else:
+            print("[Auth] RESEND_API_KEY is not set; password reset email not sent")
+        return
+    try:
+        response = httpx.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {api_key}"},
+            json={
+                "from": os.getenv("EMAIL_FROM", "Clarix <onboarding@resend.dev>"),
+                "to": [to_email],
+                "subject": "Reset your Clarix password",
+                "text": f"Use this link to choose a new password. It works for {RESET_TOKEN_MINUTES} minutes and once only.\n\n{link}\n\nIf you did not ask for this, ignore this email.",
+            },
+            timeout=15.0,
+        )
+        response.raise_for_status()
+    except Exception as e:
+        print(f"[Auth] Could not send password reset email: {e}")
+
+
+@router.post("/forgot-password")
+async def forgot_password(data: ForgotPasswordRequest, db: db_dependency):
+    """Always answers the same way, so it cannot be used to find out which emails have accounts."""
+    user = db.query(Users).filter(Users.email == data.email).first()
+    if user and user.is_active:
+        _send_reset_email(user.email, f"{FRONTEND_URL}/reset-password?token={create_reset_token(user)}")
+    return {"message": "If an account exists for that email, a reset link has been sent."}
+
+
+@router.post("/reset-password")
+async def reset_password(data: ResetPasswordRequest, db: db_dependency):
+    invalid = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This reset link is invalid or has expired.")
+    if len(data.new_password) < MIN_PASSWORD_LENGTH:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
+    try:
+        claims = jwt.decode(data.token, SECRET_KEY, algorithms=[ALGORITHM])
+    except JWTError:
+        raise invalid
+    if claims.get("purpose") != "password_reset":
+        raise invalid
+    user = db.query(Users).filter(Users.id == int(claims.get("sub", 0))).first()
+    if not user or claims.get("pw") != _password_fingerprint(user):
+        raise invalid
+    user.hashed_password = bcrypt.hashpw(data.new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    db.commit()
+    return {"message": "Password updated. You can sign in now."}
+
 
 # this is the route for gettin current user
 @router.get("/me")

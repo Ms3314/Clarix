@@ -11,6 +11,8 @@ Path alias `@` -> `src` (`frontend/vite.config.js`). Scripts: `npm run dev | bui
 | Route | Page | Guard |
 | --- | --- | --- |
 | `/` | `Index` - login / register toggle (register has a student/teacher role picker) | `GuestRoute` (redirects to `/dashboard` if a token exists) |
+| `/forgot-password` | `ForgotPassword` - asks for an email, shows a generic confirmation | guests only |
+| `/reset-password?token=` | `ResetPassword` - new password form, then back to sign in | none |
 | `/join/:code` | `JoinPage` - public classroom preview + join | none |
 | `/learn` | `Learn` - full-screen RAG tutor chat (own layout, no sidebar) | `ProtectedRoute` |
 | `/dashboard` | `Dashboard` | `ProtectedLayout` (sidebar `AppLayout`) |

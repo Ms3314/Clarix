@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { resetAllStores } from "@/lib/resetStores";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -209,9 +209,9 @@ export default () => {
                     Password
                   </label>
                   {isLogin && (
-                    <span className="text-brand text-xs font-medium cursor-pointer hover:text-brand transition-colors">
+                    <Link to="/forgot-password" className="text-brand text-xs font-medium hover:text-brand transition-colors">
                       Forgot?
-                    </span>
+                    </Link>
                   )}
                 </div>
                 <input
