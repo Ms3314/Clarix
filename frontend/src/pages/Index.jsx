@@ -108,7 +108,7 @@ export default () => {
           {/* Form Card */}
           <div className="bg-card rounded-2xl shadow-xl shadow-black/5 border border-border px-8 py-9">
             <div className="mb-7">
-              <h2 className="text-foreground text-[28px] font-bold tracking-tight">
+              <h2 className="text-foreground text-3xl font-bold tracking-tight">
                 {isLogin ? "Welcome back" : "Create account"}
               </h2>
               <p className="text-muted-foreground text-sm mt-1.5">

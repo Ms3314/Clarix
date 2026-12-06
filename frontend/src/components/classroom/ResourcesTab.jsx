@@ -83,7 +83,7 @@ export const ResourcesTab = ({
                         </a>
                         <div className="flex items-center gap-2">
                           {resource.resource_type && (
-                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${resource.resource_type === 'pyq' ? 'bg-amber-500/20 text-amber-400' : resource.resource_type === 'notes' ? 'bg-blue-500/20 text-blue-400' : 'bg-zinc-500/20 text-zinc-400'}`}>
+                            <span className={`text-2xs font-semibold px-1.5 py-0.5 rounded ${resource.resource_type === 'pyq' ? 'bg-amber-500/20 text-amber-400' : resource.resource_type === 'notes' ? 'bg-blue-500/20 text-blue-400' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
                               {resource.resource_type === 'pyq' ? 'PYQ' : resource.resource_type === 'notes' ? 'Notes' : 'Other'}
                             </span>
                           )}

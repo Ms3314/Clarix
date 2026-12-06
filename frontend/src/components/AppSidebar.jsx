@@ -67,7 +67,7 @@ export const AppSidebar = ({ ...props }) => {
                 <div className="flex flex-col leading-none">
                   <span className="font-bold text-base text-[17px] tracking-tight">Clarix</span>
                   {user?.role === 'teacher' && (
-                    <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-600 tracking-wider mt-0.5">
+                    <span className="flex items-center gap-1 text-2xs font-semibold text-amber-600 tracking-wider mt-0.5">
                       <GraduationCap className="w-3 h-3" />
                       Teacher
                     </span>
@@ -83,7 +83,7 @@ export const AppSidebar = ({ ...props }) => {
 
       <SidebarContent className="py-3">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-[10px]  tracking-wider text-subtle uppercase px-4 pb-1.5">
+          <SidebarGroupLabel className="text-2xs  tracking-wider text-subtle uppercase px-4 pb-1.5">
             Main
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -126,7 +126,7 @@ export const AppSidebar = ({ ...props }) => {
           <Collapsible defaultOpen className="group/collapsible mt-1">
             <SidebarGroup>
               <SidebarGroupLabel asChild>
-                <CollapsibleTrigger className="text-[10px]  tracking-wider text-subtle uppercase px-4 py-1.5 hover:bg-sidebar-accent rounded-lg mx-2 transition-colors">
+                <CollapsibleTrigger className="text-2xs  tracking-wider text-subtle uppercase px-4 py-1.5 hover:bg-sidebar-accent rounded-lg mx-2 transition-colors">
                   <span className="flex items-center gap-2">
                     Classrooms
                     <ChevronDown className="w-3 h-3 ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
@@ -174,7 +174,7 @@ export const AppSidebar = ({ ...props }) => {
                   />
                   <div className="flex flex-col gap-0.5 leading-none text-left">
                     <span className="font-semibold text-sm text-foreground">{user?.username || "User"}</span>
-                    <span className="text-[10px] text-muted-foreground font-medium capitalize">{user?.role}</span>
+                    <span className="text-2xs text-muted-foreground font-medium capitalize">{user?.role}</span>
                   </div>
                   <ChevronDown className="w-3.5 h-3.5 ml-auto text-subtle" />
                 </SidebarMenuButton>

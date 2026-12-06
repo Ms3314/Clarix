@@ -30,7 +30,7 @@ export default function ForgotPassword() {
     <div className="min-h-screen bg-background flex items-center justify-center px-4 relative">
       <div className="absolute top-4 right-4"><ThemeToggle /></div>
       <div className="w-full max-w-[400px] bg-card rounded-2xl shadow-xl shadow-black/5 border border-border px-8 py-9">
-        <h2 className="text-foreground text-[28px] font-bold tracking-tight">Forgot password?</h2>
+        <h2 className="text-foreground text-3xl font-bold tracking-tight">Forgot password?</h2>
         {sent ? (
           <p className="text-soft text-sm mt-3 leading-relaxed">
             If an account exists for <span className="font-medium text-foreground">{email}</span>, we have sent a

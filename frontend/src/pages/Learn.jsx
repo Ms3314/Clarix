@@ -157,35 +157,35 @@ const Learn = () => {
   const activeResources = resources;
 
   const markdownComponents = {
-    h1: ({ children }) => <h1 className="text-2xl font-bold mt-5 mb-2 text-zinc-900 leading-tight">{children}</h1>,
-    h2: ({ children }) => <h2 className="text-xl font-bold mt-4 mb-2 text-zinc-900 leading-tight">{children}</h2>,
-    h3: ({ children }) => <h3 className="text-lg font-bold mt-3 mb-1 text-zinc-800 leading-snug">{children}</h3>,
-    h4: ({ children }) => <h4 className="text-base font-semibold mt-2 mb-1 text-zinc-800">{children}</h4>,
-    p: ({ children }) => <p className="text-[15px] leading-relaxed mb-2">{children}</p>,
+    h1: ({ children }) => <h1 className="text-2xl font-bold mt-5 mb-2 text-foreground leading-tight">{children}</h1>,
+    h2: ({ children }) => <h2 className="text-xl font-bold mt-4 mb-2 text-foreground leading-tight">{children}</h2>,
+    h3: ({ children }) => <h3 className="text-lg font-bold mt-3 mb-1 text-soft leading-snug">{children}</h3>,
+    h4: ({ children }) => <h4 className="text-base font-semibold mt-2 mb-1 text-soft">{children}</h4>,
+    p: ({ children }) => <p className="text-base leading-relaxed mb-2">{children}</p>,
     ul: ({ children }) => <ul className="list-disc pl-5 mb-2 space-y-1">{children}</ul>,
     ol: ({ children }) => <ol className="list-decimal pl-5 mb-2 space-y-1">{children}</ol>,
-    li: ({ children }) => <li className="text-[15px] leading-relaxed">{children}</li>,
-    code: ({ children }) => <code className="bg-zinc-200/60 px-1.5 py-0.5 rounded text-[13px] font-mono text-zinc-800">{children}</code>,
-    pre: ({ children }) => <pre className="bg-zinc-200/40 p-3 rounded-lg overflow-x-auto mb-3 text-[13px] font-mono">{children}</pre>,
-    strong: ({ children }) => <strong className="font-bold text-zinc-900">{children}</strong>,
+    li: ({ children }) => <li className="text-base leading-relaxed">{children}</li>,
+    code: ({ children }) => <code className="bg-border/60 px-1.5 py-0.5 rounded text-sm font-mono text-soft">{children}</code>,
+    pre: ({ children }) => <pre className="bg-border/40 p-3 rounded-lg overflow-x-auto mb-3 text-sm font-mono">{children}</pre>,
+    strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
     em: ({ children }) => <em className="italic">{children}</em>,
     blockquote: ({ children }) => (
-      <blockquote className="border-l-3 border-primary pl-3 py-1 my-2 text-zinc-600 text-[15px] italic bg-primary/5 rounded-r-lg">{children}</blockquote>
+      <blockquote className="border-l-3 border-primary pl-3 py-1 my-2 text-soft text-base italic bg-primary/5 rounded-r-lg">{children}</blockquote>
     ),
-    hr: () => <hr className="my-4 border-zinc-200" />,
+    hr: () => <hr className="my-4 border-border" />,
     a: ({ children, href }) => (
       <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand underline hover:text-brand">{children}</a>
     ),
     table: ({ children }) => (
-      <div className="overflow-x-auto my-4 border border-zinc-200 rounded-lg">
-        <table className="w-full text-[13px] border-collapse">{children}</table>
+      <div className="overflow-x-auto my-4 border border-border rounded-lg">
+        <table className="w-full text-sm border-collapse">{children}</table>
       </div>
     ),
-    thead: ({ children }) => <thead className="bg-zinc-100 border-b border-zinc-200">{children}</thead>,
+    thead: ({ children }) => <thead className="bg-muted border-b border-border">{children}</thead>,
     tbody: ({ children }) => <tbody>{children}</tbody>,
-    tr: ({ children }) => <tr className="border-b border-zinc-100 last:border-0 even:bg-zinc-50">{children}</tr>,
-    th: ({ children }) => <th className="px-3 py-2.5 text-left text-[13px] font-bold uppercase tracking-wider text-zinc-600">{children}</th>,
-    td: ({ children }) => <td className="px-3 py-2.5 text-[15px] text-zinc-700">{children}</td>,
+    tr: ({ children }) => <tr className="border-b border-border last:border-0 even:bg-surface">{children}</tr>,
+    th: ({ children }) => <th className="px-3 py-2.5 text-left text-sm font-bold uppercase tracking-wider text-soft">{children}</th>,
+    td: ({ children }) => <td className="px-3 py-2.5 text-base text-soft">{children}</td>,
   };
 
   const groupByTime = (convs) => {
@@ -217,7 +217,7 @@ const Learn = () => {
               <img src="/icon.png" className="w-7 h-7 rounded-lg object-contain" />
               <div className="flex flex-col leading-none">
                 <span className="font-bold text-sm tracking-tight">Clarix</span>
-                <span className="text-[10px] text-zinc-500">Learn</span>
+                <span className="text-2xs text-muted-foreground">Learn</span>
               </div>
             </div>
             <button
@@ -232,19 +232,19 @@ const Learn = () => {
 
           <div className="flex-1 overflow-y-auto p-3 space-y-4 min-w-[240px]">
             {!selectedClassroom ? (
-              <div className="text-center py-6 text-xs text-zinc-400">
+              <div className="text-center py-6 text-xs text-muted-foreground">
                 Select a classroom to start
               </div>
             ) : sessionsLoading ? (
               <PageLoader compact label="Loading chats" />
             ) : sessions.length === 0 ? (
-              <div className="text-center py-6 text-xs text-zinc-400">
+              <div className="text-center py-6 text-xs text-muted-foreground">
                 No conversations yet
               </div>
             ) : (
               groupByTime(sessions).map((group) => (
                 <div key={group.label}>
-                  <span className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase block px-1 mb-1">
+                  <span className="text-2xs font-bold tracking-wider text-muted-foreground uppercase block px-1 mb-1">
                     {group.label}
                   </span>
                   <div className="space-y-0.5">
@@ -255,7 +255,7 @@ const Learn = () => {
                         className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-all ${
                           activeSessionId === conv.id
                             ? "bg-surface text-brand font-semibold border border-border"
-                            : "text-zinc-700 hover:bg-surface border border-transparent"
+                            : "text-soft hover:bg-surface border border-transparent"
                         }`}
                       >
                         <MessageSquare className="w-3.5 h-3.5 shrink-0" />
@@ -276,7 +276,7 @@ const Learn = () => {
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="p-1.5 rounded-lg hover:bg-card border border-transparent hover:border-border transition-all text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-card border border-transparent hover:border-border transition-all text-muted-foreground hover:text-soft cursor-pointer"
                 title={sidebarOpen ? "Close sidebar" : "Open sidebar"}
               >
                 {sidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeft className="w-4 h-4" />}
@@ -286,7 +286,7 @@ const Learn = () => {
                   <select
                     value={selectedClassroom?.id || ""}
                     onChange={(e) => handleClassroomChange(e.target.value)}
-                    className="pl-3 pr-7 py-2 rounded-lg border border-zinc-200 text-sm font-medium appearance-none focus:outline-none cursor-pointer bg-card text-zinc-700"
+                    className="pl-3 pr-7 py-2 rounded-lg border border-border text-sm font-medium appearance-none focus:outline-none cursor-pointer bg-card text-soft"
                   >
                     <option value="" disabled>
                       Select a classroom...
@@ -297,7 +297,7 @@ const Learn = () => {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400" />
+                  <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground" />
                 </div>
 
                 <button
@@ -305,7 +305,7 @@ const Learn = () => {
                   className={`p-1.5 rounded-lg border flex items-center gap-1.5 text-xs font-medium transition-colors ${
                     showResourceList
                       ? "bg-surface text-brand border-border"
-                      : "border-zinc-200 text-zinc-500 hover:bg-surface"
+                      : "border-border text-muted-foreground hover:bg-surface"
                   }`}
                 >
                   <Folder className="w-4 h-4" />
@@ -321,12 +321,12 @@ const Learn = () => {
           {/* Resources Bar */}
           {showResourceList && (
             <div className="px-6 py-3 border-b border-border bg-surface space-y-2 shrink-0">
-              <span className="text-xs font-bold tracking-wider text-zinc-400 uppercase block">
+              <span className="text-xs font-bold tracking-wider text-muted-foreground uppercase block">
                 Classroom Resources
               </span>
               <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto">
                 {activeResources.length === 0 ? (
-                  <p className="text-zinc-400 text-sm">
+                  <p className="text-muted-foreground text-sm">
                     No resources uploaded yet. Upload PDFs in the classroom to enable AI answers.
                   </p>
                 ) : (
@@ -337,7 +337,7 @@ const Learn = () => {
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-card border border-border text-xs cursor-pointer hover:border-primary transition-colors"
                     >
                       <FileText className="w-4 h-4 text-brand shrink-0" />
-                      <span className="text-zinc-700">{res.filename || res.title}</span>
+                      <span className="text-soft">{res.filename || res.title}</span>
                     </div>
                   ))
                 )}
@@ -352,10 +352,10 @@ const Learn = () => {
               <div className="p-4 rounded-full bg-surface text-brand mb-4">
                 <MessageSquare className="w-8 h-8" />
               </div>
-              <h4 className="text-lg font-semibold text-zinc-900">
+              <h4 className="text-lg font-semibold text-foreground">
                 Select a Classroom
               </h4>
-              <p className="text-base text-zinc-500 mt-1 max-w-sm">
+              <p className="text-base text-muted-foreground mt-1 max-w-sm">
                 Choose a classroom from the dropdown above to start chatting with AI
               </p>
             </div>
@@ -364,10 +364,10 @@ const Learn = () => {
               <div className="p-4 rounded-full bg-surface text-brand mb-4">
                 <Sparkles className="w-8 h-8" />
               </div>
-              <h4 className="text-lg font-semibold text-zinc-900">
+              <h4 className="text-lg font-semibold text-foreground">
                 Start a Conversation
               </h4>
-              <p className="text-base text-zinc-500 mt-1 max-w-sm">
+              <p className="text-base text-muted-foreground mt-1 max-w-sm">
                 Create a new conversation to ask questions about your classroom resources
               </p>
               <button
@@ -382,10 +382,10 @@ const Learn = () => {
               <div className="p-4 rounded-full bg-surface text-brand mb-4">
                 <Sparkles className="w-8 h-8 animate-pulse" />
               </div>
-              <h4 className="text-lg font-semibold text-zinc-900">
+              <h4 className="text-lg font-semibold text-foreground">
                 Ask anything
               </h4>
-              <p className="text-base text-zinc-500 mt-1 max-w-sm">
+              <p className="text-base text-muted-foreground mt-1 max-w-sm">
                 Ask questions about your uploaded resources and the AI will answer based on your classroom materials.
               </p>
             </div>
@@ -406,11 +406,11 @@ const Learn = () => {
         className={`rounded-3xl px-5 py-3 ${
           msg.role === "user"
             ? "max-w-[70%] bg-primary text-white"
-            : "w-full text-zinc-800"
+            : "w-full text-soft"
         }`}
       >
         {msg.role === "user" ? (
-          <p className="text-[15px] leading-relaxed">
+          <p className="text-base leading-relaxed">
             {msg.content}
           </p>
         ) : (
@@ -445,7 +445,7 @@ const Learn = () => {
           <form onSubmit={handleSendMessage} className="flex items-center gap-2 max-w-4xl mx-auto pointer-events-auto">
             <textarea
               ref={textareaRef}
-              className="flex-1 min-h-[44px] max-h-[200px] p-3 rounded-xl border border-zinc-200 text-base leading-relaxed focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 resize-none bg-card text-zinc-900 placeholder:text-zinc-400 overflow-y-auto shadow-lg shadow-black/5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-zinc-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent"
+              className="flex-1 min-h-[44px] max-h-[200px] p-3 rounded-xl border border-border text-base leading-relaxed focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 resize-none bg-card text-foreground placeholder:text-muted-foreground overflow-y-auto shadow-lg shadow-black/5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent"
               placeholder="Ask a question about your resources..."
               rows={1}
               value={inputMessage}
@@ -469,7 +469,7 @@ const Learn = () => {
               <Send className="w-4 h-4" />
             </button>
           </form>
-          <p className="text-[10px] text-zinc-400 text-center mt-2 pointer-events-auto">
+          <p className="text-2xs text-muted-foreground text-center mt-2 pointer-events-auto">
             AI can make mistakes. Verify important information.
           </p>
         </div>
@@ -481,18 +481,18 @@ const Learn = () => {
           <header className="px-4 py-3 border-b border-border flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <FileText className="w-4 h-4 text-brand shrink-0" />
-              <span className="text-sm font-medium text-zinc-900 truncate">
+              <span className="text-sm font-medium text-foreground truncate">
                 {selectedResource.filename || selectedResource.title}
               </span>
             </div>
             <button
               onClick={() => setSelectedResource(null)}
-              className="p-1 rounded-md hover:bg-surface text-zinc-400 hover:text-zinc-900 transition-colors shrink-0"
+              className="p-1 rounded-md hover:bg-surface text-muted-foreground hover:text-foreground transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </header>
-          <div className="flex-1 bg-zinc-50">
+          <div className="flex-1 bg-surface">
             <iframe
               src={selectedResource.file_url}
               className="w-full h-full"

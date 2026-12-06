@@ -88,25 +88,25 @@ export default function PdfViewerPanel({ resource, user, classroomId, onClose })
     <>
       <div className="fixed inset-0 bg-black/30 z-40" onClick={onClose} />
       <div className="fixed top-0 right-0 h-full w-[80vw] bg-card z-50 shadow-2xl flex flex-col">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-zinc-200 shrink-0">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <FileText className="w-4 h-4 text-zinc-400 shrink-0" />
-            <span className="text-sm font-semibold text-zinc-800 truncate">
+            <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
+            <span className="text-sm font-semibold text-soft truncate">
               {resource.filename}
             </span>
             {saving ? (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 shrink-0 flex items-center gap-1">
+              <span className="text-2xs font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0 flex items-center gap-1">
                 <Loader2 className="w-2.5 h-2.5 animate-spin" />
                 Saving
               </span>
             ) : lastSavedAt ? (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 shrink-0">
+              <span className="text-2xs font-medium px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 shrink-0">
                 Saved
               </span>
             ) : null}
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={onClose} className="p-1.5 text-zinc-400 hover:text-zinc-700 cursor-pointer">
+            <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-soft cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>

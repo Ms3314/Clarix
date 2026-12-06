@@ -134,23 +134,23 @@ export default function ResourceBrowser({
   return (
     <div className="flex-1 min-w-0">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-1.5 mb-2 text-xs text-zinc-400">
-        <button onClick={() => { onSelectFolder(null); setSelectedId(null) }} className="hover:text-zinc-700 cursor-pointer font-medium">
+      <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
+        <button onClick={() => { onSelectFolder(null); setSelectedId(null) }} className="hover:text-soft cursor-pointer font-medium">
           All Files
         </button>
         {navPath.map((f, i) => (
           <span key={f.id} className="flex items-center gap-1.5">
-            <span className="text-zinc-300">›</span>
+            <span className="text-subtle">›</span>
             {i < navPath.length - 1 ? (
-              <button onClick={() => { onSelectFolder(f.id); setSelectedId(null) }} className="hover:text-zinc-700 cursor-pointer">
+              <button onClick={() => { onSelectFolder(f.id); setSelectedId(null) }} className="hover:text-soft cursor-pointer">
                 {f.name}
               </button>
             ) : (
-              <span className="text-zinc-800 font-semibold">{f.name}</span>
+              <span className="text-soft font-semibold">{f.name}</span>
             )}
           </span>
         ))}
-        <span className="ml-auto text-[10px] text-zinc-400">
+        <span className="ml-auto text-2xs text-muted-foreground">
           {items.length} item{items.length !== 1 ? 's' : ''}
         </span>
       </div>
@@ -170,11 +170,11 @@ export default function ResourceBrowser({
                 autoFocus
               />
               <button onClick={handleCreate} className="p-1.5 text-xs font-bold text-white bg-primary rounded-lg hover:bg-[#32533c] cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
-              <button onClick={() => { setShowInput(false); setInputName('') }} className="p-1.5 text-xs font-bold text-zinc-500 bg-card border rounded-lg hover:bg-zinc-50 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+              <button onClick={() => { setShowInput(false); setInputName('') }} className="p-1.5 text-xs font-bold text-muted-foreground bg-card border rounded-lg hover:bg-surface cursor-pointer"><X className="w-3.5 h-3.5" /></button>
             </div>
           ) : (
             <>
-              <button onClick={() => setShowInput(true)} className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-lg border border-input bg-card hover:bg-zinc-50 cursor-pointer">
+              <button onClick={() => setShowInput(true)} className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-lg border border-input bg-card hover:bg-surface cursor-pointer">
                 <Plus className="w-3.5 h-3.5" />
                 New Folder
               </button>
@@ -186,7 +186,7 @@ export default function ResourceBrowser({
             </>
           )}
           {!selectedFolderId && dragSourceId && (
-            <span className="text-[10px] text-zinc-400 ml-2">Drop on a folder to move</span>
+            <span className="text-2xs text-muted-foreground ml-2">Drop on a folder to move</span>
           )}
         </div>
       )}
@@ -204,14 +204,14 @@ export default function ResourceBrowser({
 
       {/* Grid */}
       {items.length === 0 ? (
-        <div className="border-2 border-dashed border-zinc-200 rounded-xl p-12 text-center">
-          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-zinc-50 flex items-center justify-center">
+        <div className="border-2 border-dashed border-border rounded-xl p-12 text-center">
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-surface flex items-center justify-center">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D4D4D4" strokeWidth="1.5"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
           </div>
-          <p className="text-sm font-medium text-zinc-400 mb-1">
+          <p className="text-sm font-medium text-muted-foreground mb-1">
             {selectedFolderId ? 'This folder is empty' : 'No resources yet'}
           </p>
-          {isTeacher && <p className="text-xs text-zinc-300">Upload PDFs using the button above</p>}
+          {isTeacher && <p className="text-xs text-subtle">Upload PDFs using the button above</p>}
         </div>
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-1.5">
@@ -252,7 +252,7 @@ export default function ResourceBrowser({
                 </div>
 
                 {/* Name */}
-                <span className="text-xs text-zinc-800 text-center leading-tight line-clamp-2 max-w-[130px]">
+                <span className="text-xs text-soft text-center leading-tight line-clamp-2 max-w-[130px]">
                   {item._name}
                 </span>
 
@@ -260,12 +260,12 @@ export default function ResourceBrowser({
                 {item._type === 'file' && (
                   <div className="flex items-center gap-1 flex-wrap justify-center">
                     {item.resource_type && (
-                      <span className={`text-[8px] font-semibold px-1 py-0.5 rounded ${item.resource_type === 'pyq' ? 'bg-amber-100 text-amber-700' : item.resource_type === 'notes' ? 'bg-blue-100 text-blue-700' : 'bg-zinc-100 text-zinc-500'}`}>
+                      <span className={`text-2xs font-semibold px-1 py-0.5 rounded ${item.resource_type === 'pyq' ? 'bg-amber-100 text-amber-700' : item.resource_type === 'notes' ? 'bg-blue-100 text-blue-700' : 'bg-muted text-muted-foreground'}`}>
                         {item.resource_type === 'pyq' ? 'PYQ' : item.resource_type === 'notes' ? 'Notes' : 'Other'}
                       </span>
                     )}
                     {item.indexed && (
-                      <span className="text-[8px] font-semibold px-1 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                      <span className="text-2xs font-semibold px-1 py-0.5 rounded bg-emerald-100 text-emerald-700">
                         AI Ready
                       </span>
                     )}
@@ -276,7 +276,7 @@ export default function ResourceBrowser({
                 {isTeacher && (
                   <button
                     onClick={(e) => { e.stopPropagation(); setSelectedId(null); item._type === 'folder' ? onDeleteFolder(item.id) : onDeleteResource(item.id) }}
-                    className="absolute top-1 right-1 p-1 bg-card/80 backdrop-blur-sm rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shadow-sm"
+                    className="absolute top-1 right-1 p-1 bg-card/80 backdrop-blur-sm rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shadow-sm"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
