@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import LoadError from '@/components/LoadError'
 import PageLoader from '@/components/PageLoader'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
@@ -29,7 +30,7 @@ const ClassroomDetail = () => {
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)
   const {
-    getEntityData, fetchAll, fetchPending: fetchPendingStore,
+    getEntityData, getEntityError, fetchAll, fetchPending: fetchPendingStore,
     invalidateEntity, setEntityData,
     fetchStudents: fetchStudentsStore, fetchResources: fetchResourcesStore,
     fetchAnnouncements: fetchAnnouncementsStore,
@@ -289,9 +290,15 @@ const ClassroomDetail = () => {
 
   if (!classroom) {
     return (
-      <div className="flex items-center justify-center p-12 min-h-[60vh]">
-        <div className="text-lg text-zinc-400">Classroom not found</div>
-      </div>
+      <LoadError
+        error={getEntityError(numericId, 'classroom')}
+        notFoundText="Classroom not found, or you don't have access to it."
+        onRetry={async () => {
+          setPageLoading(true)
+          await fetchAll(numericId, true)
+          setPageLoading(false)
+        }}
+      />
     )
   }
 

@@ -12,13 +12,14 @@ import { toast } from 'sonner'
 import { useSidebar } from '@/components/ui/sidebar'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import useAuthStore from '@/stores/authStore'
+import LoadError from '@/components/LoadError'
 import PageLoader from '@/components/PageLoader'
 import useClassroomStore from '@/stores/classroomStore'
 
 const Dashboard = () => {
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)
-  const { classrooms, fetchClassrooms, invalidate: invalidateClassrooms } = useClassroomStore()
+  const { classrooms, error: classroomsError, fetchClassrooms, invalidate: invalidateClassrooms } = useClassroomStore()
   const [pageLoading, setPageLoading] = useState(true)
   const [copiedId, setCopiedId] = useState(null)
   const [inviteCode, setInviteCode] = useState('')
@@ -92,6 +93,19 @@ const Dashboard = () => {
   if (pageLoading) {
     return (
       <PageLoader label="Loading your classrooms" />
+    )
+  }
+
+  if (classroomsError && classrooms.length === 0) {
+    return (
+      <LoadError
+        error={classroomsError}
+        onRetry={async () => {
+          setPageLoading(true)
+          await fetchClassrooms(true)
+          setPageLoading(false)
+        }}
+      />
     )
   }
 
