@@ -60,6 +60,8 @@ Access rules are **not uniform**:
 | annotations GET/PUT | **any logged-in user** (no classroom membership check, students included) |
 
 Uploads accept `.pdf` by extension only (no size/content-type check), are stored under `public/{ms-timestamp}-{filename}` (filename unsanitized) in bucket `classroom-resources`, and the *public URL* is saved in `Resource.file_path` (returned as `file_url`).
+`POST .../messages` and `GET .../sessions/{sid}` return a `sources` list per assistant message (`rag_service.build_sources`: `resource_id`, `name`, `label`, `page`, `kind` notes|pyq, plus `file_url` added in `resources._attach_file_urls`), persisted as JSON in `chat_messages.sources` (column added by a startup migration). `generate_rag_response` returns `(answer, sources)`.
+
 Chat sessions are private per user (`ChatSession.user_id`); `title` is LLM-generated on the first message if empty.
 
 ## Quizzes (`quiz.py` + `quiz_ai.py`, prefix `/classrooms`)

@@ -14,7 +14,7 @@ Path alias `@` -> `src` (`frontend/vite.config.js`). Scripts: `npm run dev | bui
 | `/forgot-password` | `ForgotPassword` - asks for an email, shows a generic confirmation | guests only |
 | `/reset-password?token=` | `ResetPassword` - new password form, then back to sign in | none |
 | `/join/:code` | `JoinPage` - public classroom preview + join | none |
-| `/learn` | `Learn` - full-screen RAG tutor chat (own layout, no sidebar) | `ProtectedRoute` |
+| `/learn` | `Learn` - RAG tutor chat inside the app shell (`ProtectedLayout`) | `ProtectedLayout` |
 | `/dashboard` | `Dashboard` | `ProtectedLayout` (sidebar `AppLayout`) |
 | `/classroom/new` | `CreateClassroom` | `ProtectedLayout` |
 | `/classroom/:id` | `ClassroomDetail` | `ProtectedLayout` |
@@ -37,7 +37,7 @@ Guards only check that `localStorage['clarix_token']` exists; real validation ha
 
 - **ClassroomDetail** (~880 lines) - the hub. Tabs: Overview, Students, then Announcements / Resources / Quizzes (shown only when the classroom's flag is on), plus Settings (teacher). Handles announcements, inviting students by email, approving/rejecting pending joins (teacher), folder create/delete, move/delete resources, upload dialog, and a "review sheet" generator that calls the legacy stateless `POST .../chat` and downloads the answer as `.txt`. Embeds `ResourceBrowser`, `PdfViewerPanel`, `ClassroomSettings`, `QuizTab`. Classroom rename via `PUT /classrooms/{id}` with only `{name}` (which resets other editable fields to defaults, see backend `ClassroomUpdate`).
 - **QuizTab** (~870 lines) - list / create / edit / take / results / leaderboard modes; manual builder (4 options) and AI generation from the class notes (topic, difficulty, count; sends `title: "Quiz: <topic>"`; warns when fewer questions come back); teacher sees each AI question's explanation and source quote, attempts and leaderboard; student attempts once.
-- **Learn** - classroom picker (first classroom auto-selected), session sidebar, markdown-rendered chat against `.../chat/sessions/{sid}/messages`, resource list, and a PDF `<iframe>` of `file_url`. The sidebar groups conversations by a `timeCategory` field that nothing sets, so every conversation lands under "Older". The paperclip button only shows a toast. Session titles are set client-side to the first 25 chars, then replaced by the server's LLM title.
+- **Learn** - lives in the app shell; pieces are in `components/learn/` (`ConversationList`, `Message`, `Composer`, `SourceDrawer`, `Markdown`, `groupSessions`). Conversations are grouped Today / Yesterday / Previous 7 days / Older from `created_at`. The first message creates a session automatically. Assistant messages carry `sources` (notes by page, past papers by paper and question; stored in `chat_messages.sources`) shown as chips that open the cited PDF in a drawer at that page. Copy button, suggested prompts, mobile history drawer. No streaming yet.
 - **ResourceBrowser** - folder/file grid with drag-to-move; PDF thumbnails via `react-pdf` (pdf.js worker is loaded from `unpkg.com`, an external CDN dependency).
 - **PdfViewerPanel** - views a resource in `@embedpdf/react-pdf-viewer` and auto-saves annotations (exports every 3 s and `PUT`s `.../annotations` when the snapshot changed).
 - **Dashboard** - teacher: classrooms + all owned resources (`/teacher/resources`) + "Add New Classroom"; student: join by invite code (`POST /classrooms/join`).
@@ -67,11 +67,11 @@ Two families only, both via `@theme` tokens: **Inter** (`font-sans`, the default
   Extra semantic tokens beyond shadcn's: `surface` (subtle panel bg), `brand` (green for text/icons; lighter in dark), `soft`, `subtle`, `line-strong`, `ink`/`ink-foreground` (inverted solid buttons).
   Use tokens (`bg-card`, `border-border`, `text-muted-foreground`, `text-brand`, ...) instead of hard-coded hex or `bg-white`; `text-white` is fine on green (`bg-primary`) buttons.
 - `index.html` has an inline script that applies the `dark` class before first paint (no flash). `components/theme-provider.jsx` (`ThemeProvider`, `useTheme`, mounted in `App.jsx`) keeps it in sync, persists an explicit choice in `localStorage['clarix_theme']` (`light` | `dark`), and defaults to / follows `prefers-color-scheme` until one is made. sonner's `<Toaster>` receives the theme.
-- `components/ThemeToggle.jsx` sits in the sidebar header (`AppSidebar`), the `Learn` header, and as a `floating` fixed top-right button on `Index`, `JoinPage` and `NotFound`.
-- Orphaned files (`ClassroomNav`, `chat/ChatTab`, `StudentsTab`, `ResourcesTab`) still use inline hard-coded colors and are not themed.
+- `components/ThemeToggle.jsx` sits in the sidebar header (`AppSidebar`), and as a `floating` fixed top-right button on `Index`, `JoinPage` and `NotFound`.
+- Orphaned files (`ClassroomNav`, `StudentsTab`, `ResourcesTab`) still use inline hard-coded colors and are not themed.
 
 ## Dead / orphaned code
 
 Nothing imports these (the barrel `components/classroom/index.js` re-exports some of them but is itself unused): `ClassroomTabs`, `OverviewTab`, `ResourcesTab`, `StudentsTab`, `ClassroomNav`, `CreateClassroomModal`,
-`components/chat/ChatTab`, `components/StudentProfileCard`, `hooks/use-toast.jsx`, `lib/supabase.js` (a Supabase JS client with placeholder URL/key from `VITE_SUPABASE_*`; the frontend uploads through the backend instead, so `@supabase/supabase-js` is an unneeded dependency),
+`components/StudentProfileCard`, `hooks/use-toast.jsx`, `lib/supabase.js` (a Supabase JS client with placeholder URL/key from `VITE_SUPABASE_*`; the frontend uploads through the backend instead, so `@supabase/supabase-js` is an unneeded dependency),
 and the Vite template leftovers `src/App.css`, `src/assets/*`. `frontend/public/icons.svg` is also unreferenced by the code reviewed.
