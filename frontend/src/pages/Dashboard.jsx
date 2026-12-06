@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { useSidebar } from '@/components/ui/sidebar'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import useAuthStore from '@/stores/authStore'
+import PageLoader from '@/components/PageLoader'
 import useClassroomStore from '@/stores/classroomStore'
 
 const Dashboard = () => {
@@ -90,9 +91,7 @@ const Dashboard = () => {
 
   if (pageLoading) {
     return (
-      <div className="flex items-center justify-center p-12 min-h-[60vh]">
-        <div className="text-lg text-zinc-400">Loading...</div>
-      </div>
+      <PageLoader label="Loading your classrooms" />
     )
   }
 
@@ -278,7 +277,7 @@ const Dashboard = () => {
             </div>
 
             {resourcesLoading ? (
-              <div className="text-sm text-zinc-400">Loading...</div>
+              <PageLoader compact label="Loading documents" />
             ) : resources.length === 0 ? (
               <div className="text-sm text-zinc-400 py-8 text-center border border-dashed border-border">
                 No documents uploaded yet. Upload PDFs in any classroom to see them here.

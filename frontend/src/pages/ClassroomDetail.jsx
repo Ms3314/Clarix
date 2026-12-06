@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import PageLoader from '@/components/PageLoader'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft, Edit3, Folder, HelpCircle, Users, Sparkles, Megaphone, CheckSquare,
@@ -282,9 +283,7 @@ const ClassroomDetail = () => {
 
   if (pageLoading) {
     return (
-      <div className="flex items-center justify-center p-12 min-h-[60vh]">
-        <div className="text-lg text-zinc-400">Loading classroom...</div>
-      </div>
+      <PageLoader label="Loading classroom" />
     )
   }
 

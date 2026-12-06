@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
+import PageLoader from "@/components/PageLoader"
 import { Camera, Trash2, LogOut, Check, X } from "lucide-react"
 import { toast } from "sonner"
 import api from "@/lib/api"
@@ -129,12 +130,7 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading settings...</p>
-        </div>
-      </div>
+      <PageLoader label="Loading settings" />
     )
   }
 

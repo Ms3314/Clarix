@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'react'
+import { BookOpen } from 'lucide-react'
+
+// A small book that bobs while three dots hop underneath. After a few seconds it admits the
+// server is probably waking up (free hosting sleeps), so a slow first load does not look broken.
+export default function PageLoader({ label = 'Loading', compact = false }) {
+  const [slow, setSlow] = useState(false)
+
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 4000)
+    return () => clearTimeout(t)
+  }, [])
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`flex flex-col items-center justify-center gap-3 ${compact ? 'py-8' : 'min-h-[60vh]'}`}
+    >
+      <div className="clarix-bob text-primary">
+        <BookOpen className={compact ? 'w-7 h-7' : 'w-10 h-10'} strokeWidth={1.75} />
+      </div>
+      <div className="flex gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="clarix-hop w-1.5 h-1.5 rounded-full bg-primary/70"
+            style={{ animationDelay: `${i * 0.15}s` }}
+          />
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {slow ? 'Waking the server up, one moment…' : `${label}…`}
+      </p>
+    </div>
+  )
+}

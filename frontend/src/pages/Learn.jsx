@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import PageLoader from "@/components/PageLoader";
 import ThemeToggle from "@/components/ThemeToggle";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -235,9 +236,7 @@ const Learn = () => {
                 Select a classroom to start
               </div>
             ) : sessionsLoading ? (
-              <div className="text-center py-6 text-xs text-zinc-400">
-                Loading...
-              </div>
+              <PageLoader compact label="Loading chats" />
             ) : sessions.length === 0 ? (
               <div className="text-center py-6 text-xs text-zinc-400">
                 No conversations yet
