@@ -8,7 +8,7 @@
    v
  FastAPI app  (backend/main.py, :8000)
    |- routers: auth, classroom, resources(+chat), quiz, announcements, profile
-   |- SQLAlchemy ---------------> relational DB   (DATABASE_URL; SQLite or Postgres)
+   |- SQLAlchemy ---------------> relational DB   (DATABASE_URL; Supabase Postgres)
    |- supabase-py --------------> Supabase Storage (buckets: classroom-resources, profile-pictures; both public)
    |- rag_service.py --+--------> Chroma Cloud    (one collection per classroom)
    |                   |--------> OpenRouter      (tutor LLM: DeepSeek V4 Flash)

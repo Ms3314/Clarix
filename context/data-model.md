@@ -4,7 +4,7 @@ Source: `backend/models.py` (SQLAlchemy declarative `Base` from `backend/Databas
 Tables are created on startup via `Base.metadata.create_all`, then `backend/main.py` runs ad-hoc `ALTER TABLE` migrations (below).
 There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 
-**All primary keys and foreign keys are UUIDs** (`sqlalchemy.Uuid(as_uuid=True)`, generated in Python with `uuid.uuid4`): native `UUID` on Postgres, `CHAR(32)` on SQLite. Ids reach the API and the frontend as strings; the frontend must never coerce them with `Number()`. JWTs carry the user id as a string; Chroma metadata stores `classroom_id`/`resource_id` as strings. A database created with the old integer ids cannot be reused: point `DATABASE_URL` at a fresh one (the default local file is `backend/clarix.db`).
+**All primary keys and foreign keys are UUIDs** (`sqlalchemy.Uuid(as_uuid=True)`, generated in Python with `uuid.uuid4`): native `UUID` on Postgres. Ids reach the API and the frontend as strings; the frontend must never coerce them with `Number()`. JWTs carry the user id as a string; Chroma metadata stores `classroom_id`/`resource_id` as strings. A database created with the old integer ids cannot be reused: point `DATABASE_URL` at a fresh one.
 
 ## Tables
 
@@ -26,7 +26,7 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 ## Relationships / cascades
 
 - `Classroom` cascades `all, delete-orphan` to co-teacher links, enrollments, resources, folders, quizzes, announcements.
-  **Not** cascaded: `chat_sessions` (`ChatSession.classroom` is a one-way relationship with no cascade) and the Chroma vectors / Supabase files. Deleting a classroom leaves those behind; on SQLite (FKs not enforced by default) the `chat_sessions` rows are simply orphaned, on Postgres the delete would hit an FK violation if any session exists (not tested).
+  **Not** cascaded: `chat_sessions` (`ChatSession.classroom` is a one-way relationship with no cascade) and the Chroma vectors / Supabase files. Deleting a classroom leaves those behind; on Postgres the delete would hit an FK violation if any session exists (not tested).
 - `Quiz` cascades to questions and attempts. `ChatSession` cascades to messages.
 - `Folder` cascades to children and resources via ORM, but the folder-delete endpoint first re-parents children/resources to the folder's parent.
 
@@ -39,6 +39,5 @@ There is no separate SQL migration file: these startup blocks add the profile co
 
 ## Database engine
 
-`DATABASE_URL` from `backend/.env`. `backend/example.env` shows `sqlite:///./clarix.db` (a relative path, so the file lands in whatever directory uvicorn is started from; `*.db` is gitignored and the tracked root `todosapp.db` was deleted).
-`create_engine` is called with no `connect_args`; with the installed SQLAlchemy 2.0.x, SQLite file databases get `check_same_thread=False` automatically, so this is not a problem.
+`DATABASE_URL` from `backend/.env`. Supabase Postgres is the only supported database; there is no local SQLite fallback.
 The Supabase storage usage suggests the real deployment target is PostgreSQL (Supabase); the README stack line says Postgres/Supabase. Confirm which one your `.env` uses before debugging DB issues.

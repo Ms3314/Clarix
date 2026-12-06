@@ -94,5 +94,5 @@ AI quizzes are grounded in the classroom's notes (`quiz_ai.py`). Past-paper ques
 
 ## Other backend files
 
-- `Database.py` - `create_engine(os.getenv("DATABASE_URL"))`; crashes at import if the variable is missing. No `connect_args` (SQLAlchemy 2.x already sets `check_same_thread=False` for SQLite file URLs).
+- `Database.py` - `create_engine(os.getenv("DATABASE_URL"))`; crashes at import if the variable is missing. Supabase Postgres only.
 - `rag_service.py`, `rag_pipeline/` - see [rag-pipeline.md](rag-pipeline.md).

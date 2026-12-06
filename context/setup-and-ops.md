@@ -12,7 +12,7 @@
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | SQLAlchemy URL. Unset locally it defaults to `backend/clarix.db`; required on Vercel. The template uses `sqlite:///./clarix.db` |
+| `DATABASE_URL` | Supabase Postgres connection string (**required**, locally and on Vercel; import-time crash if missing). Use the pooler string |
 | `SECRET_KEY` | JWT signing key (falls back to a hardcoded default in `auth.py` if unset) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | Storage (buckets `classroom-resources`, `profile-pictures`, created public on startup) |
 | `CHROMA_API_KEY`, `CHROMA_TENANT`, `CHROMA_DATABASE` | Chroma Cloud (tenant/database default to `"default"`) |
@@ -35,7 +35,7 @@ cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
 Run the backend **from the repo root** as `backend.main:app`: `main.py` does `from backend import models, auth` before it adds the repo root to `sys.path`, so `cd backend && uvicorn main:app` fails.
-Because the frontend's API URL is hardcoded to `http://localhost:8000`, the backend must be on that port. The SQLite file (if used) is created relative to where uvicorn is launched.
+Because the frontend's API URL is hardcoded to `http://localhost:8000`, the backend must be on that port.
 
 Other commands: `npm run build`, `npm run lint` (ESLint 9).
 

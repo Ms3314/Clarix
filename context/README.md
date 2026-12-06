@@ -32,7 +32,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 ## 60-second summary
 
 - **Auth:** JWT (HS256, 20 min) via bcrypt login; sent as `clarix_token` cookie *and* `Authorization: Bearer`. Roles: `teacher`, `student` (self-selected at signup).
-- **Storage:** relational DB via `DATABASE_URL` (SQLite locally, Postgres/Supabase intended); PDFs and images in Supabase Storage (public buckets); vectors in **Chroma Cloud** (one collection per classroom).
+- **Storage:** relational DB via `DATABASE_URL` (Supabase Postgres); PDFs and images in Supabase Storage (public buckets); vectors in **Chroma Cloud** (one collection per classroom).
 - **AI:** tutor `deepseek/deepseek-v4-flash` via OpenRouter with the teacher's syllabus, also used for quizzes generated from class notes; embeddings OpenAI `text-embedding-3-large`. No local model server.
 - **PDF ingestion:** PyMuPDF text extraction, Tesseract OCR for handwritten/scanned; question papers get a regex question-level chunker. Runs synchronously in the upload request.
 - **Run (from repo root):** `uvicorn backend.main:app --reload` and `cd frontend && npm run dev`.

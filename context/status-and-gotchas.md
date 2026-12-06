@@ -29,7 +29,7 @@ Snapshot verified against the code on 2026-10-27 (branch `main`, after commit `2
 9. **Co-teacher support is partial**: `classroom.py` and folder mutations/move honor co-teachers; upload/delete/rename resources, quizzes, announcements, `/teacher/resources`, delete classroom, resource/folder reads and all chat endpoints are owner-only (co-teachers get 403 on list resources/folders).
 10. **Renaming a classroom wipes its settings**: `ClassroomDetail` sends `PUT /classrooms/{id}` with only `{name}`; `ClassroomUpdate` defaults every other field (description, subject, icon, banner, `is_public=False`, all flags `True`), so they are reset.
 11. **Learn page groups every conversation under "Older"** (`groupByTime` reads a `timeCategory` field that no store sets).
-12. **SQLite vs Postgres**: ids are UUIDs (native on Postgres, CHAR(32) on SQLite) and an old integer-id database cannot be reused; know which DB `.env` points at. (`check_same_thread` is not an issue with SQLAlchemy 2.x.)
+12. **Database**: Supabase Postgres only; ids are UUIDs and an old integer-id database cannot be reused.
 13. **Route guards only test that a token string exists** - an expired/invalid token shows protected pages until the first API call returns 401.
 14. **Chunker edge case**: `chunker.chunk_text` cuts at the first separator type present anywhere in the window, which can produce tiny chunks. Measured on the OSTEP book at 500/50: 58 of 3,746 chunks (1.5%) are under 100 chars, median 464, so the impact is small (see [rag-pipeline.md](rag-pipeline.md)).
 15. **Leaderboard/attempts scoping**: `GET .../leaderboard` is readable by any teacher for any classroom's quiz; `GET .../attempts` does not check the quiz belongs to the classroom.
