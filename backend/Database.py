@@ -7,7 +7,15 @@ load_dotenv()
 
 SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL")
 
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
+_engine_options = {}
+if not SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
+    _engine_options["pool_pre_ping"] = True   # drop connections the database has closed
+    if os.getenv("VERCEL"):
+        # Serverless instances come and go; let Supabase's pooler do the pooling instead of holding connections here.
+        from sqlalchemy.pool import NullPool
+        _engine_options["poolclass"] = NullPool
+
+engine = create_engine(SQLALCHEMY_DATABASE_URL, **_engine_options)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
