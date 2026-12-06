@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from backend.auth import get_current_teacher, get_current_user
 from backend.models import Users, Classroom, Resource, Folder, ChatSession, ChatMessage
 from backend.Database import get_db
+from backend.demo import block_for_demo, enforce_tutor_limit
 from backend.rag_service import index_resource, generate_rag_response, generate_conversation_title, delete_resource_from_vectorstore
 import os
 import re
@@ -329,6 +330,7 @@ async def upload_resource(
 ):
     """Upload through the API. Fine locally; on Vercel bodies over ~4.5 MB are rejected, so the app uses
     upload-url + register below instead."""
+    block_for_demo(teacher, "Uploading files")
     _owned_classroom(db, classroom_id, teacher, folder_id)
 
     if not file.filename.lower().endswith(".pdf"):
@@ -374,6 +376,7 @@ async def create_upload_url(
 ):
     """Step 1 of a direct upload: a one-time signed URL so the browser can send the PDF straight to
     Supabase Storage instead of through this API."""
+    block_for_demo(teacher, "Uploading files")
     _owned_classroom(db, classroom_id, teacher, None)
     if not data.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
@@ -396,6 +399,7 @@ async def register_resource(
     db: Session = Depends(get_db)
 ):
     """Step 2 of a direct upload: the PDF is already in Supabase Storage; save it and index it."""
+    block_for_demo(teacher, "Uploading files")
     _owned_classroom(db, classroom_id, teacher, data.folder_id)
     if not data.path.startswith(_classroom_prefix(classroom_id)) or not data.path.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid file path")
@@ -647,6 +651,8 @@ async def send_message(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
+    enforce_tutor_limit(db, user)
+
     # Save user message
     user_msg = ChatMessage(session_id=session_id, role="user", content=request.query)
     db.add(user_msg)
@@ -742,6 +748,7 @@ async def chat_with_resources(
         if not enrollment:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
+    block_for_demo(user, "This endpoint")
     response, _sources = generate_rag_response(request.query, classroom_id)
     return {"response": response}
 
@@ -753,6 +760,7 @@ async def delete_resource(
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
+    block_for_demo(teacher, "Deleting files")
     classroom = db.query(Classroom).filter(
         Classroom.id == classroom_id,
         Classroom.teacher_id == teacher.id

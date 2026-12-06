@@ -248,7 +248,12 @@ export default () => {
             </div>
           </div>
 
-          <p className="text-subtle text-xs text-center mt-5">
+          <p className="text-center text-sm text-muted-foreground mt-5">
+            Just looking around?{" "}
+            <Link to="/demo" className="font-semibold text-brand hover:underline">Try the demo</Link>
+          </p>
+
+          <p className="text-subtle text-xs text-center mt-3">
             By continuing, you agree to our Terms of Service and Privacy Policy.
           </p>
         </div>

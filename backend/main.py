@@ -51,6 +51,7 @@ from backend.resources import router as resources_router
 from backend.quiz import router as quiz_router
 from backend.announcements import router as announcements_router
 from backend.profile import router as profile_router
+from backend.demo import router as demo_router
 
 app.include_router(auth.router)
 app.include_router(classroom_router)
@@ -58,6 +59,7 @@ app.include_router(resources_router)
 app.include_router(quiz_router)
 app.include_router(announcements_router)
 app.include_router(profile_router)
+app.include_router(demo_router)
 
 @app.get("/")
 async def root():

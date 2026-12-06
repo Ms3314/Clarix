@@ -205,3 +205,18 @@ class ChatMessage(Base):
 
     # Relationships
     session = relationship("ChatSession", back_populates="messages")
+
+
+class DemoLead(Base):
+    """Someone who asked for demo access (e.g. an employer). One row per email."""
+    __tablename__ = 'demo_leads'
+
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    email = Column(String, unique=True, index=True, nullable=False)
+    name = Column(String, nullable=True)
+    company = Column(String, nullable=True)
+    requests = Column(Integer, default=0)            # how many links were requested in total
+    last_requested_at = Column(DateTime, nullable=True)
+    entries = Column(Integer, default=0)             # how many times a link was used to enter
+    last_entered_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)

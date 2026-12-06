@@ -2,6 +2,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import Annotated, List
+from backend.demo import block_for_demo
 from backend.auth import get_current_teacher, get_current_student, get_current_user
 from backend.models import Users, Classroom, Enrollment, ClassroomTeacher
 from backend.Database import SessionLocal
@@ -592,6 +593,7 @@ async def delete_classroom(
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
+    block_for_demo(teacher, "Deleting the classroom")
     classroom = db.query(Classroom).filter(
         Classroom.id == classroom_id,
         Classroom.teacher_id == teacher.id
