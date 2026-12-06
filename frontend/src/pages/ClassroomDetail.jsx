@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import LoadError from '@/components/LoadError'
+import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import PageLoader from '@/components/PageLoader'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
@@ -496,6 +497,26 @@ const ClassroomDetail = () => {
                   )}
                 </div>
               </div>
+
+              {/* Faculty: visible to students and teachers */}
+              {(classroom.faculty?.length ?? 0) > 0 && (
+                <div className="border rounded-2xl p-6 bg-surface/40 border-border h-fit">
+                  <h3 className="text-lg font-bold font-sans tracking-tight mb-4 text-foreground">Faculty</h3>
+                  <ul className="space-y-3">
+                    {classroom.faculty.map((t) => (
+                      <li key={t.id} className="flex items-center gap-3">
+                        <ProfilePictureAvatar profilePictureUrl={t.profile_picture_url} username={t.username} size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">{t.username}</p>
+                          <p className="text-[10px] uppercase tracking-widest text-zinc-400">
+                            {t.is_owner ? 'Teacher' : 'Co-teacher'}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Right Widgets */}
               {/* <div className="space-y-6">

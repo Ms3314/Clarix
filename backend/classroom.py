@@ -311,6 +311,11 @@ async def get_classroom(
         "resource_count": len(classroom.resources),
         "quiz_count": len(classroom.quizzes),
         "co_teachers": co_teachers,
+        # Visible to students too: names and photos only, no emails.
+        "faculty": [
+            {"id": t.id, "username": t.username, "profile_picture_url": t.profile_picture_url, "is_owner": t.id == classroom.teacher_id}
+            for t in [classroom.teacher] + [link.teacher for link in classroom.co_teacher_links] if t
+        ],
     }
 
 @router.put("/{classroom_id}")
