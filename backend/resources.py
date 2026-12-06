@@ -539,7 +539,7 @@ async def create_session(
 @router.get("/{classroom_id}/chat/sessions/{session_id}")
 async def get_session(
     classroom_id: uuid.UUID,
-    session_id: int,
+    session_id: uuid.UUID,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -593,7 +593,7 @@ async def get_session(
 @router.post("/{classroom_id}/chat/sessions/{session_id}/messages")
 async def send_message(
     classroom_id: uuid.UUID,
-    session_id: int,
+    session_id: uuid.UUID,
     request: SendMessageRequest,
     user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
