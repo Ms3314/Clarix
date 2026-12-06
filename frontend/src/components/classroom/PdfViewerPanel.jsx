@@ -87,7 +87,7 @@ export default function PdfViewerPanel({ resource, user, classroomId, onClose })
   return (
     <>
       <div className="fixed inset-0 bg-black/30 z-40" onClick={onClose} />
-      <div className="fixed top-0 right-0 h-full w-[80vw] bg-white z-50 shadow-2xl flex flex-col">
+      <div className="fixed top-0 right-0 h-full w-[80vw] bg-card z-50 shadow-2xl flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-zinc-200 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <FileText className="w-4 h-4 text-zinc-400 shrink-0" />

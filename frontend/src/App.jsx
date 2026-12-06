@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, Outlet } from "react-router-dom";
 import { Toaster as Sonner } from "sonner";
+import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import useAuthStore from "@/stores/authStore";
 import Index from "./pages/Index";
@@ -15,6 +16,11 @@ import Settings from "./pages/Settings";
 import AppLayout from "./layouts/AppLayout";
 
 const queryClient = new QueryClient();
+
+const ThemedSonner = () => {
+  const { theme } = useTheme();
+  return <Sonner theme={theme} style={{ fontFamily: "var(--font-sans)" }} />;
+};
 
 const AuthHydrator = () => {
   const hydrate = useAuthStore((s) => s.hydrate);
@@ -46,6 +52,7 @@ const ProtectedLayout = () => {
 };
 
 const App = () => (
+  <ThemeProvider>
   <QueryClientProvider client={queryClient}>
     <BrowserRouter>
       <AuthHydrator />
@@ -62,9 +69,10 @@ const App = () => (
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Toaster />
-      <Sonner />
+      <ThemedSonner />
     </BrowserRouter>
   </QueryClientProvider>
+  </ThemeProvider>
 );
 
 export default App;

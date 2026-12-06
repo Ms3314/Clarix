@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import ThemeToggle from "@/components/ThemeToggle";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -168,11 +169,11 @@ const Learn = () => {
     strong: ({ children }) => <strong className="font-bold text-zinc-900">{children}</strong>,
     em: ({ children }) => <em className="italic">{children}</em>,
     blockquote: ({ children }) => (
-      <blockquote className="border-l-3 border-[#4A7C59] pl-3 py-1 my-2 text-zinc-600 text-[15px] italic bg-[#4A7C59]/5 rounded-r-lg">{children}</blockquote>
+      <blockquote className="border-l-3 border-primary pl-3 py-1 my-2 text-zinc-600 text-[15px] italic bg-primary/5 rounded-r-lg">{children}</blockquote>
     ),
     hr: () => <hr className="my-4 border-zinc-200" />,
     a: ({ children, href }) => (
-      <a href={href} target="_blank" rel="noopener noreferrer" className="text-[#4A7C59] underline hover:text-[#3d6549]">{children}</a>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand underline hover:text-brand">{children}</a>
     ),
     table: ({ children }) => (
       <div className="overflow-x-auto my-4 border border-zinc-200 rounded-lg">
@@ -203,14 +204,14 @@ const Learn = () => {
   };
 
   return (
-    <div className="flex h-screen bg-[#faf7f3] relative">
+    <div className="flex h-screen bg-surface relative">
         {/* Sidebar */}
         <aside
-          className={`shrink-0 flex flex-col border-r border-[#eae6e1] bg-white transition-all duration-300 ease-in-out overflow-hidden ${
+          className={`shrink-0 flex flex-col border-r border-border bg-card transition-all duration-300 ease-in-out overflow-hidden ${
             sidebarOpen ? "w-[240px]" : "w-0 border-r-0"
           }`}
         >
-          <div className="p-3 border-b border-[#eae6e1] flex flex-col gap-3 min-w-[240px]">
+          <div className="p-3 border-b border-border flex flex-col gap-3 min-w-[240px]">
             <div className="flex items-center gap-2">
               <img src="/icon.png" className="w-7 h-7 rounded-lg object-contain" />
               <div className="flex flex-col leading-none">
@@ -221,7 +222,7 @@ const Learn = () => {
             <button
               onClick={handleNewConversation}
               disabled={!selectedClassroom}
-              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold bg-[#4A7C59] text-white hover:bg-[#faf7f3] hover:text-[#4A7C59] border border-[#4A7C59] transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold bg-primary text-white hover:bg-surface hover:text-brand border border-primary transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Plus className="w-3.5 h-3.5" />
               New Conversation
@@ -254,8 +255,8 @@ const Learn = () => {
                         onClick={() => handleSelectConv(conv.id)}
                         className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-all ${
                           activeSessionId === conv.id
-                            ? "bg-[#faf7f3] text-[#4A7C59] font-semibold border border-[#eae6e1]"
-                            : "text-zinc-700 hover:bg-[#faf7f3] border border-transparent"
+                            ? "bg-surface text-brand font-semibold border border-border"
+                            : "text-zinc-700 hover:bg-surface border border-transparent"
                         }`}
                       >
                         <MessageSquare className="w-3.5 h-3.5 shrink-0" />
@@ -272,11 +273,11 @@ const Learn = () => {
         {/* Main Chat Panel */}
         <main className="flex-1 flex flex-col overflow-hidden">
           {/* Header */}
-          <header className="px-6 py-3 border-b border-[#eae6e1] bg-[#faf7f3] flex items-center justify-between shrink-0">
+          <header className="px-6 py-3 border-b border-border bg-surface flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="p-1.5 rounded-lg hover:bg-white border border-transparent hover:border-[#eae6e1] transition-all text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-card border border-transparent hover:border-border transition-all text-zinc-400 hover:text-zinc-700 cursor-pointer"
                 title={sidebarOpen ? "Close sidebar" : "Open sidebar"}
               >
                 {sidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeft className="w-4 h-4" />}
@@ -286,7 +287,7 @@ const Learn = () => {
                   <select
                     value={selectedClassroom?.id || ""}
                     onChange={(e) => handleClassroomChange(e.target.value)}
-                    className="pl-3 pr-7 py-2 rounded-lg border border-zinc-200 text-sm font-medium appearance-none focus:outline-none cursor-pointer bg-white text-zinc-700"
+                    className="pl-3 pr-7 py-2 rounded-lg border border-zinc-200 text-sm font-medium appearance-none focus:outline-none cursor-pointer bg-card text-zinc-700"
                   >
                     <option value="" disabled>
                       Select a classroom...
@@ -304,8 +305,8 @@ const Learn = () => {
                   onClick={() => setShowResourceList(!showResourceList)}
                   className={`p-1.5 rounded-lg border flex items-center gap-1.5 text-xs font-medium transition-colors ${
                     showResourceList
-                      ? "bg-[#faf7f3] text-[#4A7C59] border-[#eae6e1]"
-                      : "border-zinc-200 text-zinc-500 hover:bg-[#faf7f3]"
+                      ? "bg-surface text-brand border-border"
+                      : "border-zinc-200 text-zinc-500 hover:bg-surface"
                   }`}
                 >
                   <Folder className="w-4 h-4" />
@@ -315,12 +316,12 @@ const Learn = () => {
                 </button>
               </div>
             </div>
-
+            <ThemeToggle />
           </header>
 
           {/* Resources Bar */}
           {showResourceList && (
-            <div className="px-6 py-3 border-b border-[#eae6e1] bg-[#faf7f3] space-y-2 shrink-0">
+            <div className="px-6 py-3 border-b border-border bg-surface space-y-2 shrink-0">
               <span className="text-xs font-bold tracking-wider text-zinc-400 uppercase block">
                 Classroom Resources
               </span>
@@ -334,9 +335,9 @@ const Learn = () => {
                     <div
                       key={res.id}
                       onClick={() => setSelectedResource(res)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white border border-[#eae6e1] text-xs cursor-pointer hover:border-[#4A7C59] transition-colors"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-card border border-border text-xs cursor-pointer hover:border-primary transition-colors"
                     >
-                      <FileText className="w-4 h-4 text-[#4A7C59] shrink-0" />
+                      <FileText className="w-4 h-4 text-brand shrink-0" />
                       <span className="text-zinc-700">{res.filename || res.title}</span>
                     </div>
                   ))
@@ -346,10 +347,10 @@ const Learn = () => {
           )}
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto pt-10 px-6 pb-36 space-y-4 relative bg-[#faf7f3]/30">
+          <div className="flex-1 overflow-y-auto pt-10 px-6 pb-36 space-y-4 relative bg-surface/30">
           {!selectedClassroom ? (
             <div className="h-full flex flex-col justify-center items-center text-center p-6">
-              <div className="p-4 rounded-full bg-[#faf7f3] text-[#4A7C59] mb-4">
+              <div className="p-4 rounded-full bg-surface text-brand mb-4">
                 <MessageSquare className="w-8 h-8" />
               </div>
               <h4 className="text-lg font-semibold text-zinc-900">
@@ -361,7 +362,7 @@ const Learn = () => {
             </div>
           ) : !activeSessionId ? (
             <div className="h-full flex flex-col justify-center items-center text-center p-6">
-              <div className="p-4 rounded-full bg-[#faf7f3] text-[#4A7C59] mb-4">
+              <div className="p-4 rounded-full bg-surface text-brand mb-4">
                 <Sparkles className="w-8 h-8" />
               </div>
               <h4 className="text-lg font-semibold text-zinc-900">
@@ -372,14 +373,14 @@ const Learn = () => {
               </p>
               <button
                 onClick={handleNewConversation}
-                className="mt-4 px-3 py-1.5 bg-[#4A7C59] text-white text-sm font-semibold rounded-xl border border-[#4A7C59] hover:bg-[#faf7f3] hover:text-[#4A7C59] transition-colors"
+                className="mt-4 px-3 py-1.5 bg-primary text-white text-sm font-semibold rounded-xl border border-primary hover:bg-surface hover:text-brand transition-colors"
               >
                 + New Conversation
               </button>
             </div>
           ) : activeMessages.length === 0 ? (
             <div className="h-full flex flex-col justify-center items-center text-center p-6">
-              <div className="p-4 rounded-full bg-[#faf7f3] text-[#4A7C59] mb-4">
+              <div className="p-4 rounded-full bg-surface text-brand mb-4">
                 <Sparkles className="w-8 h-8 animate-pulse" />
               </div>
               <h4 className="text-lg font-semibold text-zinc-900">
@@ -405,7 +406,7 @@ const Learn = () => {
       <div
         className={`rounded-3xl px-5 py-3 ${
           msg.role === "user"
-            ? "max-w-[70%] bg-[#4A7C59] text-white"
+            ? "max-w-[70%] bg-primary text-white"
             : "w-full text-zinc-800"
         }`}
       >
@@ -431,7 +432,7 @@ const Learn = () => {
 
           {isSubmitting && (
             <div className="flex max-w-2xl">
-              <div className="flex-1 p-3 rounded-2xl bg-[#faf7f3]/50">
+              <div className="flex-1 p-3 rounded-2xl bg-surface/50">
                 <span className="text-[15px] text-zinc-400">Thinking...</span>
               </div>
             </div>
@@ -441,11 +442,11 @@ const Learn = () => {
         </div>
 
         {/* Floating Input */}
-        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#faf7f3] via-[#faf7f3]/95 to-transparent pt-12 pb-4 px-4 pointer-events-none">
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-surface via-surface/95 to-transparent pt-12 pb-4 px-4 pointer-events-none">
           <form onSubmit={handleSendMessage} className="flex items-center gap-2 max-w-4xl mx-auto pointer-events-auto">
             <textarea
               ref={textareaRef}
-              className="flex-1 min-h-[44px] max-h-[200px] p-3 rounded-xl border border-zinc-200 text-base leading-relaxed focus:outline-none focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/15 resize-none bg-white text-zinc-900 placeholder:text-zinc-400 overflow-y-auto shadow-lg shadow-black/5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-zinc-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent"
+              className="flex-1 min-h-[44px] max-h-[200px] p-3 rounded-xl border border-zinc-200 text-base leading-relaxed focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 resize-none bg-card text-zinc-900 placeholder:text-zinc-400 overflow-y-auto shadow-lg shadow-black/5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-zinc-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent"
               placeholder="Ask a question about your resources..."
               rows={1}
               value={inputMessage}
@@ -464,7 +465,7 @@ const Learn = () => {
             <button
               type="submit"
               disabled={!inputMessage.trim() || isSubmitting || !activeSessionId}
-              className="shrink-0 p-2.5 rounded-xl bg-[#4A7C59] text-white hover:bg-[#faf7f3] hover:text-[#4A7C59] border border-[#4A7C59] transition-all active:scale-[0.95] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
+              className="shrink-0 p-2.5 rounded-xl bg-primary text-white hover:bg-surface hover:text-brand border border-primary transition-all active:scale-[0.95] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               <Send className="w-4 h-4" />
             </button>
@@ -477,17 +478,17 @@ const Learn = () => {
 
       {/* Resource Viewer Drawer */}
       {selectedResource && (
-        <aside className="absolute top-0 right-0 h-full w-[450px] flex flex-col border-l border-[#eae6e1] bg-white shadow-xl z-20">
-          <header className="px-4 py-3 border-b border-[#eae6e1] flex items-center justify-between shrink-0">
+        <aside className="absolute top-0 right-0 h-full w-[450px] flex flex-col border-l border-border bg-card shadow-xl z-20">
+          <header className="px-4 py-3 border-b border-border flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <FileText className="w-4 h-4 text-[#4A7C59] shrink-0" />
+              <FileText className="w-4 h-4 text-brand shrink-0" />
               <span className="text-sm font-medium text-zinc-900 truncate">
                 {selectedResource.filename || selectedResource.title}
               </span>
             </div>
             <button
               onClick={() => setSelectedResource(null)}
-              className="p-1 rounded-md hover:bg-[#faf7f3] text-zinc-400 hover:text-zinc-900 transition-colors shrink-0"
+              className="p-1 rounded-md hover:bg-surface text-zinc-400 hover:text-zinc-900 transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>

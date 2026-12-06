@@ -165,20 +165,20 @@ export default function ResourceBrowser({
                 value={inputName}
                 onChange={(e) => setInputName(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleCreate(); if (e.key === 'Escape') { setShowInput(false); setInputName('') } }}
-                className="px-3 py-1.5 rounded-lg border text-xs focus:outline-none bg-white border-[#d4d2d0] w-40"
+                className="px-3 py-1.5 rounded-lg border text-xs focus:outline-none bg-card border-input w-40"
                 placeholder="Folder name"
                 autoFocus
               />
-              <button onClick={handleCreate} className="p-1.5 text-xs font-bold text-white bg-[#4a7c59] rounded-lg hover:bg-[#32533c] cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
-              <button onClick={() => { setShowInput(false); setInputName('') }} className="p-1.5 text-xs font-bold text-zinc-500 bg-white border rounded-lg hover:bg-zinc-50 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+              <button onClick={handleCreate} className="p-1.5 text-xs font-bold text-white bg-primary rounded-lg hover:bg-[#32533c] cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
+              <button onClick={() => { setShowInput(false); setInputName('') }} className="p-1.5 text-xs font-bold text-zinc-500 bg-card border rounded-lg hover:bg-zinc-50 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
             </div>
           ) : (
             <>
-              <button onClick={() => setShowInput(true)} className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-lg border border-[#d4d2d0] bg-white hover:bg-zinc-50 cursor-pointer">
+              <button onClick={() => setShowInput(true)} className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-lg border border-input bg-card hover:bg-zinc-50 cursor-pointer">
                 <Plus className="w-3.5 h-3.5" />
                 New Folder
               </button>
-              <label className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-lg text-white cursor-pointer bg-[#4a7c59] hover:bg-[#32533c]">
+              <label className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-lg text-white cursor-pointer bg-primary hover:bg-[#32533c]">
                 <Upload className="w-3.5 h-3.5" />
                 {uploadActive ? 'Uploading...' : '+ Resources'}
                 <input type="file" accept=".pdf" multiple className="hidden" onChange={onUploadFiles} disabled={uploadActive} />
@@ -194,7 +194,7 @@ export default function ResourceBrowser({
       {/* Drop zone for root level */}
       {!selectedFolderId && isTeacher && dragSourceId && (
         <div
-          className="border-2 border-dashed border-[#4a7c59]/40 rounded-lg p-2 mb-2 text-center text-xs text-[#4a7c59] font-medium"
+          className="border-2 border-dashed border-primary/40 rounded-lg p-2 mb-2 text-center text-xs text-brand font-medium"
           onDragOver={handleDragOver}
           onDrop={handleDropOnRoot}
         >
@@ -229,7 +229,7 @@ export default function ResourceBrowser({
                 onDragLeave={item._type === 'folder' ? handleDragLeave : undefined}
                 onDrop={item._type === 'folder' ? (e) => handleDropOnFolder(e, item.id) : undefined}
                 className={`group relative flex flex-col items-center gap-1 p-2 rounded-lg cursor-pointer select-none transition-all duration-100
-                  ${isDragOver ? 'bg-[#4a7c59]/10 ring-2 ring-[#4a7c59]/40' : ''}
+                  ${isDragOver ? 'bg-primary/10 ring-2 ring-primary/40' : ''}
                 `}
                 style={{
                   background: selectedId === item.id ? 'rgba(74,144,217,0.08)' : isDragOver ? undefined : 'transparent',
@@ -276,7 +276,7 @@ export default function ResourceBrowser({
                 {isTeacher && (
                   <button
                     onClick={(e) => { e.stopPropagation(); setSelectedId(null); item._type === 'folder' ? onDeleteFolder(item.id) : onDeleteResource(item.id) }}
-                    className="absolute top-1 right-1 p-1 bg-white/80 backdrop-blur-sm rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shadow-sm"
+                    className="absolute top-1 right-1 p-1 bg-card/80 backdrop-blur-sm rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shadow-sm"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>

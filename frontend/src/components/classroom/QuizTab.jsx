@@ -31,6 +31,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
   const [aiTopic, setAiTopic] = useState('')
   const [aiDifficulty, setAiDifficulty] = useState('medium')
   const [aiNumQuestions, setAiNumQuestions] = useState(5)
+  const [aiIncludePastPapers, setAiIncludePastPapers] = useState(false)
   const [generatingAI, setGeneratingAI] = useState(false)
 
   const [deletingId, setDeletingId] = useState(null)
@@ -55,6 +56,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
     setAiTopic('')
     setAiDifficulty('medium')
     setAiNumQuestions(5)
+    setAiIncludePastPapers(false)
   }
 
   const addQuestion = () => {
@@ -140,6 +142,10 @@ export default function QuizTab({ classroomId, isTeacher }) {
           options: q.options,
           correct_answer: q.correct_answer,
           order: q.order,
+          explanation: q.explanation,
+          source_quote: q.source_quote,
+          source_name: q.source_name,
+          source_page: q.source_page,
         })),
       })
       toast.success('Quiz updated!')
@@ -198,6 +204,10 @@ export default function QuizTab({ classroomId, isTeacher }) {
           options: q.options,
           correct_answer: q.correct_answer,
           order: q.order,
+          explanation: q.explanation,
+          source_quote: q.source_quote,
+          source_name: q.source_name,
+          source_page: q.source_page,
         }))
       )
       setMode('edit')
@@ -215,17 +225,23 @@ export default function QuizTab({ classroomId, isTeacher }) {
     }
     setGeneratingAI(true)
     try {
-      await api.post(`/classrooms/${classroomId}/quizzes/generate`, {
+      const { data } = await api.post(`/classrooms/${classroomId}/quizzes/generate`, {
         title: `Quiz: ${aiTopic}`,
         topic: aiTopic,
         difficulty: aiDifficulty,
         num_questions: aiNumQuestions,
+        include_past_papers: aiIncludePastPapers,
       })
-      toast.success('AI Quiz created!')
+      if (data.question_count < data.requested_count) {
+        toast.success(`Quiz created with ${data.question_count} of ${data.requested_count} questions: your notes supported only these.`)
+      } else {
+        toast.success('AI Quiz created!')
+      }
       refreshQuizzes()
       setAiTopic('')
       setAiDifficulty('medium')
       setAiNumQuestions(5)
+      setAiIncludePastPapers(false)
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to generate quiz')
     } finally {
@@ -308,7 +324,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
           Back to Quizzes
         </button>
 
-        <div className={`border rounded-xl p-8 text-center bg-white border-[#eae7e4] ${passed ? 'ring-2 ring-emerald-200' : 'ring-2 ring-red-200'}`}>
+        <div className={`border rounded-xl p-8 text-center bg-card border-border ${passed ? 'ring-2 ring-emerald-200' : 'ring-2 ring-red-200'}`}>
           <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${passed ? 'bg-emerald-100' : 'bg-red-100'}`}>
             <Trophy className={`w-8 h-8 ${passed ? 'text-emerald-600' : 'text-red-500'}`} />
           </div>
@@ -329,7 +345,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
           </div>
           <button
             onClick={goToList}
-            className="mt-6 px-6 py-2 text-xs font-semibold rounded-lg text-white bg-[#4a7c59] hover:bg-[#35583f] cursor-pointer transition-colors"
+            className="mt-6 px-6 py-2 text-xs font-semibold rounded-lg text-white bg-primary hover:bg-[#35583f] cursor-pointer transition-colors"
           >
             View All Quizzes
           </button>
@@ -349,8 +365,8 @@ export default function QuizTab({ classroomId, isTeacher }) {
           Back to Quiz
         </button>
 
-        <div className="border rounded-xl overflow-hidden border-[#eae7e4]">
-          <div className="px-5 py-4 bg-white border-b border-[#eae7e4]">
+        <div className="border rounded-xl overflow-hidden border-border">
+          <div className="px-5 py-4 bg-card border-b border-border">
             <h3 className="text-sm font-bold font-sans tracking-tight text-zinc-900">Student Scores</h3>
           </div>
           {attempts.length === 0 ? (
@@ -358,7 +374,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="text-2xs text-zinc-400 uppercase border-b bg-zinc-50 border-[#eae7e4]">
+                <tr className="text-2xs text-zinc-400 uppercase border-b bg-zinc-50 border-border">
                   <th className="py-3 px-4">Student</th>
                   <th className="py-3 px-4">Score</th>
                   <th className="py-3 px-4">Correct</th>
@@ -399,8 +415,8 @@ export default function QuizTab({ classroomId, isTeacher }) {
           Back to Quiz
         </button>
 
-        <div className="border rounded-xl overflow-hidden border-[#eae7e4]">
-          <div className="px-5 py-4 bg-white border-b border-[#eae7e4] flex items-center gap-2">
+        <div className="border rounded-xl overflow-hidden border-border">
+          <div className="px-5 py-4 bg-card border-b border-border flex items-center gap-2">
             <Trophy className="w-4 h-4 text-amber-500" />
             <h3 className="text-sm font-bold font-sans tracking-tight text-zinc-900">Leaderboard</h3>
           </div>
@@ -409,7 +425,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
           ) : (
             <div className="divide-y divide-zinc-100">
               {leaderboard.map((entry) => (
-                <div key={entry.rank} className="px-5 py-4 flex items-center gap-4 bg-white">
+                <div key={entry.rank} className="px-5 py-4 flex items-center gap-4 bg-card">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                     entry.rank === 1 ? 'bg-amber-100 text-amber-700 ring-2 ring-amber-300' :
                     entry.rank === 2 ? 'bg-zinc-100 text-zinc-600 ring-2 ring-zinc-300' :
@@ -447,7 +463,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
           Back to Quizzes
         </button>
 
-        <div className="border rounded-xl p-6 bg-white border-[#eae7e4]">
+        <div className="border rounded-xl p-6 bg-card border-border">
           <div className="flex items-start justify-between mb-4">
             <div>
               <h2 className="text-xl font-serif font-semibold text-zinc-900">{quizDetail.title}</h2>
@@ -473,14 +489,14 @@ export default function QuizTab({ classroomId, isTeacher }) {
                 <button
                   onClick={handleViewScores}
                   disabled={loadingScores}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#eae7e4] text-zinc-600 hover:bg-zinc-50 cursor-pointer transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border text-zinc-600 hover:bg-zinc-50 cursor-pointer transition-colors disabled:opacity-50"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   Scores
                 </button>
                 <button
                   onClick={() => handleEdit(quizDetail.id)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#eae7e4] text-zinc-600 hover:bg-zinc-50 cursor-pointer transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border text-zinc-600 hover:bg-zinc-50 cursor-pointer transition-colors"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit
@@ -498,7 +514,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
 
           <div className="space-y-4 mt-6">
             {quizDetail.questions.map((q, qi) => (
-              <div key={q.id || qi} className="border rounded-lg p-4 bg-[#fdfaf7] border-[#eae7e4]">
+              <div key={q.id || qi} className="border rounded-lg p-4 bg-surface border-border">
                 <div className="flex items-start gap-3">
                   <span className="text-xs font-bold text-zinc-400 mt-0.5 min-w-[20px]">{qi + 1}.</span>
                   <div className="flex-1">
@@ -508,7 +524,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
                         const isSelected = attemptAnswers[qi] === oi
                         const isCorrect = q.correct_answer === oi
 
-                        let optionClass = 'border-zinc-200 bg-white text-zinc-600'
+                        let optionClass = 'border-zinc-200 bg-card text-zinc-600'
                         let badgeClass = 'bg-zinc-200 text-zinc-500'
                         let showCheck = false
 
@@ -528,8 +544,8 @@ export default function QuizTab({ classroomId, isTeacher }) {
                             badgeClass = 'bg-red-500 text-white'
                           }
                         } else if (isSelected) {
-                          optionClass = 'border-[#4a7c59] bg-green-50 text-zinc-900'
-                          badgeClass = 'bg-[#4a7c59] text-white'
+                          optionClass = 'border-primary bg-green-50 text-zinc-900'
+                          badgeClass = 'bg-primary text-white'
                         }
 
                         return (
@@ -556,6 +572,17 @@ export default function QuizTab({ classroomId, isTeacher }) {
                         )
                       })}
                     </div>
+                    {isTeacher && q.source_quote && (
+                      <div className="mt-3 border-t border-border pt-3 space-y-1 text-xs text-zinc-500">
+                        {q.explanation && <p>{q.explanation}</p>}
+                        <p className="italic">&ldquo;{q.source_quote}&rdquo;</p>
+                        {q.source_name && (
+                          <p className="text-2xs text-zinc-400">
+                            {q.source_name}{q.source_page ? `, page ${q.source_page}` : ''}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -567,7 +594,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
               <button
                 onClick={handleSubmitAttempt}
                 disabled={submitting || attemptAnswers.some((a) => a === -1)}
-                className="px-6 py-2.5 text-xs font-semibold rounded-lg text-white bg-[#4a7c59] hover:bg-[#35583f] disabled:bg-zinc-200 cursor-pointer transition-colors flex items-center gap-2"
+                className="px-6 py-2.5 text-xs font-semibold rounded-lg text-white bg-primary hover:bg-[#35583f] disabled:bg-zinc-200 cursor-pointer transition-colors flex items-center gap-2"
               >
                 {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 {submitting ? 'Submitting...' : 'Submit Attempt'}
@@ -579,7 +606,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
             <div className="mt-6 flex justify-end">
               <button
                 onClick={() => setMode('result')}
-                className="px-6 py-2.5 text-xs font-semibold rounded-lg text-white bg-[#4a7c59] hover:bg-[#35583f] cursor-pointer transition-colors"
+                className="px-6 py-2.5 text-xs font-semibold rounded-lg text-white bg-primary hover:bg-[#35583f] cursor-pointer transition-colors"
               >
                 View Results
               </button>
@@ -603,7 +630,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
         </button>
 
         <form onSubmit={isEdit ? handleUpdate : handleCreate} className="space-y-6">
-          <div className="border rounded-xl p-5 space-y-4 bg-white border-[#eae7e4]">
+          <div className="border rounded-xl p-5 space-y-4 bg-card border-border">
             <h3 className="text-sm font-bold font-sans tracking-tight text-zinc-900">
               {isEdit ? 'Edit Quiz' : 'Create Quiz'}
             </h3>
@@ -613,7 +640,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
                 <label className="text-2xs text-zinc-400 block uppercase tracking-wider font-bold">Title</label>
                 <input
                   type="text"
-                  className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none bg-[#fdfaf7] border-[#d4d2d0] text-zinc-800 focus:border-[#4a7c59]"
+                  className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none bg-surface border-input text-zinc-800 focus:border-primary"
                   placeholder="e.g. Chapter 4 Review"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
@@ -624,7 +651,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
                 <label className="text-2xs text-zinc-400 block uppercase tracking-wider font-bold">Description</label>
                 <input
                   type="text"
-                  className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none bg-[#fdfaf7] border-[#d4d2d0] text-zinc-800 focus:border-[#4a7c59]"
+                  className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none bg-surface border-input text-zinc-800 focus:border-primary"
                   placeholder="Optional description"
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
@@ -633,7 +660,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
             </div>
           </div>
 
-          <div className="border rounded-xl p-5 space-y-4 bg-white border-[#eae7e4]">
+          <div className="border rounded-xl p-5 space-y-4 bg-card border-border">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold font-sans tracking-tight text-zinc-900">
                 Questions ({formQuestions.length})
@@ -641,7 +668,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
               <button
                 type="button"
                 onClick={addQuestion}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#4a7c59] text-[#4a7c59] hover:bg-[#4a7c59] hover:text-white cursor-pointer transition-colors"
+                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-primary text-brand hover:bg-primary hover:text-white cursor-pointer transition-colors"
               >
                 <Plus className="w-3 h-3" />
                 Add Question
@@ -649,12 +676,12 @@ export default function QuizTab({ classroomId, isTeacher }) {
             </div>
 
             {formQuestions.map((q, qi) => (
-              <div key={qi} className="border rounded-lg p-4 bg-[#fdfaf7] border-[#eae7e4] space-y-3">
+              <div key={qi} className="border rounded-lg p-4 bg-surface border-border space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2 flex-1">
                     <span className="text-xs font-bold text-zinc-400 min-w-[16px]">{qi + 1}.</span>
                     <textarea
-                      className="flex-1 px-3 py-2 rounded-lg border text-sm focus:outline-none bg-white border-[#d4d2d0] text-zinc-800 focus:border-[#4a7c59] resize-none"
+                      className="flex-1 px-3 py-2 rounded-lg border text-sm focus:outline-none bg-card border-input text-zinc-800 focus:border-primary resize-none"
                       rows={2}
                       placeholder="Enter question text..."
                       value={q.question}
@@ -690,7 +717,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
                       </button>
                       <input
                         type="text"
-                        className="flex-1 px-2.5 py-1.5 rounded-lg border text-xs focus:outline-none bg-white border-[#d4d2d0] text-zinc-800 focus:border-[#4a7c59]"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border text-xs focus:outline-none bg-card border-input text-zinc-800 focus:border-primary"
                         placeholder={`Option ${String.fromCharCode(65 + oi)}`}
                         value={opt}
                         onChange={(e) => updateOption(qi, oi, e.target.value)}
@@ -714,7 +741,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
             <button
               type="submit"
               disabled={saving || !formTitle.trim()}
-              className="px-5 py-2 text-xs font-semibold rounded-lg text-white bg-[#4a7c59] hover:bg-[#35583f] disabled:bg-zinc-200 cursor-pointer transition-colors flex items-center gap-2"
+              className="px-5 py-2 text-xs font-semibold rounded-lg text-white bg-primary hover:bg-[#35583f] disabled:bg-zinc-200 cursor-pointer transition-colors flex items-center gap-2"
             >
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {saving ? 'Saving...' : isEdit ? 'Update Quiz' : 'Create Quiz'}
@@ -728,13 +755,13 @@ export default function QuizTab({ classroomId, isTeacher }) {
   return (
     <div className="space-y-6 animate-fade-in max-w-4xl">
       {isTeacher && (
-        <div className="border rounded-xl p-5 grid grid-cols-1 sm:grid-cols-5 gap-4 items-end bg-white border-[#eae7e4]">
+        <div className="border rounded-xl p-5 grid grid-cols-1 sm:grid-cols-5 gap-4 items-end bg-card border-border">
           <div className="sm:col-span-2 space-y-1.5">
             <label className="text-2xs text-zinc-400 block uppercase tracking-wider font-bold">Topic</label>
             <input
               type="text"
-              className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-[#fdfaf7] border-[#d4d2d0]"
-              placeholder="e.g. Photosynthesis"
+              className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-surface border-input"
+              placeholder="A topic from your uploaded notes"
               value={aiTopic}
               onChange={(e) => setAiTopic(e.target.value)}
             />
@@ -742,7 +769,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
           <div className="space-y-1.5">
             <label className="text-2xs text-zinc-400 block uppercase tracking-wider font-bold">Difficulty</label>
             <select
-              className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-[#fdfaf7] border-[#d4d2d0] text-zinc-800"
+              className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-surface border-input text-zinc-800"
               value={aiDifficulty}
               onChange={(e) => setAiDifficulty(e.target.value)}
             >
@@ -757,11 +784,20 @@ export default function QuizTab({ classroomId, isTeacher }) {
               type="number"
               min={1}
               max={20}
-              className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-[#fdfaf7] border-[#d4d2d0]"
+              className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-surface border-input"
               value={aiNumQuestions}
               onChange={(e) => setAiNumQuestions(Number(e.target.value))}
             />
           </div>
+          <label className="flex items-start gap-2 text-2xs text-zinc-500 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={aiIncludePastPapers}
+              onChange={(e) => setAiIncludePastPapers(e.target.checked)}
+            />
+            <span>Also write questions from past papers (cited as past paper). Past papers always guide the style.</span>
+          </label>
           <button
             type="button"
             onClick={handleGenerateAI}
@@ -790,7 +826,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
         {isTeacher && (
           <button
             onClick={startCreate}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg text-white bg-[#4a7c59] hover:bg-[#35583f] cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg text-white bg-primary hover:bg-[#35583f] cursor-pointer transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
             Create Quiz
@@ -807,7 +843,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
           quizzes.map((quiz) => (
             <div
               key={quiz.id}
-              className="border rounded-xl p-5 bg-white border-[#eae7e4] hover:border-zinc-300 transition-colors"
+              className="border rounded-xl p-5 bg-card border-border hover:border-zinc-300 transition-colors"
             >
               <div className="flex items-center justify-between">
                 <div className="flex-1 min-w-0">
@@ -833,7 +869,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
                   <button
                     onClick={() => handleViewDetail(quiz.id)}
                     disabled={loadingDetail && selectedQuizId === quiz.id}
-                    className="p-2 rounded-lg border border-[#eae7e4] text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 cursor-pointer transition-colors disabled:opacity-50"
+                    className="p-2 rounded-lg border border-border text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 cursor-pointer transition-colors disabled:opacity-50"
                     title={isTeacher ? 'View Quiz' : 'Attempt Quiz'}
                   >
                     {isTeacher ? <Eye className="w-3.5 h-3.5" /> : <HelpCircle className="w-3.5 h-3.5" />}
@@ -843,7 +879,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
                       <button
                         onClick={() => handleEdit(quiz.id)}
                         disabled={loadingDetail && selectedQuizId === quiz.id}
-                        className="p-2 rounded-lg border border-[#eae7e4] text-zinc-500 hover:bg-zinc-50 hover:text-blue-600 cursor-pointer transition-colors disabled:opacity-50"
+                        className="p-2 rounded-lg border border-border text-zinc-500 hover:bg-zinc-50 hover:text-blue-600 cursor-pointer transition-colors disabled:opacity-50"
                         title="Edit Quiz"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -851,7 +887,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
                       <button
                         onClick={() => handleDelete(quiz.id)}
                         disabled={deletingId === quiz.id}
-                        className="p-2 rounded-lg border border-[#eae7e4] text-zinc-500 hover:bg-red-50 hover:text-red-600 cursor-pointer transition-colors disabled:opacity-50"
+                        className="p-2 rounded-lg border border-border text-zinc-500 hover:bg-red-50 hover:text-red-600 cursor-pointer transition-colors disabled:opacity-50"
                         title="Delete Quiz"
                       >
                         {deletingId === quiz.id ? (

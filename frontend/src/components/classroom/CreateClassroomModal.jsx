@@ -26,7 +26,7 @@ export default ({ onClose, onSave }) => {
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in select-none">
-      <div className="w-full max-w-md rounded-2xl border p-6 space-y-6 shadow-xl relative bg-white border-[#eae7e4] text-[#1c1b1a]">
+      <div className="w-full max-w-md rounded-2xl border p-6 space-y-6 shadow-xl relative bg-card border-border text-foreground">
         <button
           onClick={onClose}
           className="absolute right-4 top-4 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
@@ -48,7 +48,7 @@ export default ({ onClose, onSave }) => {
             </label>
             <input
               type="text"
-              className="w-full rounded-xl border px-4 py-2.5 text-xs focus:ring-1 focus:outline-none transition-all duration-200 bg-[#fdfaf7] border-[#d4d2d0] text-zinc-900 placeholder:text-zinc-400 focus:border-[#4a7c59] focus:ring-[#4a7c59]"
+              className="w-full rounded-xl border px-4 py-2.5 text-xs focus:ring-1 focus:outline-none transition-all duration-200 bg-surface border-input text-zinc-900 placeholder:text-zinc-400 focus:border-primary focus:ring-primary"
               placeholder="e.g. Chemistry Basics, Math 101"
               value={name}
               onChange={(e) => {
@@ -67,7 +67,7 @@ export default ({ onClose, onSave }) => {
               Description
             </label>
             <textarea
-              className="w-full rounded-xl border px-4 py-2.5 text-xs focus:ring-1 focus:outline-none transition-all duration-200 bg-[#fdfaf7] border-[#d4d2d0] text-zinc-900 placeholder:text-zinc-400 focus:border-[#4a7c59] focus:ring-[#4a7c59]"
+              className="w-full rounded-xl border px-4 py-2.5 text-xs focus:ring-1 focus:outline-none transition-all duration-200 bg-surface border-input text-zinc-900 placeholder:text-zinc-400 focus:border-primary focus:ring-primary"
               placeholder="Brief description of this classroom"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -82,7 +82,7 @@ export default ({ onClose, onSave }) => {
             <div className="flex gap-2">
               <input
                 type="text"
-                className="flex-1 rounded-xl border px-4 py-2.5 text-xs focus:outline-none  font-bold uppercase tracking-wider bg-[#fdfaf7] border-[#d4d2d0] text-[#4a7c59]"
+                className="flex-1 rounded-xl border px-4 py-2.5 text-xs focus:outline-none  font-bold uppercase tracking-wider bg-surface border-input text-brand"
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                 required
@@ -90,7 +90,7 @@ export default ({ onClose, onSave }) => {
               <button
                 type="button"
                 onClick={randomizeCode}
-                className="p-2.5 rounded-xl border flex items-center justify-center cursor-pointer transition-colors border-[#eae7e4] hover:bg-zinc-50 text-zinc-500 bg-white"
+                className="p-2.5 rounded-xl border flex items-center justify-center cursor-pointer transition-colors border-border hover:bg-zinc-50 text-zinc-500 bg-card"
                 title="Randomize Code"
               >
                 <Shuffle className="w-4 h-4" />
@@ -110,8 +110,8 @@ export default ({ onClose, onSave }) => {
                   onClick={() => setIcon(iconOpt)}
                   className={`flex-1 flex items-center justify-center p-3 rounded-xl border cursor-pointer transition-all ${
                     icon === iconOpt
-                      ? "bg-green-100/20 border-[#4a7c59] text-[#4a7c59] font-bold"
-                      : "bg-zinc-50 border-zinc-200 text-zinc-500 hover:bg-white"
+                      ? "bg-green-100/20 border-primary text-brand font-bold"
+                      : "bg-zinc-50 border-zinc-200 text-zinc-500 hover:bg-card"
                   }`}
                 >
                   {iconOpt === "sigma" && <Sigma className="w-4 h-4" />}
@@ -127,14 +127,14 @@ export default ({ onClose, onSave }) => {
             <button
               onClick={onClose}
               type="button"
-              className="flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl border cursor-pointer transition-colors border-[#eae7e4] hover:bg-zinc-50 text-zinc-500 bg-white"
+              className="flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl border cursor-pointer transition-colors border-border hover:bg-zinc-50 text-zinc-500 bg-card"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!name.trim()}
-              className="flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl text-white cursor-pointer transition-all duration-200 bg-[#4a7c59] hover:bg-[#32533c] disabled:bg-zinc-100 disabled:text-zinc-400"
+              className="flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl text-white cursor-pointer transition-all duration-200 bg-primary hover:bg-[#32533c] disabled:bg-zinc-100 disabled:text-zinc-400"
             >
               Create Classroom
             </button>

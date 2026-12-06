@@ -1,5 +1,5 @@
 export const ClassroomTabs = ({ activeTab, onTabChange, user }) => {
-  const allTabs = ['overview', 'announcements', 'students', 'resources', 'quizzes', 'flashcards']
+  const allTabs = ['overview', 'announcements', 'students', 'resources', 'quizzes']
   const visibleTabs = user?.role === 'teacher' 
     ? allTabs 
     : allTabs.filter(tab => tab !== 'students')

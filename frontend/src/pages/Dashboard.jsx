@@ -110,7 +110,7 @@ const Dashboard = () => {
           {user?.role === 'teacher' && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center justify-center w-8 h-8 rounded border border-[#e0dcd6] text-zinc-400 hover:bg-zinc-50 hover:border-zinc-400 hover:text-zinc-600 transition-all cursor-pointer">
+                <button className="flex items-center justify-center w-8 h-8 rounded border border-border text-zinc-400 hover:bg-zinc-50 hover:border-zinc-400 hover:text-zinc-600 transition-all cursor-pointer">
                   <MoreVertical className="w-4 h-4" />
                 </button>
               </DropdownMenuTrigger>
@@ -129,20 +129,20 @@ const Dashboard = () => {
 
         {/* Join Classroom — Student */}
         {user?.role === 'student' && (
-          <form onSubmit={handleJoinClassroom} className="flex items-center gap-3 p-4 border bg-white border-[#eae6e1]">
+          <form onSubmit={handleJoinClassroom} className="flex items-center gap-3 p-4 border bg-card border-border">
             <LogIn className="w-4 h-4 text-zinc-400 shrink-0" />
             <input
               type="text"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
               placeholder="Enter invite code..."
-              className="flex-1 px-3 py-2 text-xs  border focus:outline-none bg-[#faf7f3] border-[#eae6e1] text-zinc-800 placeholder:text-zinc-400 uppercase tracking-wider"
+              className="flex-1 px-3 py-2 text-xs  border focus:outline-none bg-surface border-border text-zinc-800 placeholder:text-zinc-400 uppercase tracking-wider"
               maxLength={10}
             />
             <button
               type="submit"
               disabled={joining || !inviteCode.trim()}
-              className="px-4 py-2 text-xs uppercase tracking-widest font-bold border transition-all cursor-pointer bg-[#1c1b1a] text-white border-zinc-900 hover:bg-[#faf7f3] hover:text-[#1c1b1a] disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-4 py-2 text-xs uppercase tracking-widest font-bold border transition-all cursor-pointer bg-ink text-ink-foreground border-zinc-900 hover:bg-surface hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {joining ? 'Joining...' : 'Join Classroom'}
             </button>
@@ -170,7 +170,7 @@ const Dashboard = () => {
               <div
                 key={cls.id}
                 onClick={() => handleSelect(cls)}
-                className="group relative overflow-hidden rounded-lg border border-[#e0dcd6] transition-all duration-200 cursor-pointer bg-white hover:shadow-md hover:border-zinc-400"
+                className="group relative overflow-hidden rounded-lg border border-border transition-all duration-200 cursor-pointer bg-card hover:shadow-md hover:border-zinc-400"
               >
                 {/* Banner */}
                 <div className="h-28 sm:h-32 relative overflow-hidden bg-zinc-200">
@@ -237,7 +237,7 @@ const Dashboard = () => {
                     <DropdownMenuTrigger asChild>
                       <button
                         onClick={(e) => e.stopPropagation()}
-                        className="flex items-center justify-center w-7 h-7 rounded border border-[#e0dcd6] text-zinc-400 hover:bg-zinc-50 hover:border-zinc-400 hover:text-zinc-600 transition-all cursor-pointer"
+                        className="flex items-center justify-center w-7 h-7 rounded border border-border text-zinc-400 hover:bg-zinc-50 hover:border-zinc-400 hover:text-zinc-600 transition-all cursor-pointer"
                       >
                         <MoreVertical className="w-3.5 h-3.5" />
                       </button>
@@ -271,7 +271,7 @@ const Dashboard = () => {
                 Uploaded Documents
               </h2>
               {!resourcesLoading && (
-                <span className="text-[10px] px-2 py-0.5 border bg-[#faf7f3] text-zinc-500">
+                <span className="text-[10px] px-2 py-0.5 border bg-surface text-zinc-500">
                   {resources.length} total
                 </span>
               )}
@@ -280,7 +280,7 @@ const Dashboard = () => {
             {resourcesLoading ? (
               <div className="text-sm text-zinc-400">Loading...</div>
             ) : resources.length === 0 ? (
-              <div className="text-sm text-zinc-400 py-8 text-center border border-dashed border-[#eae6e1]">
+              <div className="text-sm text-zinc-400 py-8 text-center border border-dashed border-border">
                 No documents uploaded yet. Upload PDFs in any classroom to see them here.
               </div>
             ) : (
@@ -288,9 +288,9 @@ const Dashboard = () => {
                 {resources.map((doc) => (
                   <div
                     key={doc.id}
-                    className="flex items-center gap-3 p-3 border bg-white border-[#eae6e1] hover:border-zinc-300 transition-colors"
+                    className="flex items-center gap-3 p-3 border bg-card border-border hover:border-zinc-300 transition-colors"
                   >
-                    <div className="p-2 border bg-[#faf7f3] border-[#eae6e1] shrink-0">
+                    <div className="p-2 border bg-surface border-border shrink-0">
                       <FileText className="w-3.5 h-3.5 text-zinc-600" />
                     </div>
                     <div className="min-w-0 flex-1">

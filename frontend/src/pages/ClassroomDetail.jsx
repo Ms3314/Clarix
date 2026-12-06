@@ -317,7 +317,7 @@ const ClassroomDetail = () => {
           <div className="flex items-center gap-4">
             <button
               onClick={() => navigate('/dashboard')}
-              className="p-2 border border-[#eae6e1] hover:bg-[#faf7f3] transition-colors cursor-pointer"
+              className="p-2 border border-border hover:bg-surface transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -328,10 +328,10 @@ const ClassroomDetail = () => {
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="px-3 py-1 text-lg font-serif  border focus:outline-none bg-white border-zinc-900 text-zinc-900"
+                  className="px-3 py-1 text-lg font-serif  border focus:outline-none bg-card border-zinc-900 text-zinc-900"
                   autoFocus
                 />
-                <button type="submit" className="px-2.5 py-1 text-xs uppercase tracking-wider font-bold bg-[#1c1b1a] text-white cursor-pointer hover:bg-amber-600 border border-zinc-900">
+                <button type="submit" className="px-2.5 py-1 text-xs uppercase tracking-wider font-bold bg-ink text-ink-foreground cursor-pointer hover:bg-amber-600 border border-zinc-900">
                   Save
                 </button>
                 <button type="button" onClick={() => setIsEditing(false)} className="px-2.5 py-1 text-xs uppercase tracking-wider font-bold bg-zinc-500 text-white cursor-pointer hover:bg-zinc-400 border border-transparent">
@@ -341,7 +341,7 @@ const ClassroomDetail = () => {
             ) : (
               <div className="flex items-start gap-3">
                 <div>
-                  <h1 className="text-2xl lg:text-3xl font-serif font-semibold  tracking-tight leading-none text-[#1c1b1a]">
+                  <h1 className="text-2xl lg:text-3xl font-serif font-semibold  tracking-tight leading-none text-foreground">
                     {classroom.name}
                   </h1>
                 </div>
@@ -408,13 +408,13 @@ const ClassroomDetail = () => {
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="border-l-2 p-5 flex flex-col justify-between h-[120px] transition-all duration-300 bg-white border-zinc-900 border-t border-r border-b border-zinc-150"
+                  className="border-l-2 p-5 flex flex-col justify-between h-[120px] transition-all duration-300 bg-card border-zinc-900 border-t border-r border-b border-zinc-150"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[10px]  uppercase tracking-widest text-zinc-400">
                       {item.label}
                     </span>
-                    <span className="p-1.5 border bg-[#faf7f3] border-zinc-150">
+                    <span className="p-1.5 border bg-surface border-zinc-150">
                       <item.icon className="w-3.5 h-3.5" />
                     </span>
                   </div>
@@ -424,7 +424,7 @@ const ClassroomDetail = () => {
                     </span>
                     <button
                       onClick={() => setActiveTab(item.tab)}
-                      className="text-xs font-bold uppercase tracking-widest hover:underline text-[#1c1b1a]"
+                      className="text-xs font-bold uppercase tracking-widest hover:underline text-foreground"
                     >
                       Inspect →
                     </button>
@@ -435,8 +435,8 @@ const ClassroomDetail = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
               {/* Activity Timeline */}
-              <div className="lg:col-span-2 border rounded-2xl p-6 bg-[#fdfaf7]/40 border-[#eae7e4]">
-                <h3 className="text-lg font-bold font-sans tracking-tight mb-6 flex items-center gap-2 text-[#1c1b1a]">
+              <div className="lg:col-span-2 border rounded-2xl p-6 bg-surface/40 border-border">
+                <h3 className="text-lg font-bold font-sans tracking-tight mb-6 flex items-center gap-2 text-foreground">
                   Recent Activity
                 </h3>
                 <div className="space-y-6 relative before:absolute before:inset-y-1 before:left-[19px] before:w-0.5 before:bg-zinc-200">
@@ -446,10 +446,10 @@ const ClassroomDetail = () => {
                     <>
                       {resources.slice(0, 2).map((res) => (
                         <div key={res.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-white border-zinc-100 text-[#4a7c59] z-10">
+                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-zinc-100 text-brand z-10">
                             <FileText className="w-3.5 h-3.5" />
                           </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-white border-[#eae7e4] text-zinc-700">
+                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-zinc-700">
                             <div className="flex items-center justify-between">
                               <span className="text-xs  font-semibold text-emerald-500">Resource Uploaded</span>
                               <span className="text-2xs  text-zinc-400">{res.created_at ? new Date(res.created_at).toLocaleDateString() : 'Recently'}</span>
@@ -460,12 +460,12 @@ const ClassroomDetail = () => {
                       ))}
                       {announcements.slice(0, 1).map((ann) => (
                         <div key={ann.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-white border-zinc-100 text-amber-500 z-10">
+                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-zinc-100 text-amber-500 z-10">
                             <Megaphone className="w-3.5 h-3.5" />
                           </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-white border-[#eae7e4] text-zinc-700">
+                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-zinc-700">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-[#8c52ff]">Announcement</span>
+                              <span className="text-xs  font-semibold text-violet-500">Announcement</span>
                               <span className="text-2xs  text-zinc-400">{ann.created_at ? new Date(ann.created_at).toLocaleDateString() : ''}</span>
                             </div>
                             <p className="text-sm font-sans line-clamp-2 text-zinc-950">{ann.content}</p>
@@ -474,10 +474,10 @@ const ClassroomDetail = () => {
                       ))}
                       {quizzes.slice(0, 1).map((quiz) => (
                         <div key={quiz.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-white border-zinc-100 text-teal-500 z-10">
+                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-zinc-100 text-teal-500 z-10">
                             <CheckSquare className="w-3.5 h-3.5" />
                           </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-white border-[#eae7e4] text-zinc-700">
+                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-zinc-700">
                             <div className="flex items-center justify-between">
                               <span className="text-xs  font-semibold text-teal-400">Quiz Published</span>
                               <span className="text-2xs  text-zinc-400">{quiz.created_at ? new Date(quiz.created_at).toLocaleDateString() : ''}</span>
@@ -494,10 +494,10 @@ const ClassroomDetail = () => {
               {/* Right Widgets */}
               {/* <div className="space-y-6">
                 {/* AI Insights */}
-                {/* <div className="rounded-2xl border p-6 flex flex-col justify-between transition-colors duration-300 bg-gradient-to-b from-white to-[#fbf9f6] border-[#eae7e4] text-[#1c1b1a]">
+                {/* <div className="rounded-2xl border p-6 flex flex-col justify-between transition-colors duration-300 bg-gradient-to-b from-card to-muted border-border text-foreground">
                   <div className="space-y-4">
                     <div className="flex items-center gap-2">
-                      <span className="p-1.5 rounded-lg bg-green-150 text-[#4a7c59]">
+                      <span className="p-1.5 rounded-lg bg-green-150 text-brand">
                         <Sparkles className="w-4 h-4 animate-pulse" />
                       </span>
                       <h4 className="font-bold text-sm tracking-tight font-sans">AI Insights</h4>
@@ -510,7 +510,7 @@ const ClassroomDetail = () => {
                     <button
                       onClick={handleGenerateReview}
                       disabled={generatingAI}
-                      className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold rounded-xl cursor-pointer transition-all active:scale-95 text-white bg-[#4a7c59] hover:bg-[#35583f] disabled:bg-zinc-200"
+                      className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold rounded-xl cursor-pointer transition-all active:scale-95 text-white bg-primary hover:bg-[#35583f] disabled:bg-zinc-200"
                     >
                       {generatingAI ? (
                         <>
@@ -525,7 +525,7 @@ const ClassroomDetail = () => {
                 </div> */}
 
                 {/* Upcoming */}
-                {/* <div className="rounded-2xl border p-6 space-y-4 bg-white border-[#eae7e4]">
+                {/* <div className="rounded-2xl border p-6 space-y-4 bg-card border-border">
                   <h4 className="font-bold text-sm tracking-tight font-sans text-zinc-900">Upcoming</h4>
                   <p className="text-xs text-zinc-400">No upcoming events scheduled.</p>
                 </div> */}
@@ -540,11 +540,11 @@ const ClassroomDetail = () => {
             {isTeacher && (
               <form
                 onSubmit={handlePostAnnouncement}
-                className="border rounded-xl p-5 space-y-4 bg-white border-[#eae7e4]"
+                className="border rounded-xl p-5 space-y-4 bg-card border-border"
               >
                 <h4 className="text-sm font-bold font-sans tracking-tight">Post New Announcement</h4>
                 <textarea
-                  className="w-full h-24 p-3 rounded-lg border text-sm focus:outline-none bg-[#fdfaf7] border-[#d4d2d0] text-zinc-800 placeholder:text-zinc-400 focus:border-[#4a7c59]"
+                  className="w-full h-24 p-3 rounded-lg border text-sm focus:outline-none bg-surface border-input text-zinc-800 placeholder:text-zinc-400 focus:border-primary"
                   placeholder="What would you like to share with your students today?"
                   value={announcementMsg}
                   onChange={(e) => setAnnouncementMsg(e.target.value)}
@@ -553,7 +553,7 @@ const ClassroomDetail = () => {
                   <button
                     type="submit"
                     disabled={announcementPosting || !announcementMsg.trim()}
-                    className="py-2 px-4 text-xs font-semibold rounded-lg text-white cursor-pointer transition-colors bg-[#4a7c59] hover:bg-[#32533c] disabled:bg-zinc-200"
+                    className="py-2 px-4 text-xs font-semibold rounded-lg text-white cursor-pointer transition-colors bg-primary hover:bg-[#32533c] disabled:bg-zinc-200"
                   >
                     {announcementPosting ? 'Posting...' : 'Publish Announcement'}
                   </button>
@@ -566,7 +566,7 @@ const ClassroomDetail = () => {
                 <p className="text-sm text-zinc-400  text-center py-6">No announcements shared yet.</p>
               ) : (
                 announcements.map((ann) => (
-                  <div key={ann.id} className="border rounded-xl p-5 bg-white border-[#eae7e4]">
+                  <div key={ann.id} className="border rounded-xl p-5 bg-card border-border">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center font-bold text-xs text-indigo-700">
@@ -605,13 +605,13 @@ const ClassroomDetail = () => {
             {isTeacher && (
               <form
                 onSubmit={handleInviteStudent}
-                className="border rounded-xl p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end bg-white border-[#eae7e4]"
+                className="border rounded-xl p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end bg-card border-border"
               >
                 <div className="space-y-1.5">
                   <label className="text-2xs  text-zinc-400 block">Student Name</label>
                   <input
                     type="text"
-                    className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-[#fdfaf7] border-[#d4d2d0]"
+                    className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-surface border-input"
                     placeholder="e.g. Alishba Khan"
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
@@ -621,7 +621,7 @@ const ClassroomDetail = () => {
                   <label className="text-2xs  text-zinc-400 block">Student Email</label>
                   <input
                     type="email"
-                    className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-[#fdfaf7] border-[#d4d2d0]"
+                    className="w-full px-3 py-2 rounded-lg border text-xs focus:outline-none bg-surface border-input"
                     placeholder="e.g. khan@student.com"
                     value={studentEmail}
                     onChange={(e) => setStudentEmail(e.target.value)}
@@ -631,7 +631,7 @@ const ClassroomDetail = () => {
                 <button
                   type="submit"
                   disabled={inviteLoading || !studentEmail.trim()}
-                  className="w-full py-2 px-4 text-xs font-semibold rounded-lg text-white cursor-pointer transition-colors bg-[#4a7c59] hover:bg-[#32533c] disabled:bg-zinc-200"
+                  className="w-full py-2 px-4 text-xs font-semibold rounded-lg text-white cursor-pointer transition-colors bg-primary hover:bg-[#32533c] disabled:bg-zinc-200"
                 >
                   {inviteLoading ? 'Inviting...' : 'Add Student'}
                 </button>
@@ -640,15 +640,15 @@ const ClassroomDetail = () => {
 
             {/* Pending Requests */}
             {isTeacher && pendingStudents.length > 0 && (
-              <div className="border rounded-xl overflow-hidden border-[#eae7e4]">
-                <div className="px-4 py-3 bg-zinc-50 border-b border-[#eae7e4]">
+              <div className="border rounded-xl overflow-hidden border-border">
+                <div className="px-4 py-3 bg-zinc-50 border-b border-border">
                   <span className="text-2xs  font-bold tracking-wider text-zinc-500 uppercase">
                     Pending Requests ({pendingStudents.length})
                   </span>
                 </div>
                 <div className="divide-y divide-zinc-100">
                   {pendingStudents.map((student) => (
-                    <div key={student.id} className="px-4 py-3 flex items-center justify-between bg-white">
+                    <div key={student.id} className="px-4 py-3 flex items-center justify-between bg-card">
                       <div className="flex items-center gap-3">
                         <div className="w-7 h-7 rounded-full bg-zinc-100 text-zinc-500 flex items-center justify-center font-extrabold text-2xs">
                           {(student.username || student.email || '?').charAt(0).toUpperCase()}
@@ -662,14 +662,14 @@ const ClassroomDetail = () => {
                         <button
                           onClick={() => handleApproveStudent(student.id)}
                           disabled={actionLoading === student.id}
-                          className="px-3 py-1.5 text-2xs font-bold uppercase tracking-wider rounded-lg text-white bg-[#4a7c59] hover:bg-[#3d6b4c] transition-colors disabled:opacity-50 cursor-pointer"
+                          className="px-3 py-1.5 text-2xs font-bold uppercase tracking-wider rounded-lg text-white bg-primary hover:bg-[#3d6b4c] transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           {actionLoading === student.id ? '...' : 'Approve'}
                         </button>
                         <button
                           onClick={() => handleRejectStudent(student.id)}
                           disabled={actionLoading === student.id}
-                          className="px-3 py-1.5 text-2xs font-bold uppercase tracking-wider rounded-lg text-zinc-500 bg-white border border-[#eae7e4] hover:bg-red-50 hover:text-red-500 hover:border-red-200 transition-colors disabled:opacity-50 cursor-pointer"
+                          className="px-3 py-1.5 text-2xs font-bold uppercase tracking-wider rounded-lg text-zinc-500 bg-card border border-border hover:bg-red-50 hover:text-red-500 hover:border-red-200 transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           {actionLoading === student.id ? '...' : 'Reject'}
                         </button>
@@ -680,10 +680,10 @@ const ClassroomDetail = () => {
               </div>
             )}
 
-            <div className="border rounded-xl overflow-hidden border-[#eae7e4]">
+            <div className="border rounded-xl overflow-hidden border-border">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="text-2xs  text-zinc-400 uppercase border-b bg-zinc-50 border-[#eae7e4]">
+                  <tr className="text-2xs  text-zinc-400 uppercase border-b bg-zinc-50 border-border">
                     <th className="py-3 px-4">Student</th>
                     <th className="py-3 px-4">Email</th>
                     <th className="py-3 px-4">Joined</th>
@@ -764,7 +764,7 @@ const ClassroomDetail = () => {
       {/* Upload confirmation dialog */}
       {showUploadDialog && dialogFiles.length > 0 && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowUploadDialog(false)}>
-          <div className="bg-white rounded-xl w-full max-w-lg shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-card rounded-xl w-full max-w-lg shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between">
               <h3 className="text-sm font-bold text-zinc-800">Confirm Upload</h3>
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-500">
@@ -825,7 +825,7 @@ const ClassroomDetail = () => {
               </button>
               <button
                 onClick={handleConfirmUpload}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#4a7c59] rounded-lg hover:bg-[#35583f] cursor-pointer transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-white bg-primary rounded-lg hover:bg-[#35583f] cursor-pointer transition-colors"
               >
                 Upload {dialogFiles.length} file{dialogFiles.length > 1 ? 's' : ''}
               </button>
@@ -836,9 +836,9 @@ const ClassroomDetail = () => {
 
       {showAIModal && aiMaterial && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-2xl border p-6 space-y-4 shadow-xl bg-white border-[#eae7e4] text-[#1c1b1a]">
+          <div className="w-full max-w-2xl rounded-2xl border p-6 space-y-4 shadow-xl bg-card border-border text-foreground">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <div className="flex items-center gap-2 text-[#4a7c59]">
+              <div className="flex items-center gap-2 text-brand">
                 <Sparkles className="w-5 h-5 animate-pulse" />
                 <h3 className="font-bold text-base font-sans tracking-tight">Generated Review Material</h3>
               </div>
@@ -846,7 +846,7 @@ const ClassroomDetail = () => {
                 Close
               </button>
             </div>
-            <div className="max-h-[350px] overflow-y-auto p-4 rounded-xl border font-sans text-xs leading-relaxed space-y-3 border-zinc-100 bg-[#fdfaf7]/30 whitespace-pre-wrap">
+            <div className="max-h-[350px] overflow-y-auto p-4 rounded-xl border font-sans text-xs leading-relaxed space-y-3 border-zinc-100 bg-surface/30 whitespace-pre-wrap">
               {aiMaterial}
             </div>
             <div className="flex flex-wrap gap-3 justify-end pt-3 border-t border-zinc-100">
@@ -859,13 +859,13 @@ const ClassroomDetail = () => {
                   a.download = `Review-${classroom.name}-${new Date().toISOString().split('T')[0]}.txt`
                   a.click()
                 }}
-                className="py-2 px-4 rounded-xl text-xs font-semibold border cursor-pointer transition-colors border-[#eae7e4] text-zinc-500 hover:bg-zinc-50 bg-white"
+                className="py-2 px-4 rounded-xl text-xs font-semibold border cursor-pointer transition-colors border-border text-zinc-500 hover:bg-zinc-50 bg-card"
               >
                 Download (.txt)
               </button>
               <button
                 onClick={saveAIToResources}
-                className="py-2 px-4 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all bg-[#4a7c59] hover:bg-[#35583f]"
+                className="py-2 px-4 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all bg-primary hover:bg-[#35583f]"
               >
                 Save to Resources
               </button>

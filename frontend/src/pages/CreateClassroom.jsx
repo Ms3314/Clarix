@@ -79,6 +79,7 @@ export default () => {
   const [name, setName] = useState('')
   const [subject, setSubject] = useState('')
   const [description, setDescription] = useState('')
+  const [syllabus, setSyllabus] = useState('')
   const [banner, setBanner] = useState('')
   const [bannerFile, setBannerFile] = useState(null)
   const [bannerPreview, setBannerPreview] = useState(null)
@@ -187,6 +188,7 @@ export default () => {
         name: name.trim(),
         description: description.trim(),
         subject: subject.trim(),
+        syllabus: syllabus.trim(),
         banner: bannerUrl,
         banner_color: selectedBannerColor || selectedBannerGradient || '',
         is_public: isPublic,
@@ -202,9 +204,9 @@ export default () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf8f6] select-none">
+    <div className="min-h-screen bg-background select-none">
       {/* Top bar */}
-      <div className="sticky top-0 z-10 bg-white border-b border-[#e8e4e0]">
+      <div className="sticky top-0 z-10 bg-card border-b border-border">
         <div className="max-w-4xl mx-auto flex items-center justify-between h-14 px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <button
@@ -243,9 +245,9 @@ export default () => {
                   {/* Backdrop */}
                   <div className="fixed inset-0 z-20" onClick={() => setShowCoverPicker(false)} />
                   {/* Picker */}
-                  <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-30 w-[520px] max-w-[90vw] bg-white rounded-xl border border-[#e8e4e0] shadow-2xl overflow-hidden">
+                  <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-30 w-[520px] max-w-[90vw] bg-card rounded-xl border border-border shadow-2xl overflow-hidden">
                     {/* Tabs */}
-                    <div className="flex border-b border-[#e8e4e0]">
+                    <div className="flex border-b border-border">
                       {[
                         { id: 'colors', icon: Palette, label: 'Colors' },
                         { id: 'gradients', icon: Layers, label: 'Gradients' },
@@ -316,7 +318,7 @@ export default () => {
                               value={imageSearch}
                               onChange={(e) => setImageSearch(e.target.value)}
                               placeholder="Search images..."
-                              className="w-full pl-8 pr-3 py-2 text-xs border border-[#d4d0cc] rounded-lg bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-900"
+                              className="w-full pl-8 pr-3 py-2 text-xs border border-input rounded-lg bg-card text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-900"
                             />
                           </div>
                           <div className="grid grid-cols-3 gap-2">
@@ -375,7 +377,7 @@ export default () => {
               <button
                 type="button"
                 onClick={() => setShowCoverPicker((p) => !p)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white/90 rounded-lg hover:bg-white transition-colors text-zinc-700 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-card/90 rounded-lg hover:bg-card transition-colors text-zinc-700 cursor-pointer"
               >
                 <Camera className="w-3.5 h-3.5" />
                 Change Cover
@@ -385,7 +387,7 @@ export default () => {
                 <button
                   type="button"
                   onClick={removeBanner}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white/90 rounded-lg hover:bg-white transition-colors text-zinc-700 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-card/90 rounded-lg hover:bg-card transition-colors text-zinc-700 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Remove
@@ -395,7 +397,7 @@ export default () => {
           </div>
 
           {/* Main form card */}
-          <div className="bg-white rounded-xl border border-[#e8e4e0] shadow-sm">
+          <div className="bg-card rounded-xl border border-border shadow-sm">
             <div className="p-6 sm:p-8 space-y-6">
               {/* Class Name */}
               <div>
@@ -412,7 +414,7 @@ export default () => {
                     }
                   }}
                   placeholder="e.g. Mathematics 101"
-                  className="w-full px-4 py-3 rounded-xl border border-[#d4d0cc] text-sm bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4a7c59]/20 focus:border-[#4a7c59] transition-all"
+                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   required
                   autoFocus
                 />
@@ -428,7 +430,7 @@ export default () => {
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="e.g. Mathematics, Science, History"
-                  className="w-full px-4 py-3 rounded-xl border border-[#d4d0cc] text-sm bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4a7c59]/20 focus:border-[#4a7c59] transition-all"
+                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 />
               </div>
 
@@ -442,8 +444,25 @@ export default () => {
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Add a description for your classroom..."
                   rows={3}
-                  className="w-full px-4 py-3 rounded-xl border border-[#d4d0cc] text-sm bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4a7c59]/20 focus:border-[#4a7c59] transition-all resize-none"
+                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
                 />
+              </div>
+
+              {/* Syllabus */}
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 block mb-2">
+                  Syllabus
+                </label>
+                <textarea
+                  value={syllabus}
+                  onChange={(e) => setSyllabus(e.target.value)}
+                  placeholder={'One chapter or topic per line, e.g.\nScheduling: Introduction\nPaging: Faster Translations (TLBs)'}
+                  rows={5}
+                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
+                />
+                <p className="text-xs text-zinc-400 mt-1.5">
+                  The AI tutor declines questions outside this list. If it is empty, the tutor goes by the class name, subject and description.
+                </p>
               </div>
 
               {/* Co-teachers */}
@@ -459,14 +478,14 @@ export default () => {
                     {coTeachers.map((email) => (
                       <span
                         key={email}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#4a7c59]/10 text-[#4a7c59] border border-[#4a7c59]/20"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary/10 text-brand border border-primary/20"
                       >
                         <Users className="w-3 h-3" />
                         {email}
                         <button
                           type="button"
                           onClick={() => removeCoTeacher(email)}
-                          className="ml-0.5 text-[#4a7c59]/60 hover:text-[#4a7c59] cursor-pointer"
+                          className="ml-0.5 text-brand/60 hover:text-brand cursor-pointer"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -486,12 +505,12 @@ export default () => {
                       }
                     }}
                     placeholder="teacher@example.com"
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-[#d4d0cc] text-sm bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#4a7c59]/20 focus:border-[#4a7c59] transition-all"
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-input text-sm bg-card text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   />
                   <button
                     type="button"
                     onClick={addCoTeacher}
-                    className="px-4 py-2.5 rounded-xl border border-[#d4d0cc] text-sm font-medium text-zinc-600 hover:bg-zinc-50 transition-colors cursor-pointer flex items-center gap-1.5"
+                    className="px-4 py-2.5 rounded-xl border border-input text-sm font-medium text-zinc-600 hover:bg-zinc-50 transition-colors cursor-pointer flex items-center gap-1.5"
                   >
                     <Plus className="w-4 h-4" />
                     Add
@@ -510,15 +529,15 @@ export default () => {
                     onClick={() => setIsPublic(true)}
                     className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${
                       isPublic
-                        ? 'border-[#4a7c59] bg-[#4a7c59]/5 ring-1 ring-[#4a7c59]/30'
-                        : 'border-[#d4d0cc] bg-white hover:border-zinc-300'
+                        ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                        : 'border-input bg-card hover:border-zinc-300'
                     }`}
                   >
-                    <div className={`p-2 rounded-lg ${isPublic ? 'bg-[#4a7c59]/10 text-[#4a7c59]' : 'bg-zinc-100 text-zinc-500'}`}>
+                    <div className={`p-2 rounded-lg ${isPublic ? 'bg-primary/10 text-brand' : 'bg-zinc-100 text-zinc-500'}`}>
                       <Globe className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className={`text-sm font-semibold ${isPublic ? 'text-[#4a7c59]' : 'text-zinc-700'}`}>
+                      <p className={`text-sm font-semibold ${isPublic ? 'text-brand' : 'text-zinc-700'}`}>
                         Public
                       </p>
                       <p className="text-xs text-zinc-400 mt-0.5">
@@ -531,15 +550,15 @@ export default () => {
                     onClick={() => setIsPublic(false)}
                     className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${
                       !isPublic
-                        ? 'border-[#4a7c59] bg-[#4a7c59]/5 ring-1 ring-[#4a7c59]/30'
-                        : 'border-[#d4d0cc] bg-white hover:border-zinc-300'
+                        ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                        : 'border-input bg-card hover:border-zinc-300'
                     }`}
                   >
-                    <div className={`p-2 rounded-lg ${!isPublic ? 'bg-[#4a7c59]/10 text-[#4a7c59]' : 'bg-zinc-100 text-zinc-500'}`}>
+                    <div className={`p-2 rounded-lg ${!isPublic ? 'bg-primary/10 text-brand' : 'bg-zinc-100 text-zinc-500'}`}>
                       <Lock className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className={`text-sm font-semibold ${!isPublic ? 'text-[#4a7c59]' : 'text-zinc-700'}`}>
+                      <p className={`text-sm font-semibold ${!isPublic ? 'text-brand' : 'text-zinc-700'}`}>
                         Private
                       </p>
                       <p className="text-xs text-zinc-400 mt-0.5">
@@ -560,13 +579,13 @@ export default () => {
                     type="text"
                     value={inviteCode}
                     onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-[#d4d0cc] text-sm font-bold uppercase tracking-wider bg-[#faf7f3] text-[#4a7c59] focus:outline-none focus:ring-2 focus:ring-[#4a7c59]/20 focus:border-[#4a7c59] transition-all"
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-input text-sm font-bold uppercase tracking-wider bg-surface text-brand focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setInviteCode(generateCode(name || 'CLX'))}
-                    className="px-3 py-2.5 rounded-xl border border-[#d4d0cc] text-zinc-500 hover:bg-zinc-50 transition-colors cursor-pointer"
+                    className="px-3 py-2.5 rounded-xl border border-input text-zinc-500 hover:bg-zinc-50 transition-colors cursor-pointer"
                     title="Randomize"
                   >
                     <Shuffle className="w-4 h-4" />
@@ -581,14 +600,14 @@ export default () => {
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="px-6 py-2.5 text-sm font-semibold rounded-xl border border-[#d4d0cc] text-zinc-600 hover:bg-zinc-50 transition-all cursor-pointer"
+              className="px-6 py-2.5 text-sm font-semibold rounded-xl border border-input text-zinc-600 hover:bg-zinc-50 transition-all cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="px-8 py-2.5 text-sm font-semibold rounded-xl bg-[#4a7c59] text-white hover:bg-[#3d6b4c] disabled:bg-zinc-200 disabled:text-zinc-400 transition-all cursor-pointer"
+              className="px-8 py-2.5 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-[#3d6b4c] disabled:bg-zinc-200 disabled:text-zinc-400 transition-all cursor-pointer"
             >
               {saving ? 'Creating...' : 'Create Classroom'}
             </button>

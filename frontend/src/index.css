@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-serif: 'Playfair Display', Georgia, serif;
@@ -31,10 +33,100 @@
   --color-sidebar-accent-foreground: #1c1b1a;
   --color-sidebar-border: #e8e4e0;
   --color-sidebar-ring: #4a7c59;
+  --color-surface: #faf7f3;
+  --color-brand: #4a7c59;
+  --color-soft: #4a4948;
+  --color-subtle: #acaaa6;
+  --color-line-strong: #c0bcb8;
+  --color-ink: #1c1b1a;
+  --color-ink-foreground: #ffffff;
+}
+
+/* Dark theme: warm charcoal (same hue family as the cream light theme) with a lifted sage green. */
+:root.dark {
+  color-scheme: dark;
+  --color-background: #161513;
+  --color-foreground: #ece8e3;
+  --color-card: #1f1d1b;
+  --color-card-foreground: #ece8e3;
+  --color-popover: #1f1d1b;
+  --color-popover-foreground: #ece8e3;
+  --color-primary: #4a7c59;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #2a2724;
+  --color-secondary-foreground: #ece8e3;
+  --color-muted: #2a2724;
+  --color-muted-foreground: #a09b94;
+  --color-accent: #2a2724;
+  --color-accent-foreground: #ece8e3;
+  --color-destructive: #ef4444;
+  --color-border: #34312d;
+  --color-input: #46423d;
+  --color-ring: #6fa67f;
+  --color-sidebar: #1a1917;
+  --color-sidebar-foreground: #ece8e3;
+  --color-sidebar-primary: #4a7c59;
+  --color-sidebar-accent: #2a2724;
+  --color-sidebar-accent-foreground: #ece8e3;
+  --color-sidebar-border: #34312d;
+  --color-sidebar-ring: #6fa67f;
+  --color-surface: #24211f;
+  --color-brand: #86bb95;
+  --color-soft: #cdc8c1;
+  --color-subtle: #7e7a74;
+  --color-line-strong: #5a564f;
+  --color-ink: #ece8e3;
+  --color-ink-foreground: #161513;
+
+  /* Re-map the neutral/status scales used directly in components (50 = lightest surface in light mode). */
+  --color-zinc-50: #211f1d;
+  --color-zinc-100: #2a2724;
+  --color-zinc-200: #34312d;
+  --color-zinc-300: #46423d;
+  --color-zinc-400: #8a857e;
+  --color-zinc-500: #a09b94;
+  --color-zinc-600: #b9b4ad;
+  --color-zinc-700: #cdc8c1;
+  --color-zinc-800: #e0dcd6;
+  --color-zinc-900: #ece8e3;
+  --color-zinc-950: #f5f2ee;
+  --color-emerald-50: #16241b;
+  --color-emerald-100: #1c3023;
+  --color-emerald-500: #4fae6e;
+  --color-emerald-600: #5fbf7e;
+  --color-emerald-700: #7fd096;
+  --color-amber-50: #2a2112;
+  --color-amber-100: #33280f;
+  --color-amber-200: #5a4416;
+  --color-amber-500: #e0a934;
+  --color-amber-600: #e8b550;
+  --color-amber-700: #f0c36b;
+  --color-red-50: #2b1717;
+  --color-red-100: #3a1d1d;
+  --color-red-400: #f87171;
+  --color-red-500: #f87171;
+  --color-red-600: #fb8a8a;
+  --color-violet-500: #a98bff;
+  --color-emerald-200: #285a38;
+  --color-emerald-300: #2f6f45;
+  --color-emerald-800: #9fe0b2;
+  --color-red-200: #5a2828;
+  --color-red-300: #7a3333;
+  --color-red-800: #fca5a5;
+  --color-blue-50: #14202e;
+  --color-blue-100: #182a3d;
+  --color-blue-200: #234463;
+  --color-blue-600: #7ab3ec;
+  --color-blue-700: #93c2f2;
+  --color-green-50: #16241b;
+  --color-green-100: #1c3023;
+  --color-green-150: #1c3023;
+  --color-orange-100: #33220f;
+  --color-orange-700: #f0a45a;
 }
 
 :root {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
   color-scheme: light;
@@ -42,8 +134,8 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color: #1c1b1a;
-  background-color: #faf8f6;
+  color: var(--color-foreground);
+  background-color: var(--color-background);
 }
 
 body {
