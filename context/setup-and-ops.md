@@ -42,7 +42,7 @@ Other commands: `npm run build`, `npm run lint` (ESLint 9).
 ## requirements.txt notes
 
 All pins are `>=`; `backend/requirements.txt` lists `fastapi`, `uvicorn`, `sqlalchemy`, `python-jose`, `bcrypt`, `supabase`, LangChain pieces (`langchain`, `-core`, `-community`, `-chroma`, `-openai`, `-ollama`), `langgraph`, `chromadb`, `sentence-transformers`, PDF/OCR libs (`pymupdf`, `pdf2image`, `pytesseract`, `Pillow`), `openai`.
-- Used by the app: `openai`, `langchain-openai`, `langchain-chroma`, `chromadb`, `langchain-core`, PDF/OCR libs, `langgraph` (only because `rag_pipeline/__init__.py` compiles the graph at import).
+- Used by the app: `openai` (embeddings and LLM), `chromadb-client` (HTTP only, `CloudClient`), `langchain-core` (Document), `pymupdf` (pinned below 2.x). `rag_service._CollectionStore` wraps the Chroma collection; `rag_pipeline` imports are lazy. OCR libs (`pdf2image`, `pytesseract`, `Pillow`) and the legacy langgraph pipeline are not in requirements.
 - Not used by the app: `langchain-ollama` (eval baselines only), `sentence-transformers` (only the unused HuggingFace path), `langchain-community`, `langchain`.
 - Imported somewhere but **missing from requirements**: `langchain-huggingface` (only the unused `chroma_client.py`). `groq` is installed in the local venv but nothing imports it.
 
@@ -55,7 +55,7 @@ Git workflow: feature branches (`feat/ai`, `feat/local-ai`, `feat/quiz1`, ...) m
 
 Two Vercel projects from this one repo, both on the free plan:
 
-- **Backend project (root directory = repo root):** `api/index.py` exposes the FastAPI `app`, `vercel.json` rewrites every path to it, the root `requirements.txt` includes `backend/requirements.txt`, and `.vercelignore` keeps frontend/evals/docs out of the bundle. Set the env vars from `backend/example.env`, including `CORS_ORIGINS` (the frontend's Vercel URL; the API only answers listed origins) and `DATABASE_URL` (Supabase Postgres; `psycopg2-binary` is in the requirements). OCR is off by default on Vercel (`OCR_ENABLED`), so text PDFs index and scanned PDFs index nothing.
+- **Backend project (root directory = repo root):** `api/index.py` exposes the FastAPI `app`, `vercel.json` rewrites every path to it, the root `requirements.txt` includes `backend/requirements.txt`, and `.vercelignore` keeps frontend/evals/docs out of the bundle. Set the env vars from `backend/example.env`, including `CORS_ORIGINS` (the frontend's Vercel URL; the API only answers listed origins) and `DATABASE_URL` (Supabase Postgres; `psycopg2-binary` is in the requirements). The Python bundle must stay under Vercel's 500 MB limit (about 290 MB installed now); do not add full `chromadb`, `langchain`, `langchain-community`, `langgraph` or `pymupdf` 2.x. OCR is off by default on Vercel (`OCR_ENABLED`), so text PDFs index and scanned PDFs index nothing.
 - **Frontend project (root directory = `frontend`):** Vite preset, `frontend/vercel.json` rewrites to `index.html` for client-side routes. Set `VITE_API_URL` to the backend project's URL before building (it is baked in).
 - Auth works cross-site through the `Authorization` header; the cookie is not needed.
 - `backend/requirements.txt` no longer has `sentence-transformers` or `langchain-ollama`; eval-only packages are in `evals/requirements.txt`.

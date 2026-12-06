@@ -48,9 +48,55 @@ Notes:
 {context}"""
 
 
-def get_embeddings():
-    from langchain_openai import OpenAIEmbeddings
-    return OpenAIEmbeddings(model=EMBEDDING_MODEL)
+class _CollectionStore:
+    """Thin Chroma collection wrapper: OpenAI embeddings, add_documents, similarity_search.
+
+    Replaces langchain-chroma/langchain-openai to keep the Vercel bundle under its 500 MB limit.
+    """
+
+    def __init__(self, collection):
+        self._collection = collection
+
+    @staticmethod
+    def _embed(texts: list[str]) -> list[list[float]]:
+        from openai import OpenAI
+        client = OpenAI()
+        out: list[list[float]] = []
+        for i in range(0, len(texts), 100):
+            res = client.embeddings.create(model=EMBEDDING_MODEL, input=texts[i:i + 100])
+            out.extend(d.embedding for d in res.data)
+        return out
+
+    def add_documents(self, documents):
+        if not documents:
+            return
+        texts = [d.page_content for d in documents]
+        metas = [
+            {k: v for k, v in (d.metadata or {}).items() if isinstance(v, (str, int, float, bool))} or None
+            for d in documents
+        ]
+        self._collection.add(
+            ids=[str(uuid.uuid4()) for _ in documents],
+            documents=texts,
+            embeddings=self._embed(texts),
+            metadatas=metas,
+        )
+
+    def similarity_search(self, query: str, k: int = 4, filter: dict | None = None):
+        from langchain_core.documents import Document
+        where = None
+        if filter:
+            items = [{key: val} for key, val in filter.items()]
+            where = items[0] if len(items) == 1 else {"$and": items}
+        res = self._collection.query(
+            query_embeddings=self._embed([query]),
+            n_results=k,
+            where=where,
+            include=["documents", "metadatas"],
+        )
+        docs = res.get("documents", [[]])[0]
+        metas = res.get("metadatas", [[]])[0]
+        return [Document(page_content=t, metadata=m or {}) for t, m in zip(docs, metas)]
 
 
 def _resolve_syllabus(classroom_id: uuid.UUID) -> str:
@@ -83,7 +129,6 @@ def _resolve_invite_code(classroom_id: uuid.UUID) -> str:
 
 def get_vectorstore(classroom_id: uuid.UUID):
     import chromadb
-    from langchain_chroma import Chroma
     invite_code = _resolve_invite_code(classroom_id)
     collection_name = f"{CHROMA_COLLECTION_PREFIX}{invite_code}"
     chroma_client = chromadb.CloudClient(
@@ -91,11 +136,7 @@ def get_vectorstore(classroom_id: uuid.UUID):
         tenant=os.getenv("CHROMA_TENANT", "default"),
         database=os.getenv("CHROMA_DATABASE", "default"),
     )
-    return Chroma(
-        collection_name=collection_name,
-        embedding_function=get_embeddings(),
-        client=chroma_client,
-    )
+    return _CollectionStore(chroma_client.get_or_create_collection(name=collection_name))
 
 
 def index_resource(file_path: str, classroom_id: uuid.UUID, resource_id: uuid.UUID, resource_type: str = 'notes', source_name: str | None = None) -> bool:
