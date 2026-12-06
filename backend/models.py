@@ -23,7 +23,6 @@ class Users(Base):
     co_teaching_links = relationship("ClassroomTeacher", back_populates="teacher")
     enrollments = relationship("Enrollment", back_populates="student")
     quiz_attempts = relationship("QuizAttempt", back_populates="student")
-    flashcards_created = relationship("Flashcard", back_populates="creator")
     quizzes_created = relationship("Quiz", back_populates="creator")
     announcements_made = relationship("Announcement", back_populates="teacher")
 
@@ -45,13 +44,13 @@ class Classroom(Base):
     name = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     subject = Column(String, nullable=True)
+    syllabus = Column(Text, nullable=True)
     icon = Column(String, default='sigma')
     banner = Column(String, nullable=True)
     banner_color = Column(String, nullable=True)
     is_public = Column(Boolean, default=False)
     resources_enabled = Column(Boolean, default=True)
     quizzes_enabled = Column(Boolean, default=True)
-    flashcards_enabled = Column(Boolean, default=True)
     announcements_enabled = Column(Boolean, default=True)
     teacher_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     invite_code = Column(String, unique=True, default=lambda: str(uuid.uuid4())[:6].upper())
@@ -64,7 +63,6 @@ class Classroom(Base):
     resources = relationship("Resource", back_populates="classroom", cascade="all, delete-orphan")
     folders = relationship("Folder", back_populates="classroom", cascade="all, delete-orphan")
     quizzes = relationship("Quiz", back_populates="classroom", cascade="all, delete-orphan")
-    flashcards = relationship("Flashcard", back_populates="classroom", cascade="all, delete-orphan")
     announcements = relationship("Announcement", back_populates="classroom", cascade="all, delete-orphan")
 
 class Enrollment(Base):
@@ -144,6 +142,11 @@ class QuizQuestion(Base):
     options = Column(Text, nullable=False)  # JSON string of options
     correct_answer = Column(Integer, nullable=False)  # Index of correct option
     order = Column(Integer, default=0)
+    # Where an AI question came from; shown to teachers only, since the quote can give away the answer
+    explanation = Column(Text, nullable=True)
+    source_quote = Column(Text, nullable=True)
+    source_name = Column(String, nullable=True)
+    source_page = Column(Integer, nullable=True)
 
     # Relationships
     quiz = relationship("Quiz", back_populates="questions")
@@ -162,20 +165,6 @@ class QuizAttempt(Base):
     # Relationships
     quiz = relationship("Quiz", back_populates="attempts")
     student = relationship("Users", back_populates="quiz_attempts")
-
-class Flashcard(Base):
-    __tablename__ = 'flashcards'
-
-    id = Column(Integer, primary_key=True, index=True)
-    classroom_id = Column(Integer, ForeignKey('classrooms.id'), nullable=False)
-    front = Column(Text, nullable=False)
-    back = Column(Text, nullable=False)
-    created_by = Column(Integer, ForeignKey('users.id'), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    # Relationships
-    classroom = relationship("Classroom", back_populates="flashcards")
-    creator = relationship("Users", back_populates="flashcards_created")
 
 class Announcement(Base):
     __tablename__ = 'announcements'

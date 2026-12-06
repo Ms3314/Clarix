@@ -5,6 +5,9 @@ from pdf2image import convert_from_path
 import pytesseract
 from PIL import Image
 
+# Off by default on Vercel (no Tesseract). Set OCR_ENABLED=false where Tesseract/poppler are not installed. Scanned PDFs then index no text.
+OCR_ENABLED = os.getenv("OCR_ENABLED", "false" if os.getenv("VERCEL") else "true").lower() not in ("0", "false", "no")
+
 
 def is_handwritten_confidence(pdf_path: str, sample_pages: int = 3) -> float:
     """
@@ -66,5 +69,7 @@ def is_handwritten(pdf_path: str, threshold: float = 0.3) -> bool:
     Returns:
         True if handwritten, False if text-based
     """
+    if not OCR_ENABLED:
+        return False
     score = is_handwritten_confidence(pdf_path)
     return score > threshold

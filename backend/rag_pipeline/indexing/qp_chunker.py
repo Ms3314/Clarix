@@ -1,10 +1,6 @@
 import re
-import json
 from typing import Optional
 from langchain_core.documents import Document
-import os
-from langchain_ollama import ChatOllama
-from langchain_core.prompts import ChatPromptTemplate
 
 
 _QUESTION_START = re.compile(
@@ -143,66 +139,10 @@ def chunk_question_paper(
     return chunks
 
 
-def chunk_question_paper_llm(
-    pages: list[dict],
-    extra_metadata: Optional[dict] = None,
-    ollama_model: str = None,
-) -> list[Document]:
-    extra_metadata = extra_metadata or {}
-    full_text = "\n".join(p["text"] for p in pages if p.get("text"))
-    header = parse_qp_header(full_text)
-
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a question paper parser. Extract every question "
-         "from the text below and return ONLY a JSON array. Each item must "
-         "have these fields: question_number (int), question_text (string, "
-         "the full question), marks (int or null if not found), section "
-         "(string like 'A' or 'B', or null). Return ONLY the JSON array. "
-         "No explanation, no markdown, no backticks."),
-        ("user", "Question paper text:\n\n{text}"),
-    ])
-
-    llm = ChatOllama(model=ollama_model or os.getenv("OLLAMA_MODEL", "qwen3.5:latest"), temperature=0.0)
-    chain = prompt | llm
-
-    try:
-        response = chain.invoke({"text": full_text[:6000]})
-        raw = response.content.strip()
-        raw = re.sub(r"^```json|^```|```$", "", raw, flags=re.MULTILINE).strip()
-        questions = json.loads(raw)
-    except Exception as e:
-        print(f"[QP Chunker] LLM fallback failed: {e}")
-        return []
-
-    docs = []
-    for q in questions:
-        marks = q.get("marks")
-        section = q.get("section")
-        answer_type = _classify_answer_type(marks, section)
-        metadata = {
-            **header,
-            "chunk_type": "question",
-            "question_number": q.get("question_number"),
-            "marks": marks,
-            "answer_type": answer_type,
-            "section": section,
-            **extra_metadata,
-        }
-        docs.append(Document(page_content=q.get("question_text", ""), metadata=metadata))
-
-    return docs
-
-
 def smart_chunk_question_paper(
     pages: list[dict],
     extra_metadata: Optional[dict] = None,
-    llm_fallback_threshold: int = 2,
 ) -> list[Document]:
     docs = chunk_question_paper(pages, extra_metadata)
-
-    if len(docs) < llm_fallback_threshold:
-        print(f"[QP Chunker] Regex found {len(docs)} questions — trying LLM fallback")
-        docs = chunk_question_paper_llm(pages, extra_metadata)
-
     print(f"[QP Chunker] Final chunk count: {len(docs)}")
     return docs

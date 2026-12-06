@@ -4,6 +4,7 @@ uvicorn[standard]>=0.29.0
 
 # Database
 sqlalchemy>=2.0.0
+psycopg2-binary>=2.9   # Postgres driver (Supabase in production)
 
 # Auth
 python-jose[cryptography]>=3.3.0
@@ -32,7 +33,6 @@ langgraph>=0.2.0
 
 # RAG — Vector store
 chromadb>=0.4.0
-sentence-transformers>=2.2.0
 
 # RAG — PDF extraction
 pymupdf>=1.23.0
@@ -42,4 +42,3 @@ Pillow>=10.0.0
 
 # RAG — LLM
 openai>=1.0.0
-langchain-ollama>=0.2.0

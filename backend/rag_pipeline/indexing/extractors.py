@@ -8,6 +8,8 @@ from pdf2image import convert_from_path
 import pytesseract
 from PIL import Image
 
+from backend.rag_pipeline.indexing.detector import OCR_ENABLED
+
 
 def extract_text_from_pdf(pdf_path: str) -> List[dict]:
     """
@@ -38,6 +40,8 @@ def extract_text_with_ocr(pdf_path: str) -> List[dict]:
     
     Returns list of dicts with 'page', 'text', 'metadata'.
     """
+    if not OCR_ENABLED:
+        return []
     results = []
     images = convert_from_path(pdf_path)
     

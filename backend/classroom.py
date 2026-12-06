@@ -52,6 +52,7 @@ class ClassroomCreate(BaseModel):
     name: str
     description: str = ""
     subject: str = ""
+    syllabus: str = ""
     icon: str = "sigma"
     banner: str = ""
     banner_color: str = ""
@@ -81,13 +82,13 @@ class ClassroomUpdate(BaseModel):
     name: str
     description: str = ""
     subject: str = ""
+    syllabus: str | None = None  # None keeps the current syllabus, so a rename can't wipe it
     icon: str = "sigma"
     banner: str = ""
     banner_color: str = ""
     is_public: bool = False
     resources_enabled: bool = True
     quizzes_enabled: bool = True
-    flashcards_enabled: bool = True
     announcements_enabled: bool = True
 
 class StudentResponse(BaseModel):
@@ -129,6 +130,7 @@ async def create_classroom(
         name=classroom_data.name,
         description=classroom_data.description,
         subject=classroom_data.subject,
+        syllabus=classroom_data.syllabus,
         icon=classroom_data.icon,
         banner=classroom_data.banner or None,
         banner_color=classroom_data.banner_color or None,
@@ -164,6 +166,7 @@ async def create_classroom(
             "name": new_classroom.name,
             "description": new_classroom.description,
             "subject": new_classroom.subject,
+            "syllabus": new_classroom.syllabus,
             "icon": new_classroom.icon,
             "banner": new_classroom.banner,
             "banner_color": new_classroom.banner_color,
@@ -205,7 +208,6 @@ async def list_classrooms(
                 "is_public": c.is_public,
                 "resources_enabled": c.resources_enabled,
                 "quizzes_enabled": c.quizzes_enabled,
-                "flashcards_enabled": c.flashcards_enabled,
                 "announcements_enabled": c.announcements_enabled,
                 "teacher_id": c.teacher_id,
                 "teacher_name": c.teacher.username if c.teacher else None,
@@ -243,7 +245,6 @@ async def get_classroom_by_invite(
         "is_public": classroom.is_public,
         "resources_enabled": classroom.resources_enabled,
         "quizzes_enabled": classroom.quizzes_enabled,
-        "flashcards_enabled": classroom.flashcards_enabled,
         "announcements_enabled": classroom.announcements_enabled,
         "teacher_id": classroom.teacher_id,
         "teacher_name": teacher_name,
@@ -295,12 +296,12 @@ async def get_classroom(
         "name": classroom.name,
         "description": classroom.description,
         "subject": classroom.subject,
+        "syllabus": classroom.syllabus,
         "icon": classroom.icon,
         "banner": classroom.banner,
         "is_public": classroom.is_public,
         "resources_enabled": classroom.resources_enabled,
         "quizzes_enabled": classroom.quizzes_enabled,
-        "flashcards_enabled": classroom.flashcards_enabled,
         "announcements_enabled": classroom.announcements_enabled,
         "teacher_id": classroom.teacher_id,
         "invite_code": classroom.invite_code,
@@ -325,13 +326,14 @@ async def update_classroom(
     classroom.name = request.name
     classroom.description = request.description
     classroom.subject = request.subject
+    if request.syllabus is not None:
+        classroom.syllabus = request.syllabus
     classroom.icon = request.icon
     classroom.banner = request.banner or None
     classroom.banner_color = request.banner_color or None
     classroom.is_public = request.is_public
     classroom.resources_enabled = request.resources_enabled
     classroom.quizzes_enabled = request.quizzes_enabled
-    classroom.flashcards_enabled = request.flashcards_enabled
     classroom.announcements_enabled = request.announcements_enabled
     db.commit()
     db.refresh(classroom)
@@ -350,12 +352,12 @@ async def update_classroom(
         "name": classroom.name,
         "description": classroom.description,
         "subject": classroom.subject,
+        "syllabus": classroom.syllabus,
         "icon": classroom.icon,
         "banner": classroom.banner,
         "is_public": classroom.is_public,
         "resources_enabled": classroom.resources_enabled,
         "quizzes_enabled": classroom.quizzes_enabled,
-        "flashcards_enabled": classroom.flashcards_enabled,
         "announcements_enabled": classroom.announcements_enabled,
         "teacher_id": classroom.teacher_id,
         "invite_code": classroom.invite_code,

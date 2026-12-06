@@ -7,6 +7,7 @@ from backend.models import Users, Classroom, Resource, Folder, ChatSession, Chat
 from backend.Database import get_db
 from backend.rag_service import index_resource, generate_rag_response, generate_conversation_title, delete_resource_from_vectorstore
 import os
+import re
 import tempfile
 import time
 from datetime import datetime
@@ -265,15 +266,7 @@ async def save_annotations(
     return {"message": "Annotations saved"}
 
 
-@router.post("/{classroom_id}/resources/upload", status_code=status.HTTP_201_CREATED)
-async def upload_resource(
-    classroom_id: int,
-    file: UploadFile = File(...),
-    folder_id: Optional[int] = Form(None),
-    resource_type: str = Form('notes'),
-    teacher: Users = Depends(get_current_teacher),
-    db: Session = Depends(get_db)
-):
+def _owned_classroom(db: Session, classroom_id: int, teacher: Users, folder_id: Optional[int]) -> Classroom:
     classroom = db.query(Classroom).filter(
         Classroom.id == classroom_id,
         Classroom.teacher_id == teacher.id
@@ -285,23 +278,18 @@ async def upload_resource(
         folder = db.query(Folder).filter(Folder.id == folder_id, Folder.classroom_id == classroom_id).first()
         if not folder:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    return classroom
 
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
 
-    file_bytes = await file.read()
-    file_size = len(file_bytes)
-    timestamp = int(time.time() * 1000)
-    file_path = f"public/{timestamp}-{file.filename}"
-
-    full_url = _upload_to_supabase(file_bytes, file_path, "application/pdf")
-
+def _create_and_index(db: Session, classroom_id: int, folder_id: Optional[int], filename: str,
+                      full_url: str, file_bytes: bytes, resource_type: str) -> Resource:
+    """Save the Resource row, then index the PDF (PYQs use the QP chunker, notes/other the regular one)."""
     resource = Resource(
         classroom_id=classroom_id,
         folder_id=folder_id,
-        filename=file.filename,
+        filename=filename,
         file_path=full_url,
-        file_size=file_size,
+        file_size=len(file_bytes),
         resource_type=resource_type,
         indexed=False
     )
@@ -309,14 +297,13 @@ async def upload_resource(
     db.commit()
     db.refresh(resource)
 
-    # Index the resource (PYQs use QP chunker, notes/other use regular chunker)
     indexed = False
     try:
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
             tmp.write(file_bytes)
             tmp_path = tmp.name
 
-        indexed = index_resource(tmp_path, classroom_id, resource.id, resource_type)
+        indexed = index_resource(tmp_path, classroom_id, resource.id, resource_type, filename)
         os.remove(tmp_path)
     except Exception as e:
         print(f"[Resources] Error indexing resource: {e}")
@@ -326,7 +313,112 @@ async def upload_resource(
     resource.indexed = indexed
     resource.indexed_at = datetime.utcnow() if indexed else None
     db.commit()
+    return resource
 
+
+@router.post("/{classroom_id}/resources/upload", status_code=status.HTTP_201_CREATED)
+async def upload_resource(
+    classroom_id: int,
+    file: UploadFile = File(...),
+    folder_id: Optional[int] = Form(None),
+    resource_type: str = Form('notes'),
+    teacher: Users = Depends(get_current_teacher),
+    db: Session = Depends(get_db)
+):
+    """Upload through the API. Fine locally; on Vercel bodies over ~4.5 MB are rejected, so the app uses
+    upload-url + register below instead."""
+    _owned_classroom(db, classroom_id, teacher, folder_id)
+
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
+
+    file_bytes = await file.read()
+    timestamp = int(time.time() * 1000)
+    file_path = f"public/{timestamp}-{file.filename}"
+
+    full_url = _upload_to_supabase(file_bytes, file_path, "application/pdf")
+    resource = _create_and_index(db, classroom_id, folder_id, file.filename, full_url, file_bytes, resource_type)
+
+    return {
+        "message": "Resource uploaded successfully",
+        "resource": get_resource_response(resource)
+    }
+
+
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "50")) * 1024 * 1024
+
+
+class UploadUrlRequest(BaseModel):
+    filename: str
+
+
+class RegisterResourceRequest(BaseModel):
+    path: str
+    filename: str
+    folder_id: Optional[int] = None
+    resource_type: str = "notes"
+
+
+def _classroom_prefix(classroom_id: int) -> str:
+    return f"public/c{classroom_id}/"
+
+
+@router.post("/{classroom_id}/resources/upload-url")
+async def create_upload_url(
+    classroom_id: int,
+    data: UploadUrlRequest,
+    teacher: Users = Depends(get_current_teacher),
+    db: Session = Depends(get_db)
+):
+    """Step 1 of a direct upload: a one-time signed URL so the browser can send the PDF straight to
+    Supabase Storage instead of through this API."""
+    _owned_classroom(db, classroom_id, teacher, None)
+    if not data.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
+
+    supabase = get_supabase_client()
+    if not supabase:
+        raise HTTPException(status_code=503, detail="Supabase not configured")
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", data.filename)
+    path = f"{_classroom_prefix(classroom_id)}{int(time.time() * 1000)}-{safe_name}"
+    signed = supabase.storage.from_(BUCKET_NAME).create_signed_upload_url(path)
+    return {"bucket": BUCKET_NAME, "path": path, "token": signed["token"]}
+
+
+@router.post("/{classroom_id}/resources/register", status_code=status.HTTP_201_CREATED)
+async def register_resource(
+    classroom_id: int,
+    data: RegisterResourceRequest,
+    teacher: Users = Depends(get_current_teacher),
+    db: Session = Depends(get_db)
+):
+    """Step 2 of a direct upload: the PDF is already in Supabase Storage; save it and index it."""
+    _owned_classroom(db, classroom_id, teacher, data.folder_id)
+    if not data.path.startswith(_classroom_prefix(classroom_id)) or not data.path.lower().endswith(".pdf"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid file path")
+
+    supabase = get_supabase_client()
+    if not supabase:
+        raise HTTPException(status_code=503, detail="Supabase not configured")
+    try:
+        file_bytes = supabase.storage.from_(BUCKET_NAME).download(data.path)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uploaded file not found in storage")
+
+    # The browser uploaded this, so check it really is a PDF of a sane size before spending embedding money on it.
+    if not file_bytes.startswith(b"%PDF-") or len(file_bytes) > MAX_UPLOAD_BYTES:
+        try:
+            supabase.storage.from_(BUCKET_NAME).remove([data.path])
+        except Exception:
+            pass
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File must be a PDF under {MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
+        )
+
+    full_url = f"{os.getenv('SUPABASE_URL')}/storage/v1/object/public/{BUCKET_NAME}/{data.path}"
+    resource = _create_and_index(db, classroom_id, data.folder_id, data.filename, full_url, file_bytes, data.resource_type)
     return {
         "message": "Resource uploaded successfully",
         "resource": get_resource_response(resource)

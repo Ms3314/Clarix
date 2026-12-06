@@ -1,4 +1,4 @@
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, status, Depends, HTTPException
+from fastapi import FastAPI, Request, status, Depends, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from pathlib import Path
@@ -20,6 +20,14 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 app = FastAPI(title="Clarix API", version="1.0.0")
 
+# Browser origins allowed to call the API (comma separated). Set CORS_ORIGINS to the deployed frontend URL.
+ALLOWED_ORIGINS = {
+    o.strip().rstrip("/")
+    for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+    if o.strip()
+}
+
+
 class CORSMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         origin = request.headers.get("origin", "")
@@ -27,8 +35,10 @@ class CORSMiddleware(BaseHTTPMiddleware):
             response = Response(status_code=200)
         else:
             response = await call_next(request)
-        response.headers["Access-Control-Allow-Origin"] = origin or "*"
-        response.headers["Access-Control-Allow-Credentials"] = "true"
+        if origin in ALLOWED_ORIGINS:
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+            response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS, PATCH"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Cookie"
         return response
@@ -39,7 +49,6 @@ app.add_middleware(CORSMiddleware)
 from backend.classroom import router as classroom_router
 from backend.resources import router as resources_router
 from backend.quiz import router as quiz_router
-from backend.flashcard import router as flashcard_router
 from backend.announcements import router as announcements_router
 from backend.profile import router as profile_router
 
@@ -47,45 +56,8 @@ app.include_router(auth.router)
 app.include_router(classroom_router)
 app.include_router(resources_router)
 app.include_router(quiz_router)
-app.include_router(flashcard_router)
 app.include_router(announcements_router)
 app.include_router(profile_router)
-
-# Connection Manager with ROOM support (kept for potential WebSocket features)
-class ConnectionManager:
-    def __init__(self):
-        self.rooms: dict[str, list[WebSocket]] = {}
-        self.messages: dict[str, list[str]] = {}
-
-    async def connect(self, websocket: WebSocket, room: str):
-        await websocket.accept()
-        if room not in self.rooms:
-            self.rooms[room] = []
-        self.rooms[room].append(websocket)
-
-    def store_message(self, room: str, message: str):
-        if room not in self.messages:
-            self.messages[room] = []
-        self.messages[room].append(message)
-
-    def disconnect(self, websocket: WebSocket, room: str):
-        if room in self.rooms:
-            if websocket in self.rooms[room]:
-                self.rooms[room].remove(websocket)
-            if not self.rooms[room]:
-                del self.rooms[room]
-
-    async def send_personal_message(self, message: str, websocket: WebSocket):
-        await websocket.send_text(message)
-
-    async def broadcast(self, message: str, room: str):
-        for connection in list(self.rooms.get(room, [])):
-            try:
-                await connection.send_text(message)
-            except:
-                self.rooms[room].remove(connection)
-
-manager = ConnectionManager()
 
 @app.get("/")
 async def root():
@@ -117,27 +89,6 @@ async def get_teacher_resources(
         for r in resources
     ]}
 
-# WebSocket endpoint (kept for future real-time features)
-@app.websocket("/ws/{room}/{username}")
-async def websocket_endpoint(websocket: WebSocket, room: str, username: str):
-    await manager.connect(websocket, room)
-
-    if room in manager.messages:
-        for msg in manager.messages[room]:
-            await manager.send_personal_message(msg, websocket)
-
-    try:
-        await manager.broadcast(f"🔵 {username} joined the room", room)
-
-        while True:
-            data = await websocket.receive_text()
-            manager.store_message(room, f"💬 {username}: {data}")
-            await manager.broadcast(f"💬 {username}: {data}", room)
-
-    except WebSocketDisconnect:
-        manager.disconnect(websocket, room)
-        await manager.broadcast(f"🔴 {username} left the room", room)
-
 # Create tables on startup
 @app.on_event("startup")
 async def startup_event():
@@ -165,6 +116,9 @@ async def startup_event():
             if 'subject' not in cls_columns:
                 conn.exec_driver_sql("ALTER TABLE classrooms ADD COLUMN subject VARCHAR")
                 print("[Startup] Added subject column to classrooms")
+            if 'syllabus' not in cls_columns:
+                conn.exec_driver_sql("ALTER TABLE classrooms ADD COLUMN syllabus TEXT")
+                print("[Startup] Added syllabus column to classrooms")
             if 'icon' not in cls_columns:
                 conn.exec_driver_sql("ALTER TABLE classrooms ADD COLUMN icon VARCHAR DEFAULT 'sigma'")
                 print("[Startup] Added icon column to classrooms")
@@ -183,15 +137,26 @@ async def startup_event():
             if 'quizzes_enabled' not in cls_columns:
                 conn.exec_driver_sql("ALTER TABLE classrooms ADD COLUMN quizzes_enabled BOOLEAN DEFAULT TRUE")
                 print("[Startup] Added quizzes_enabled column to classrooms")
-            if 'flashcards_enabled' not in cls_columns:
-                conn.exec_driver_sql("ALTER TABLE classrooms ADD COLUMN flashcards_enabled BOOLEAN DEFAULT TRUE")
-                print("[Startup] Added flashcards_enabled column to classrooms")
             if 'announcements_enabled' not in cls_columns:
                 conn.exec_driver_sql("ALTER TABLE classrooms ADD COLUMN announcements_enabled BOOLEAN DEFAULT TRUE")
                 print("[Startup] Added announcements_enabled column to classrooms")
             conn.commit()
     except Exception as e:
         print(f"[Startup] Classroom migration note: {e}")
+
+    # Add source columns to quiz_questions if missing
+    try:
+        from sqlalchemy import inspect
+        inspector = inspect(engine)
+        question_columns = [c['name'] for c in inspector.get_columns('quiz_questions')]
+        with engine.connect() as conn:
+            for name, sql_type in (('explanation', 'TEXT'), ('source_quote', 'TEXT'), ('source_name', 'VARCHAR'), ('source_page', 'INTEGER')):
+                if name not in question_columns:
+                    conn.exec_driver_sql(f"ALTER TABLE quiz_questions ADD COLUMN {name} {sql_type}")
+                    print(f"[Startup] Added {name} column to quiz_questions")
+            conn.commit()
+    except Exception as e:
+        print(f"[Startup] Quiz question migration note: {e}")
 
     # Create folders table if missing
     try:

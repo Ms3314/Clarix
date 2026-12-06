@@ -1,6 +1,10 @@
 from typing import List
 from langchain_core.documents import Document
 
+# The sizes the retrieval eval picked (see context/evals.md).
+NOTE_CHUNK_SIZE = 1000
+NOTE_CHUNK_OVERLAP = 100
+
 
 def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]:
     if not text or len(text) <= chunk_size:
@@ -56,7 +60,7 @@ def create_langchain_documents(pages: List[dict]) -> List[Document]:
 
     for page_data in pages:
         text = page_data['text']
-        chunks = chunk_text(text)
+        chunks = chunk_text(text, NOTE_CHUNK_SIZE, NOTE_CHUNK_OVERLAP)
 
         for chunk_idx, chunk in enumerate(chunks):
             if chunk.strip():

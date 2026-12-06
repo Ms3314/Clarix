@@ -21,7 +21,10 @@ router = APIRouter(
     tags=["auth"]
 )
 
-SECRET_KEY = os.getenv("SECRET_KEY", "342e8he8eenu32329h293he293e23ec2ec98uc93h49cbf984arqy8940vryq34r")
+# No built-in fallback on Vercel: a key that is public in the repo would let anyone forge login tokens.
+SECRET_KEY = os.getenv("SECRET_KEY") or (None if os.getenv("VERCEL") else "342e8he8eenu32329h293he293e23ec2ec98uc93h49cbf984arqy8940vryq34r")
+if not SECRET_KEY:
+    raise RuntimeError("SECRET_KEY must be set")
 ALGORITHM = "HS256"
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token")
