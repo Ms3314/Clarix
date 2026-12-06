@@ -283,7 +283,7 @@ const ClassroomDetail = () => {
     setShowAIModal(false)
   }
 
-  if (pageLoading) {
+  if (pageLoading || (!classroom && !getEntityError(numericId, 'classroom'))) {
     return (
       <PageLoader label="Loading classroom" />
     )

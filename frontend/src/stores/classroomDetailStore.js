@@ -3,6 +3,10 @@ import api from '@/lib/api'
 
 const STALE_MS = 5 * 60 * 1000
 
+// Requests in flight, so a second caller (React StrictMode runs effects twice) waits for the same
+// request instead of returning early and letting the page render before any data has arrived.
+const inflight = new Map()
+
 const useClassroomDetailStore = create((set, get) => ({
   _data: {},
   _meta: {},
@@ -18,10 +22,11 @@ const useClassroomDetailStore = create((set, get) => ({
   _ensureEntity: async (id, entity, fetcher, force = false, staleMs = STALE_MS) => {
     const metaKey = `${id}:${entity}`
     const { _fetching, _meta } = get()
-    if (_fetching[metaKey]) return
+    if (_fetching[metaKey]) return inflight.get(metaKey)
     if (!force && _meta[metaKey] && Date.now() - _meta[metaKey] < staleMs) return
 
     set({ _fetching: { ..._fetching, [metaKey]: true }, _errors: { ...get()._errors, [metaKey]: null } })
+    const run = async () => {
     try {
       const data = await fetcher(id)
       set({
@@ -38,6 +43,10 @@ const useClassroomDetailStore = create((set, get) => ({
       })
       return null
     }
+    }
+    const promise = run().finally(() => inflight.delete(metaKey))
+    inflight.set(metaKey, promise)
+    return promise
   },
 
   invalidateEntity: (id, entity) => {
@@ -78,7 +87,7 @@ const useClassroomDetailStore = create((set, get) => ({
       const metaKey = `${id}:${e}`
       const meta = get()._meta[metaKey]
       const fetching = get()._fetching[metaKey]
-      if (fetching) return false
+      if (fetching) return true
       if (force) return true
       return !meta || Date.now() - meta >= STALE_MS
     })
