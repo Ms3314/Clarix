@@ -121,10 +121,10 @@ export default () => {
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div>
                 <label className="text-soft text-sm font-medium block mb-1.5">
-                  Username
+                  {isLogin ? "Username or email" : "Username"}
                 </label>
                 <input
-                  placeholder="Enter your username"
+                  placeholder={isLogin ? "Enter your username or email" : "Enter your username"}
                   value={formData.username}
                   onChange={(e) =>
                     setFormData({ ...formData, username: e.target.value })

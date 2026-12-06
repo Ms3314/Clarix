@@ -106,7 +106,11 @@ async def get_current_student(request: Request, db: db_dependency):
     return user
 
 def authenticate_user(username: str, password: str, db: Session):
-    user = db.query(Users).filter(Users.username == username).first()
+    from sqlalchemy import func, or_
+    identifier = username.strip()
+    user = db.query(Users).filter(
+        or_(Users.username == identifier, func.lower(Users.email) == identifier.lower())
+    ).first()
     if not user:
         return False
     if not bcrypt.checkpw(password.encode('utf-8'), user.hashed_password.encode('utf-8')):
