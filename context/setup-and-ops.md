@@ -50,3 +50,14 @@ All pins are `>=`; `backend/requirements.txt` lists `fastapi`, `uvicorn`, `sqlal
 
 No automated tests for the app, no CI config, no Dockerfile in the repo (the `evals/` harness is separate, see [evals.md](evals.md)).
 Git workflow: feature branches (`feat/ai`, `feat/local-ai`, `feat/quiz1`, ...) merged to `main` through numbered PRs by collaborator Kash4511.
+
+## Deploying on Vercel (added 2026-12-06, untested end to end)
+
+Two Vercel projects from this one repo, both on the free plan:
+
+- **Backend project (root directory = repo root):** `api/index.py` exposes the FastAPI `app`, `vercel.json` rewrites every path to it, the root `requirements.txt` includes `backend/requirements.txt`, and `.vercelignore` keeps frontend/evals/docs out of the bundle. Set the env vars from `backend/example.env`, including `CORS_ORIGINS` (the frontend's Vercel URL; the API only answers listed origins) and `DATABASE_URL` (Supabase Postgres; `psycopg2-binary` is in the requirements). OCR is off by default on Vercel (`OCR_ENABLED`), so text PDFs index and scanned PDFs index nothing.
+- **Frontend project (root directory = `frontend`):** Vite preset, `frontend/vercel.json` rewrites to `index.html` for client-side routes. Set `VITE_API_URL` to the backend project's URL before building (it is baked in).
+- Auth works cross-site through the `Authorization` header; the cookie is not needed.
+- `backend/requirements.txt` no longer has `sentence-transformers` or `langchain-ollama`; eval-only packages are in `evals/requirements.txt`.
+- **Uploads:** the browser sends PDFs straight to Supabase Storage (signed URL), so Vercel's ~4.5 MB request-body limit does not apply; `register` then downloads the file and indexes it. Untested against a real Supabase project.
+- **Known limits, not yet checked:** the function timeout for indexing a large PDF is untested. Startup `ALTER TABLE` migrations on Postgres and a full login against the deployed backend are also unverified. Cloudflare Workers was ruled out for the backend (no PyMuPDF or `chromadb` client in Pyodide, no threads).

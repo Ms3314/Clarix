@@ -1,4 +1,8 @@
-"""A DeepEval judge model that runs through the OpenAI Batch API (50% cheaper, asynchronous).
+"""A DeepEval judge model that runs through a batch API (about 50% cheaper, asynchronous).
+
+Two backends: the OpenAI Batch API (model names without a slash, e.g. "gpt-6-luna") and the
+OpenRouter Batch API (names with a slash, e.g. "openai/gpt-oss-120b"; needs OPENROUTER_API_KEY in
+the root .env and a `:batch` variant of the model on OpenRouter).
 
 DeepEval metrics call the judge one request at a time and wait for each answer. Here every metric
 runs concurrently; each `a_generate` call parks on a future. When all metrics are blocked, the
@@ -6,6 +10,10 @@ queued requests are sent as ONE batch, the answers are fed back, and the metrics
 next step (a metric with three LLM steps costs three rounds). Identical requests are de-duplicated
 and cached on disk, so re-running only pays for new questions, and a hard budget refuses to submit a
 batch whose projected cost would pass the cap.
+
+Run one judge process at a time per model. Different answers can share a request (the same chunks give
+the same truth-extraction prompt); concurrent runs each pay for it and get different text, so a later
+run reads another run's text from the cache, builds different next-step prompts and misses its saved batch.
 
     judge = BatchJudge(model="gpt-6-luna", budget_usd=0.08)
     metric = FaithfulnessMetric(model=judge, include_reason=False)
@@ -16,10 +24,12 @@ Smoke test (one tiny request, about $0.00001): python3 -m evals.batch_judge --sm
 import asyncio
 import hashlib
 import json
+import os
 import tempfile
 import time
 from pathlib import Path
 
+import requests
 from deepeval.models import DeepEvalBaseLLM
 from dotenv import load_dotenv
 
@@ -101,14 +111,123 @@ class OpenAIBatchBackend:
         return out
 
 
+OPENROUTER = "https://openrouter.ai/api/v1"
+
+
+def openrouter_batch_rates(model: str):
+    """(input, output) USD per token for `<model>:batch`, read live from OpenRouter's public model list."""
+    models = requests.get(f"{OPENROUTER}/models", timeout=30).json()["data"]
+    for m in models:
+        if m["id"] == f"{model}:batch":
+            return float(m["pricing"]["prompt"]), float(m["pricing"]["completion"])
+    raise ValueError(f"{model} has no :batch variant on OpenRouter")
+
+
+class OpenRouterBatchBackend:
+    """Same contract as OpenAIBatchBackend, through OpenRouter's POST /batches. A batch that was
+    submitted but not collected (crash, timeout) is remembered in .judge_cache/inflight_*.json and
+    resumed instead of paid for twice."""
+
+    FINAL = ("completed", "failed", "expired", "cancelled")
+
+    def __init__(self, model: str, poll_s: int = 30, max_wait_s: int = 86400, effort: str = "low"):
+        load_dotenv(ROOT / ".env")
+        key = os.environ.get("OPENROUTER_API_KEY")
+        if not key:
+            raise RuntimeError("OPENROUTER_API_KEY is not set (put it in the root .env)")
+        self.headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        self.model, self.poll_s, self.max_wait_s, self.effort = model, poll_s, max_wait_s, effort
+
+    def body(self, req):
+        body = {"messages": [{"role": "user", "content": req["prompt"]}], "max_tokens": MAX_COMPLETION_TOKENS,
+                "reasoning": {"effort": self.effort}}
+        if req["schema_json"]:
+            body["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": req["schema_name"][:60], "strict": True, "schema": json.loads(req["schema_json"])}}
+        return body
+
+    def submit(self, reqs, state):
+        CACHE_DIR.mkdir(exist_ok=True)
+        sig = hashlib.sha256("".join(sorted(r["key"] for r in reqs)).encode()).hexdigest()[:16]
+        inflight = CACHE_DIR / f"inflight_{self.model.replace('/', '__')}_{sig}.json"
+        if inflight.exists():
+            batch_id = json.loads(inflight.read_text())["batch_id"]
+            print(f"  resuming batch {batch_id} (already submitted, not paying twice)", flush=True)
+        else:
+            payload = {"endpoint": "/v1/chat/completions", "model": self.model,   # order matters: requests last
+                       "requests": [{"custom_id": r["key"], "body": self.body(r)} for r in reqs]}
+            resp = requests.post(f"{OPENROUTER}/batches", headers=self.headers, json=payload, timeout=120)
+            if resp.status_code != 202:
+                raise RuntimeError(f"batch submit {resp.status_code}: {resp.text[:300]}")
+            batch_id = resp.json()["id"]
+            inflight.write_text(json.dumps({"batch_id": batch_id, "model": self.model}))
+        state["batch_id"] = batch_id
+        try:
+            out = self.wait(batch_id, state)
+        except BatchPending:
+            raise                      # keep the inflight marker so a rerun resumes this batch
+        except Exception:
+            inflight.unlink(missing_ok=True)   # batch is dead; a rerun may submit a fresh one
+            raise
+        inflight.unlink(missing_ok=True)
+        return out
+
+    def wait(self, batch_id, state):
+        start = time.time()
+        while True:
+            r = requests.get(f"{OPENROUTER}/batches/{batch_id}", headers=self.headers, timeout=60)
+            if r.status_code in (429,) or r.status_code >= 500:
+                time.sleep(self.poll_s * 2)
+                continue
+            if r.status_code == 404 and time.time() - start < 300:
+                time.sleep(5)          # a just-submitted batch is not visible for a moment
+                continue
+            if r.status_code != 200:
+                raise RuntimeError(f"batch poll {r.status_code}: {r.text[:300]}")
+            b = r.json()
+            c = b.get("request_counts") or {}
+            print(f"  batch {batch_id[-8:]}: {b['status']} ({c.get('completed')}/{c.get('total')} done, "
+                  f"{c.get('failed')} failed, provider {b.get('provider')})", flush=True)
+            if b["status"] in self.FINAL and (b["status"] != "completed" or b.get("results") is not None):
+                break
+            if time.time() - start > self.max_wait_s:
+                raise BatchPending(f"batch {batch_id} still {b['status']}; rerun to resume")
+            time.sleep(self.poll_s)
+        if b["status"] != "completed":
+            raise RuntimeError(f"batch {batch_id} ended as {b['status']}: {b.get('error')}")
+        state["cost_usd"] = (b.get("usage") or {}).get("cost")
+        out = {}
+        for row in b["results"]:
+            resp = row.get("response")
+            if row.get("error") or not resp or resp.get("status_code") != 200:
+                out[row["custom_id"]] = {"error": str(row.get("error") or resp)[:300]}
+                continue
+            body = resp["body"]
+            usage = body.get("usage") or {}
+            out[row["custom_id"]] = {"text": body["choices"][0]["message"].get("content") or "",
+                                     "in": usage.get("prompt_tokens", 0), "out": usage.get("completion_tokens", 0)}
+        return out
+
+
 class BatchJudge(DeepEvalBaseLLM):
-    def __init__(self, model="gpt-6-luna", budget_usd=0.08, total_budget_usd=0.10, backend=None, cache_name=None):
+    def __init__(self, model="gpt-6-luna", budget_usd=0.08, total_budget_usd=0.10, backend=None, cache_name=None,
+                 effort="low", allow_submit=True, max_rounds=None):
         self.model_name = model
         self.budget_usd = budget_usd              # cap for this run
         self.total_budget_usd = total_budget_usd  # cap across all runs, tracked in LEDGER
+        self.allow_submit = allow_submit          # False: report what would be sent, submit nothing
+        self.max_rounds = max_rounds              # stop submitting after this many batches in one run
+        self.refused = []                         # (requests, projected cost) of each round not submitted
+        if backend is None and "/" in model:
+            backend = OpenRouterBatchBackend(model, effort=effort)
         self.backend = backend or OpenAIBatchBackend(model)
+        if isinstance(self.backend, OpenRouterBatchBackend):
+            self.rate_in, self.rate_out = openrouter_batch_rates(model)   # already batch prices
+        else:
+            pin, pout = PRICES[model]
+            self.rate_in, self.rate_out = BATCH_DISCOUNT * pin, BATCH_DISCOUNT * pout
         CACHE_DIR.mkdir(exist_ok=True)
-        self.cache_path = CACHE_DIR / f"{cache_name or model}.jsonl"
+        self.cache_path = CACHE_DIR / f"{(cache_name or model).replace('/', '__')}.jsonl"
         self.cache = {}
         if self.cache_path.exists():
             for line in self.cache_path.read_text().splitlines():
@@ -159,9 +278,8 @@ class BatchJudge(DeepEvalBaseLLM):
 
     # ---- batching ----
     def projected_cost(self, reqs):
-        pin, pout = PRICES[self.model_name]
         tin = sum(len(r["prompt"]) + len(r["schema_json"]) for r in reqs) / CHARS_PER_TOKEN
-        return BATCH_DISCOUNT * (tin * pin + len(reqs) * EXPECTED_OUTPUT_TOKENS * pout)
+        return tin * self.rate_in + len(reqs) * EXPECTED_OUTPUT_TOKENS * self.rate_out
 
     def ledger_total(self):
         """Estimated USD spent by every run of this judge model (smoke tests excluded via cache_name)."""
@@ -175,8 +293,7 @@ class BatchJudge(DeepEvalBaseLLM):
         path.write_text(json.dumps(data, indent=2))
 
     def actual_cost(self, tokens_in, tokens_out):
-        pin, pout = PRICES[self.model_name]
-        return BATCH_DISCOUNT * (tokens_in * pin + tokens_out * pout)
+        return tokens_in * self.rate_in + tokens_out * self.rate_out
 
     async def drive(self, coros):
         """Run metric coroutines to completion, flushing queued judge requests as batches."""
@@ -199,6 +316,11 @@ class BatchJudge(DeepEvalBaseLLM):
                                  f"${self.total_budget_usd:.2f}; nothing submitted")
             self._resolve(pending, {k: {"error": str(err)} for k in pending})
             return
+        if not self.allow_submit or (self.max_rounds is not None and self.rounds >= self.max_rounds):
+            self.refused.append((len(reqs), projected))
+            print(f"NOT SUBMITTED: {len(reqs)} requests, projected ${projected:.4f}", flush=True)
+            self._resolve(pending, {k: {"error": "not submitted"} for k in pending})
+            return
         self.rounds += 1
         print(f"round {self.rounds}: {len(reqs)} requests, projected ${projected:.4f} "
               f"(spent so far ${self.spent_usd:.4f}, budget ${self.budget_usd:.2f})", flush=True)
@@ -210,7 +332,7 @@ class BatchJudge(DeepEvalBaseLLM):
             return
         tin = sum(v.get("in", 0) for v in results.values())
         tout = sum(v.get("out", 0) for v in results.values())
-        cost = self.actual_cost(tin, tout)
+        cost = state.get("cost_usd") or self.actual_cost(tin, tout)   # OpenRouter reports the real charge
         self.spent_usd += cost
         self.ledger_add(cost)
         print(f"  done: {tin} in / {tout} out tokens, actual about ${cost:.4f}", flush=True)
@@ -231,13 +353,13 @@ class BatchJudge(DeepEvalBaseLLM):
             fut.get_loop().call_soon_threadsafe(fut.set_result, row)
 
 
-def smoke():
+def smoke(model="gpt-6-luna"):
     from pydantic import BaseModel
 
     class Ok(BaseModel):
         ok: bool
 
-    judge = BatchJudge(model="gpt-6-luna", budget_usd=0.01, cache_name="smoke")
+    judge = BatchJudge(model=model, budget_usd=0.01, cache_name="smoke_" + model)
 
     async def one():
         return await judge.a_generate('Reply with JSON {"ok": true}.', schema=Ok)
@@ -248,5 +370,6 @@ def smoke():
 
 if __name__ == "__main__":
     import sys
-    if "--smoke" in sys.argv:
-        smoke()
+    if "--smoke" in sys.argv:       # python3 -m evals.batch_judge --smoke [model]
+        rest = [a for a in sys.argv[1:] if a != "--smoke"]
+        smoke(*rest[:1])

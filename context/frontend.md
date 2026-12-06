@@ -28,7 +28,7 @@ Guards only check that `localStorage['clarix_token']` exists; real validation ha
 - `classroomStore` - list from `GET /classrooms/` with 2-min staleness cache; `invalidate`.
 - `classroomDetailStore` - per-classroom entity cache keyed `id:entity` (`classroom, students, resources, quizzes, announcements, folders, pending`), 5-min staleness; `fetchAll` (all except `pending`), per-entity `fetchX(id, force)`, `invalidateEntity`, `setEntityData`.
 - `learnStore` - chat sessions + messages per session for `/learn`.
-- `uploadStore` - sequential upload queue (`addFiles` -> `processNext`, `retryAll`, `clearAll`) feeding the global `UploadBanner` in `layouts/AppLayout.jsx`; posts to `.../resources/upload`.
+- `uploadStore` - sequential upload queue (`addFiles` -> `processNext`, `retryAll`, `clearAll`) feeding the global `UploadBanner` in `layouts/AppLayout.jsx`; uploads each PDF straight to Supabase Storage with a signed URL (`.../resources/upload-url`), then calls `.../resources/register` so the API never receives the file body.
 - `lib/resetStores.js` - clears all five stores on login/logout (must be extended when a store is added). `learnStore.reset` exists but is not what `resetAllStores` calls.
 
 ## Pages worth knowing

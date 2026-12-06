@@ -1,0 +1,396 @@
+{
+  "judge": "openai/gpt-oss-120b",
+  "effort": "low",
+  "n_answers": 51,
+  "summary": {
+    "good": {
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    "off_topic": {
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.125,
+      "correctness": 0.0
+    },
+    "corrupted": {
+      "faithfulness": 0.761,
+      "answer_relevancy": 0.983,
+      "correctness": 0.008
+    },
+    "real": {
+      "faithfulness": 0.998,
+      "answer_relevancy": 0.963,
+      "correctness": 0.76
+    }
+  },
+  "fail_rate": 0.0,
+  "checks": {
+    "good_scores_high (relevancy, correctness >= 0.8)": true,
+    "off_topic_scores_low (relevancy, correctness <= 0.4)": true,
+    "corrupted_correctness_below_good_by_0.2": true,
+    "corrupted_faithfulness_below_good_by_0.2": true,
+    "failed_calls_under_5_percent": true
+  },
+  "cost_usd": 0.017,
+  "rounds": 2,
+  "items": [
+    {
+      "id": "ch04-15",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch04-15",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-15",
+      "kind": "corrupted",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch08-11",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch08-11",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.5,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch08-11",
+      "kind": "corrupted",
+      "faithfulness": 0.3333333333333333,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-08",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch04-08",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-08",
+      "kind": "corrupted",
+      "faithfulness": 0.5,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "cross-03",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "cross-03",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "cross-03",
+      "kind": "corrupted",
+      "faithfulness": 0.75,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch08-01",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch08-01",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch08-01",
+      "kind": "corrupted",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-13",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch04-13",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-13",
+      "kind": "corrupted",
+      "faithfulness": 0.6666666666666666,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-05",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch04-05",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-05",
+      "kind": "corrupted",
+      "faithfulness": 0.8,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-10",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch04-10",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch04-10",
+      "kind": "corrupted",
+      "faithfulness": 0.6666666666666666,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch07-14",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch07-14",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch07-14",
+      "kind": "corrupted",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch15-07",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch15-07",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch15-07",
+      "kind": "corrupted",
+      "faithfulness": 0.75,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch07-08",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch07-08",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "ch07-08",
+      "kind": "corrupted",
+      "faithfulness": 0.6666666666666666,
+      "answer_relevancy": 1.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "cross-04",
+      "kind": "good",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "cross-04",
+      "kind": "off_topic",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "correctness": 0.0
+    },
+    {
+      "id": "cross-04",
+      "kind": "corrupted",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.1
+    },
+    {
+      "id": "ch04-05",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9375,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch04-06",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.9
+    },
+    {
+      "id": "ch04-08",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.9
+    },
+    {
+      "id": "ch04-10",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7272727272727273,
+      "correctness": 0.9
+    },
+    {
+      "id": "ch04-13",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.1
+    },
+    {
+      "id": "ch04-15",
+      "kind": "real",
+      "faithfulness": 0.9655172413793104,
+      "answer_relevancy": 1.0,
+      "correctness": 0.9
+    },
+    {
+      "id": "ch07-06",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch07-08",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch07-09",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch07-11",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.9
+    },
+    {
+      "id": "ch07-14",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8421052631578947,
+      "correctness": 0.3
+    },
+    {
+      "id": "ch07-15",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch08-01",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0
+    },
+    {
+      "id": "ch08-03",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.3
+    },
+    {
+      "id": "ch08-04",
+      "kind": "real",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9444444444444444,
+      "correctness": 0.2
+    }
+  ]
+}

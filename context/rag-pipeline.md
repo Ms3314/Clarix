@@ -58,7 +58,7 @@ Older docs described this graph as the integrated pipeline; in reality `rag_serv
 
 ## System dependencies
 
-Tesseract OCR binary and poppler (for `pdf2image`) must be installed on the host; Chroma Cloud credentials, `OPENAI_API_KEY` and `OPENROUTER_API_KEY` in `backend/.env` or the root `.env`.
+Tesseract OCR binary and poppler (for `pdf2image`) must be installed on the host unless `OCR_ENABLED=false` (then handwriting detection is skipped, text PDFs use PyMuPDF only, and scanned PDFs yield no text); Chroma Cloud credentials, `OPENAI_API_KEY` and `OPENROUTER_API_KEY` in `backend/.env` or the root `.env`.
 The app needs no local model server. `langchain-ollama` stays in requirements only for eval baselines.
 Quiz generation uses the same retrieval and model as the tutor, with its own prompt (see [backend.md](backend.md)).
 The earlier Groq + HuggingFace-MiniLM implementation (last seen at commit `51f9eda`) is gone from the code, although `groq` is still installed in the local venv.
