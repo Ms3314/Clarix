@@ -92,7 +92,11 @@ async def get_teacher_resources(
 # Create tables on startup
 @app.on_event("startup")
 async def startup_event():
-    models.Base.metadata.create_all(bind=engine)
+    # A DB hiccup here must not take the whole function down (Vercel shows only FUNCTION_INVOCATION_FAILED).
+    try:
+        models.Base.metadata.create_all(bind=engine)
+    except Exception as e:
+        print(f"[Startup] create_all failed: {type(e).__name__}: {e}")
 
     # Add title column to chat_sessions if missing (idempotent migration)
     try:
