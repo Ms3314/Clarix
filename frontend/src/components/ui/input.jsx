@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const fieldBase =
@@ -15,10 +16,13 @@ const Textarea = React.forwardRef(({ className, ...props }, ref) => (
 Textarea.displayName = "Textarea"
 
 // Native select, styled to match the other fields (keeps mobile pickers and avoids another dependency).
-const Select = React.forwardRef(({ className, children, ...props }, ref) => (
-  <select ref={ref} className={cn(fieldBase, "h-10 pl-3 pr-8 appearance-none cursor-pointer bg-no-repeat bg-[right_0.6rem_center] bg-[length:1rem] bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23999%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22m6 9 6 6 6-6%22/></svg>')]", className)} {...props}>
-    {children}
-  </select>
+const Select = React.forwardRef(({ className, wrapperClassName, children, ...props }, ref) => (
+  <div className={cn("relative", wrapperClassName)}>
+    <select ref={ref} className={cn(fieldBase, "h-10 appearance-none cursor-pointer pl-3 pr-9", className)} {...props}>
+      {children}
+    </select>
+    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+  </div>
 ))
 Select.displayName = "Select"
 

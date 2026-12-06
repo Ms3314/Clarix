@@ -63,9 +63,9 @@ const App = () => (
         <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/join/:code" element={<JoinPage />} />
-        <Route path="/learn" element={<ProtectedRoute><Learn /></ProtectedRoute>} />
         <Route element={<ProtectedLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/learn" element={<Learn />} />
           <Route path="/classroom/new" element={<CreateClassroom />} />
           <Route path="/classroom/:id" element={<ClassroomDetail />} />
           <Route path="/settings" element={<Settings />} />
