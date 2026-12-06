@@ -1,3 +1,4 @@
+import json
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
@@ -536,6 +537,28 @@ async def create_session(
     }
 
 
+def _load_sources(raw):
+    try:
+        return json.loads(raw) if raw else []
+    except ValueError:
+        return []
+
+
+def _attach_file_urls(db, classroom_id, sources):
+    """Add the file URL of each cited resource so the UI can open it at the cited page."""
+    ids = []
+    for s in sources:
+        try:
+            ids.append(uuid.UUID(s["resource_id"]))
+        except (TypeError, ValueError, KeyError):
+            pass
+    urls = {}
+    if ids:
+        for r in db.query(Resource).filter(Resource.id.in_(ids), Resource.classroom_id == classroom_id).all():
+            urls[str(r.id)] = r.file_path
+    return [{**s, "file_url": urls.get(s.get("resource_id"))} for s in sources if urls.get(s.get("resource_id"))]
+
+
 @router.get("/{classroom_id}/chat/sessions/{session_id}")
 async def get_session(
     classroom_id: uuid.UUID,
@@ -583,6 +606,7 @@ async def get_session(
                 "id": m.id,
                 "role": m.role,
                 "content": m.content,
+                "sources": _load_sources(m.sources),
                 "created_at": m.created_at.isoformat() if m.created_at else None,
             }
             for m in messages
@@ -643,10 +667,11 @@ async def send_message(
     ]
 
     # Call RAG with conversation context
-    response = generate_rag_response(request.query, classroom_id, conversation_history)
+    response, sources = generate_rag_response(request.query, classroom_id, conversation_history)
+    sources = _attach_file_urls(db, classroom_id, sources)
 
     # Save assistant response
-    assistant_msg = ChatMessage(session_id=session_id, role="assistant", content=response)
+    assistant_msg = ChatMessage(session_id=session_id, role="assistant", content=response, sources=json.dumps(sources) if sources else None)
     db.add(assistant_msg)
     db.commit()
     db.refresh(assistant_msg)
@@ -659,6 +684,7 @@ async def send_message(
             "id": assistant_msg.id,
             "role": "assistant",
             "content": response,
+            "sources": sources,
             "created_at": assistant_msg.created_at.isoformat() if assistant_msg.created_at else None,
         },
         "session": {
@@ -716,7 +742,7 @@ async def chat_with_resources(
         if not enrollment:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
-    response = generate_rag_response(request.query, classroom_id)
+    response, _sources = generate_rag_response(request.query, classroom_id)
     return {"response": response}
 
 

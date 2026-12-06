@@ -319,15 +319,47 @@ def format_context(results):
     return context
 
 
+def build_sources(results, limit: int = 6) -> list[dict]:
+    """Distinct passages the answer was grounded in, for citation chips: notes by page, past papers by paper and question."""
+    sources, seen = [], set()
+    for doc in results:
+        meta = doc.metadata
+        is_pyq = meta.get("chunk_type") == "question"
+        name = meta.get("source") or "Unknown"
+        page = meta.get("page")
+        qn = meta.get("question_number")
+        key = (str(meta.get("resource_id")), qn if is_pyq else page)
+        if key in seen:
+            continue
+        seen.add(key)
+        label = name
+        if is_pyq:
+            detail = ", ".join(p for p in (str(meta.get("year") or ""), f"Q{qn}" if qn else "") if p)
+            label = f"{name} ({detail})" if detail else name
+        elif page:
+            label = f"{name}, p. {page}"
+        sources.append({
+            "resource_id": str(meta.get("resource_id")) if meta.get("resource_id") else None,
+            "name": name,
+            "label": label,
+            "page": int(page) if str(page).isdigit() else None,
+            "kind": "pyq" if is_pyq else "notes",
+        })
+        if len(sources) >= limit:
+            break
+    return sources
+
+
 def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
     results = query_resources(query, classroom_id)
     if not results:
         return (
             "No relevant information found in the classroom resources. "
             "Please upload some PDF resources to the classroom and wait for them to be indexed."
-        )
+        ), []
 
     context = format_context(results)
+    sources = build_sources(results)
 
     try:
         from openai import OpenAI
@@ -354,14 +386,14 @@ def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_hist
             )
             answer = THINK.sub("", response.choices[0].message.content or "").strip()
             if answer:  # blank: reasoning used the whole token limit
-                return answer
+                return answer, sources
 
         print("[RAG] Tutor returned a blank answer 3 times")
-        return TUTOR_UNAVAILABLE
+        return TUTOR_UNAVAILABLE, []
 
     except Exception as e:
         print(f"[RAG] Error generating LLM response: {e}")
-        return TUTOR_UNAVAILABLE
+        return TUTOR_UNAVAILABLE, []
 
 
 def generate_conversation_title(query: str) -> str:

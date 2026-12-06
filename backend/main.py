@@ -107,6 +107,17 @@ async def startup_event():
     except Exception as e:
         print(f"[Startup] Migration note: {e}")
 
+    # chat_messages.sources (citations on assistant messages)
+    try:
+        from sqlalchemy import inspect
+        if 'sources' not in [c['name'] for c in inspect(engine).get_columns('chat_messages')]:
+            with engine.connect() as conn:
+                conn.exec_driver_sql("ALTER TABLE chat_messages ADD COLUMN sources TEXT")
+                conn.commit()
+            print("[Startup] Added sources column to chat_messages")
+    except Exception as e:
+        print(f"[Startup] Chat sources migration note: {e}")
+
     # Add new columns to classrooms table if missing
     try:
         from sqlalchemy import inspect
