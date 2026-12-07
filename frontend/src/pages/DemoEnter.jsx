@@ -46,7 +46,7 @@ export default function DemoEnter() {
               key={r.role}
               onClick={() => enter(r.role)}
               disabled={!!busy}
-              className="flex gap-3 rounded-xl border border-border bg-card p-4 text-left cursor-pointer transition-colors hover:border-primary disabled:opacity-60"
+              className="flex gap-3 rounded-xl border border-border bg-card p-4 text-left cursor-pointer transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             >
               <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-brand"><r.icon className="size-5" /></span>
               <span>

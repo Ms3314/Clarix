@@ -24,18 +24,27 @@ Legacy: the dark theme still remaps the `zinc-*`, `emerald-*`, `amber-*`, `red-*
 | `Dialog` | Modals (Radix). |
 | `EmptyState` | Icon, title, description, optional action. Use instead of ad-hoc "nothing here" text. |
 | `PageHeader` | Page title, description, right-aligned actions. |
+| `Checkbox` | In `components/ui/input.jsx`. |
+| `Switch` | On/off setting inside a form (`<Switch label checked onChange />`). |
+| `OptionCard` | One choice among a few, with icon and description (visibility, icon, role). |
+| `AnswerOption` | A quiz answer: `idle`, `selected`, `correct`, `wrong`. |
+| `Table`, `Td` | Data tables (students, scores). |
+| `Progress` | Meters and "N of M answered". |
+| `ConfirmDialog` | "Are you sure?" before something that cannot be undone. |
+| `Sheet` | Side panels (Resources in Learn). |
+
+Dates and counts go through `lib/format.js` (`formatDate`, `plural`).
 
 App-level pieces: `PageLoader` (bobbing book; `compact` and `inline` variants, says "Waking the server up" after 4 s), `LoadError` (retryable failure state; distinguishes offline, 404/403 and other errors), `AuthCard` (standalone auth screens).
 
 ## Rules
 
 1. Use the shared component first; add a variant rather than a one-off class string.
-2. Colours come from the semantic tokens only. No inline `style` colours except user-chosen data (classroom banner colours).
+2. Colours come from the semantic tokens only. No inline `style` colours except user-chosen data (classroom banner colours). Large display type (above `text-3xl`) is only for the marketing and sign-in headings, the 404 number and the overview counts.
 3. Every async surface needs three states: loading (`PageLoader`), failure (`LoadError`, never "not found" for a failed request) and empty (`EmptyState`).
 4. Interactive elements need a visible focus ring (the shared components provide it) and an `aria-label` when they are icon-only.
 5. Do not set `select-none` on content areas.
 
 ## Migration status
 
-Done: Learn (including `components/learn/*`), Dashboard, classroom page shell (header, tabs, overview, announcements, students), forgot/reset password, sign-in inputs and button.
-Still on hand-rolled markup: `QuizTab`, `ClassroomSettings`, `ResourceBrowser`/`ResourcesTab`, `CreateClassroom`, `CreateClassroomModal`, `Settings`, `JoinPage`. They already use semantic colour tokens; their buttons and inputs still need to move to `Button`/`Input`.
+Every screen reachable from `App.jsx` uses the tokens and shared components. Not migrated: the unused components listed under "Dead / orphaned code" in [frontend.md](frontend.md), and the unreachable review-sheet modal in `ClassroomDetail`.

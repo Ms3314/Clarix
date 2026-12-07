@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input, Textarea, Label } from '@/components/ui/input'
+import { Input, Textarea, Label, Select } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Table, Td } from '@/components/ui/table'
+import { formatDate, plural } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Tabs } from '@/components/ui/tabs'
@@ -484,69 +487,51 @@ const ClassroomDetail = () => {
 
             {/* Pending Requests */}
             {isTeacher && pendingStudents.length > 0 && (
-              <div className="border rounded-xl overflow-hidden border-border">
-                <div className="px-4 py-3 bg-surface border-b border-border">
-                  <span className="text-2xs  font-bold tracking-wider text-muted-foreground uppercase">
-                    Pending Requests ({pendingStudents.length})
-                  </span>
-                </div>
-                <div className="divide-y divide-border">
+              <Card className="p-5">
+                <h2 className="mb-2 text-xl font-semibold text-foreground">Pending requests ({pendingStudents.length})</h2>
+                <ul className="divide-y divide-border">
                   {pendingStudents.map((student) => (
-                    <div key={student.id} className="px-4 py-3 flex items-center justify-between bg-card">
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-full bg-muted text-muted-foreground flex items-center justify-center font-extrabold text-2xs">
-                          {(student.username || student.email || '?').charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-soft">{student.username || student.email}</p>
-                          <p className="text-2xs  text-muted-foreground">{student.email}</p>
+                    <li key={student.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ProfilePictureAvatar username={student.username || student.email} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">{student.username || student.email}</p>
+                          <p className="truncate text-xs text-muted-foreground">{student.email}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <Button size="sm" onClick={() => handleApproveStudent(student.id)} disabled={actionLoading === student.id}>Approve</Button>
                         <Button size="sm" variant="outline" onClick={() => handleRejectStudent(student.id)} disabled={actionLoading === student.id}>Reject</Button>
                       </div>
-                    </div>
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </Card>
             )}
 
-            <div className="border rounded-xl overflow-hidden border-border">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="text-2xs  text-muted-foreground uppercase border-b bg-surface border-border">
-                    <th className="py-3 px-4">Student</th>
-                    <th className="py-3 px-4">Email</th>
-                    <th className="py-3 px-4">Joined</th>
+            <Table columns={['Student', 'Email', 'Joined']}>
+              {students.length === 0 ? (
+                <tr>
+                  <Td colSpan={3} className="py-6 text-center text-muted-foreground">No students enrolled yet.</Td>
+                </tr>
+              ) : (
+                students.map((student) => (
+                  <tr key={student.id}>
+                    <Td>
+                      <span className="flex items-center gap-2.5 font-medium text-foreground">
+                        <ProfilePictureAvatar username={student.username || student.email} size="sm" />
+                        {student.username || student.email}
+                      </span>
+                    </Td>
+                    <Td className="text-muted-foreground">{student.email || '—'}</Td>
+                    <Td className="text-muted-foreground">{student.enrolled_at ? formatDate(student.enrolled_at) : '—'}</Td>
                   </tr>
-                </thead>
-                <tbody className="text-xs divide-y divide-border">
-                  {students.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="py-6 text-center text-muted-foreground ">No students enrolled yet.</td>
-                    </tr>
-                  ) : (
-                    students.map((student) => (
-                      <tr key={student.id} className="text-soft">
-                        <td className="py-3 px-4 flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-extrabold text-2xs leading-none">
-                            {(student.username || student.email || 'S').charAt(0).toUpperCase()}
-                          </div>
-                          <span className="font-semibold">{student.username || student.email}</span>
-                        </td>
-                        <td className="py-3 px-4  text-muted-foreground">{student.email || '—'}</td>
-                        <td className="py-3 px-4 text-muted-foreground">{student.enrolled_at ? new Date(student.enrolled_at).toLocaleDateString() : '—'}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                ))
+              )}
+            </Table>
           </div>
         )}
 
-        {/* Resources Tab */}
         {activeTab === 'Resources' && (
           <div className="animate-fade-in">
             <ResourceBrowser
@@ -593,79 +578,52 @@ const ClassroomDetail = () => {
         )}
       </div>
 
-      {/* AI Modal */}
-      {/* Upload confirmation dialog */}
-      {showUploadDialog && dialogFiles.length > 0 && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShowUploadDialog(false)}>
-          <div className="bg-card rounded-xl w-full max-w-lg shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="text-sm font-bold text-soft">Confirm Upload</h3>
-              <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
-                {dialogFiles.length} file{dialogFiles.length > 1 ? 's' : ''}
-              </span>
-            </div>
-            <div className="px-5 py-4 space-y-3 max-h-96 overflow-y-auto">
-              <p className="text-xs text-muted-foreground font-medium">Set type for each file:</p>
-              {dialogFiles.map((f, i) => {
-                const type = dialogFileTypes[i] || 'notes'
-                const setType = (t) => {
-                  const next = [...dialogFileTypes]
-                  next[i] = t
-                  setDialogFileTypes(next)
-                }
-                const chip = (t, label, activeColor, color) => (
-                  <button
-                    type="button"
-                    onClick={() => setType(t)}
-                    className={`px-2 py-0.5 rounded text-2xs font-semibold border cursor-pointer transition-all shrink-0 ${type === t ? activeColor : 'border-border text-muted-foreground hover:border-input'}`}
-                  >
-                    {label}
-                  </button>
-                )
-                return (
-                  <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-surface border border-border group">
-                    <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-soft truncate">{f.name}</p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {chip('notes', 'Notes', 'border-blue-400 bg-blue-100 text-blue-700', 'blue')}
-                      {chip('pyq', 'Past paper', 'border-amber-400 bg-amber-100 text-amber-700', 'amber')}
-                      {chip('other', 'Other', 'border-line-strong bg-border text-soft', 'zinc')}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextFiles = dialogFiles.filter((_, idx) => idx !== i)
-                        const nextTypes = dialogFileTypes.filter((_, idx) => idx !== i)
-                        setDialogFiles(nextFiles)
-                        setDialogFileTypes(nextTypes)
-                      }}
-                      className="p-1 text-subtle hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shrink-0"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-border bg-surface">
-              <button
-                onClick={() => { setShowUploadDialog(false); setDialogFiles([]); setDialogFileTypes([]) }}
-                className="px-4 py-2 text-xs font-semibold text-soft border border-border rounded-lg hover:bg-muted cursor-pointer transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmUpload}
-                className="px-4 py-2 text-xs font-semibold text-white bg-primary rounded-lg hover:bg-[#35583f] cursor-pointer transition-colors"
-              >
-                Upload {dialogFiles.length} file{dialogFiles.length > 1 ? 's' : ''}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Dialog open={showUploadDialog && dialogFiles.length > 0} onOpenChange={setShowUploadDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Upload {plural(dialogFiles.length, 'resource')}</DialogTitle>
+            <DialogDescription>Choose a type for each one.</DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-96 space-y-2 overflow-y-auto">
+            {dialogFiles.map((f, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
+                <FileText className="size-4 shrink-0 text-muted-foreground" />
+                <p className="min-w-0 flex-1 truncate text-sm text-foreground">{f.name}</p>
+                <Select
+                  aria-label={`Type of ${f.name}`}
+                  className="h-8 text-xs"
+                  value={dialogFileTypes[i] || 'notes'}
+                  onChange={(e) => {
+                    const next = [...dialogFileTypes]
+                    next[i] = e.target.value
+                    setDialogFileTypes(next)
+                  }}
+                >
+                  <option value="notes">Notes</option>
+                  <option value="pyq">Past paper</option>
+                  <option value="other">Other</option>
+                </Select>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove ${f.name}`}
+                  className="hover:text-destructive"
+                  onClick={() => {
+                    setDialogFiles(dialogFiles.filter((_, idx) => idx !== i))
+                    setDialogFileTypes(dialogFileTypes.filter((_, idx) => idx !== i))
+                  }}
+                >
+                  <X />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowUploadDialog(false); setDialogFiles([]); setDialogFileTypes([]) }}>Cancel</Button>
+            <Button onClick={handleConfirmUpload}>Upload</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {showAIModal && aiMaterial && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
@@ -698,7 +656,7 @@ const ClassroomDetail = () => {
               </button>
               <button
                 onClick={saveAIToResources}
-                className="py-2 px-4 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all bg-primary hover:bg-[#35583f]"
+                className="py-2 px-4 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all bg-primary hover:bg-primary/90"
               >
                 Save to Resources
               </button>

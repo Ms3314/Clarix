@@ -28,7 +28,7 @@ export default function ProfilePictureAvatar({ profilePictureUrl, username, size
 
   return (
     <div
-      className={`${sizeClasses[size]} rounded-full flex items-center justify-center font-semibold overflow-hidden flex-shrink-0 bg-gradient-to-br from-primary to-[#3d6549] text-white border border-border`}
+      className={`${sizeClasses[size]} rounded-full flex items-center justify-center font-semibold overflow-hidden flex-shrink-0 bg-primary text-primary-foreground border border-border`}
     >
       {profilePictureUrl && !imageError ? (
         <img
