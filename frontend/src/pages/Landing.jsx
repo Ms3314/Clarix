@@ -5,6 +5,7 @@ import TutorPreview from "@/components/landing/TutorPreview";
 import { Button } from "@/components/ui/button";
 
 const REPO_URL = "https://github.com/Ms3314/Clarix";
+const EVALS_WRITEUP_URL = "https://samilab.pages.dev/projects/clarix/#how-it-is-evaluated";
 
 const NAV = [
   { href: "#product", label: "Product" },
@@ -262,8 +263,8 @@ export default function Landing() {
           <p className="mx-auto mt-5 max-w-2xl text-center text-xs leading-relaxed text-muted-foreground">
             These are development-set results: the settings were tuned on the same questions, and the held-out set
             has not been run yet.{" "}
-            <a href={`${REPO_URL}/tree/main/evals`} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">
-              Read the method and results
+            <a href={EVALS_WRITEUP_URL} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">
+              Read how we tested it
             </a>
           </p>
         </section>
