@@ -94,7 +94,7 @@ const Dashboard = () => {
       <div className="max-w-7xl mx-auto space-y-10">
         <PageHeader
           title={`${getGreeting()}, ${user?.username || 'there'}`}
-          description={user?.role === 'teacher' ? 'Your classrooms and uploaded documents.' : 'Your classrooms. Pick one to see notes, quizzes and announcements.'}
+          description={user?.role === 'teacher' ? 'Your classrooms and resources.' : 'Your classrooms. Pick one to see notes, quizzes and announcements.'}
           actions={user?.role === 'teacher' && (
             <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>
           )}
@@ -230,17 +230,17 @@ const Dashboard = () => {
         {user?.role === 'teacher' && (
           <section>
             <div className="mb-4 flex items-center gap-2">
-              <h2 className="text-2xl font-semibold text-foreground">Uploaded documents</h2>
+              <h2 className="text-2xl font-semibold text-foreground">Resources</h2>
               {!resourcesLoading && <Badge variant="secondary">{resources.length}</Badge>}
             </div>
 
             {resourcesLoading ? (
-              <PageLoader compact label="Loading documents" />
+              <PageLoader compact label="Loading resources" />
             ) : resources.length === 0 ? (
               <EmptyState
                 className="rounded-xl border border-dashed border-border py-10"
                 icon={FileText}
-                title="No documents yet"
+                title="No resources yet"
                 description="Upload PDFs inside a classroom and they will show up here."
               />
             ) : (
@@ -257,7 +257,7 @@ const Dashboard = () => {
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {doc.resource_type && (
                           <Badge variant={doc.resource_type === 'pyq' ? 'warning' : doc.resource_type === 'notes' ? 'default' : 'outline'}>
-                            {doc.resource_type === 'pyq' ? 'PYQ' : doc.resource_type === 'notes' ? 'Notes' : 'Other'}
+                            {doc.resource_type === 'pyq' ? 'Past paper' : doc.resource_type === 'notes' ? 'Notes' : 'Other'}
                           </Badge>
                         )}
                         <Badge variant={doc.indexed ? 'success' : 'warning'}>{doc.indexed ? 'Indexed' : 'Pending'}</Badge>

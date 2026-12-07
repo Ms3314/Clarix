@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils'
+import { Progress } from '@/components/ui/progress'
 
 // The caps reset at midnight UTC (backend/limits.py); show that moment in the viewer's own time.
 export function ResetTime() {
@@ -10,25 +10,9 @@ export function ResetTime() {
 }
 
 export function UsageBar({ used, limit, label, className }) {
-  const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={limit}
-      aria-valuenow={used}
-      className={cn('h-2 overflow-hidden rounded-full bg-muted', className)}
-    >
-      <div
-        className={cn(
-          'h-full rounded-full transition-all',
-          percent >= 100 ? 'bg-destructive' : percent >= 80 ? 'bg-warning' : 'bg-primary',
-        )}
-        style={{ width: `${percent}%` }}
-      />
-    </div>
-  )
+  const percent = limit > 0 ? (used / limit) * 100 : 100
+  const tone = percent >= 100 ? 'destructive' : percent >= 80 ? 'warning' : 'primary'
+  return <Progress value={used} max={limit} label={label} tone={tone} className={className} />
 }
 
 export default function UsageMeter({ title, used, limit }) {

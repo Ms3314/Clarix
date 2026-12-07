@@ -53,7 +53,7 @@ export const AppSidebar = ({ ...props }) => {
   }
 
   const isActive = (path) => location.pathname === path
-  const isClassroomActive = (id) => location.pathname === `/classroom/${id}`
+  const isClassroomActive = (id) => location.pathname === `/classroom/${id}` || location.pathname.startsWith(`/classroom/${id}/`)
 
   return (
     <Sidebar collapsible="offcanvas" className="border-r border-border" {...props}>
@@ -64,9 +64,9 @@ export const AppSidebar = ({ ...props }) => {
               <div className="flex items-center gap-2.5">
                 <img src="/icon.png" className="w-8 h-8 rounded-lg object-contain" />
                 <div className="flex flex-col leading-none">
-                  <span className="font-bold text-base text-[17px] tracking-tight">Clarix</span>
+                  <span className="font-semibold text-lg tracking-tight">Clarix</span>
                   {user?.role === 'teacher' && (
-                    <span className="flex items-center gap-1 text-2xs font-semibold text-amber-600 tracking-wider mt-0.5">
+                    <span className="flex items-center gap-1 text-2xs font-semibold text-warning tracking-wider mt-0.5">
                       <GraduationCap className="w-3 h-3" />
                       Teacher
                     </span>

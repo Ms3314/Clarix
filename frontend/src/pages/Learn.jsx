@@ -182,7 +182,7 @@ const Learn = () => {
   )
 
   return (
-    <div className="flex h-[calc(100dvh-2.5rem)] overflow-hidden md:h-dvh">
+    <div className="flex h-[calc(100dvh-var(--topbar))] overflow-hidden">
       <div className="hidden lg:block">{history}</div>
 
       {historyOpen && (

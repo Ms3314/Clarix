@@ -89,6 +89,9 @@
   --color-line-strong: #5a564f;
   --color-ink: #ece8e3;
   --color-ink-foreground: #161513;
+  --color-success: #86bb95;
+  --color-warning: #e8b550;
+  --color-info: #93c2f2;
 
   /* Re-map the neutral/status scales used directly in components (50 = lightest surface in light mode). */
   --color-zinc-50: #211f1d;

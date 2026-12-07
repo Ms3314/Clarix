@@ -1,8 +1,9 @@
 import { SidebarProvider, SidebarTrigger, SidebarInset, useSidebar } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/AppSidebar"
 import useUploadStore from "@/stores/uploadStore"
-import { X, FileText, Loader2, CheckCircle, AlertCircle, PanelLeft } from "lucide-react"
+import { X, FileText, Loader2, CheckCircle, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 function UploadBanner() {
   const { queue, isProcessing, currentIndex, total, successCount, failCount, retryAll, clearAll } = useUploadStore()
@@ -18,13 +19,13 @@ function UploadBanner() {
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 p-3 flex justify-center pointer-events-none">
-      <div className="bg-card border border-zinc-200 rounded-xl shadow-lg px-4 py-3 flex items-center gap-4 pointer-events-auto max-w-lg w-full">
+      <div className="bg-card border border-border rounded-xl shadow-float px-4 py-3 flex items-center gap-4 pointer-events-auto max-w-lg w-full">
         {allDone ? (
           <div className="flex items-center gap-2 text-sm shrink-0">
             {failCount === 0 ? (
-              <CheckCircle className="w-4 h-4 text-emerald-500" />
+              <CheckCircle className="w-4 h-4 text-success" />
             ) : (
-              <AlertCircle className="w-4 h-4 text-amber-500" />
+              <AlertCircle className="w-4 h-4 text-warning" />
             )}
           </div>
         ) : (
@@ -33,18 +34,18 @@ function UploadBanner() {
 
         <div className="flex-1 min-w-0">
           {allDone ? (
-            <p className="text-xs font-medium text-zinc-700">
+            <p className="text-xs font-medium text-foreground">
               {failCount === 0
                 ? `Uploaded ${total} file${total !== 1 ? 's' : ''} successfully`
                 : `${successCount} uploaded, ${failCount} failed`}
             </p>
           ) : (
             <div className="space-y-1">
-              <p className="text-xs font-medium text-zinc-700">
+              <p className="text-xs font-medium text-foreground">
                 Uploading {currentIndex + 1}/{total}...
-                <span className="text-zinc-400 font-normal ml-1">{active[0]?.name}</span>
+                <span className="text-muted-foreground font-normal ml-1">{active[0]?.name}</span>
               </p>
-              <div className="w-full h-1 bg-zinc-100 rounded-full overflow-hidden">
+              <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
                 <div
                   className="h-full bg-primary rounded-full transition-all duration-300"
                   style={{ width: `${(done.length / total) * 100}%` }}
@@ -55,43 +56,38 @@ function UploadBanner() {
         </div>
 
         {allDone && failed.length > 0 && (
-          <button onClick={retryAll} className="text-xs font-semibold text-brand hover:underline cursor-pointer shrink-0">
+          <Button variant="link" size="sm" onClick={retryAll}>
             Retry {failed.length > 1 ? `(${failed.length})` : ''}
-          </button>
+          </Button>
         )}
 
-        <button onClick={clearAll} className="p-1 text-zinc-400 hover:text-zinc-700 cursor-pointer shrink-0">
-          <X className="w-3.5 h-3.5" />
-        </button>
+        <Button variant="ghost" size="icon-sm" onClick={clearAll} aria-label="Dismiss">
+          <X />
+        </Button>
       </div>
     </div>
   )
 }
 
-const AppLayout = ({ children }) => {
+// --topbar is the height of the bar below, which shows whenever the sidebar is hidden.
+function Content({ children }) {
+  const { open } = useSidebar()
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="bg-background min-h-screen">
-        <div className="flex items-center h-10 px-4 border-b border-border bg-card md:hidden">
-          <SidebarTrigger />
-        </div>
-        <FloatingTrigger />
-        {children}
-        <UploadBanner />
-      </SidebarInset>
-    </SidebarProvider>
+    <SidebarInset className={cn("bg-background min-h-screen [--topbar:2.5rem]", open && "md:[--topbar:0px]")}>
+      <div className={cn("flex h-10 shrink-0 items-center border-b border-border bg-card px-4", open && "md:hidden")}>
+        <SidebarTrigger aria-label="Show sidebar" />
+      </div>
+      {children}
+      <UploadBanner />
+    </SidebarInset>
   )
 }
 
-function FloatingTrigger() {
-  const { open } = useSidebar()
-  if (open) return null
-  return (
-    <div className="hidden md:fixed md:flex top-3 left-3 z-50">
-      <SidebarTrigger className="h-8 w-8 rounded-lg text-subtle hover:text-soft hover:bg-sidebar-accent" />
-    </div>
-  )
-}
+const AppLayout = ({ children }) => (
+  <SidebarProvider>
+    <AppSidebar />
+    <Content>{children}</Content>
+  </SidebarProvider>
+)
 
 export default AppLayout

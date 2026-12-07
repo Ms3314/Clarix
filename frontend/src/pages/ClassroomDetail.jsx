@@ -433,7 +433,7 @@ const ClassroomDetail = () => {
               {/* Faculty: visible to students and teachers */}
               {(classroom.faculty?.length ?? 0) > 0 && (
                 <div className="border rounded-2xl p-6 bg-surface/40 border-border h-fit">
-                  <h2 className="mb-4 text-xl font-semibold text-foreground">Faculty</h2>
+                  <h2 className="mb-4 text-xl font-semibold text-foreground">Teachers</h2>
                   <ul className="space-y-3">
                     {classroom.faculty.map((t) => (
                       <li key={t.id} className="flex items-center gap-3">
@@ -531,7 +531,7 @@ const ClassroomDetail = () => {
                         <div>
                           <div className="flex items-center gap-1.5">
                             <h3 className="text-sm font-medium text-foreground">{ann.teacher_name || 'Teacher'}</h3>
-                            <Badge variant="secondary">Instructor</Badge>
+                            <Badge variant="secondary">Teacher</Badge>
                           </div>
                           <span className="text-2xs  text-muted-foreground leading-none mt-0.5 block">
                             {ann.created_at ? new Date(ann.created_at).toLocaleDateString() : ''}
@@ -722,7 +722,7 @@ const ClassroomDetail = () => {
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       {chip('notes', 'Notes', 'border-blue-400 bg-blue-100 text-blue-700', 'blue')}
-                      {chip('pyq', 'PYQ', 'border-amber-400 bg-amber-100 text-amber-700', 'amber')}
+                      {chip('pyq', 'Past paper', 'border-amber-400 bg-amber-100 text-amber-700', 'amber')}
                       {chip('other', 'Other', 'border-line-strong bg-border text-soft', 'zinc')}
                     </div>
                     <button

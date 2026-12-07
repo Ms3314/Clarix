@@ -261,7 +261,7 @@ export default function ResourceBrowser({
                   <div className="flex items-center gap-1 flex-wrap justify-center">
                     {item.resource_type && (
                       <span className={`text-2xs font-semibold px-1 py-0.5 rounded ${item.resource_type === 'pyq' ? 'bg-amber-100 text-amber-700' : item.resource_type === 'notes' ? 'bg-blue-100 text-blue-700' : 'bg-muted text-muted-foreground'}`}>
-                        {item.resource_type === 'pyq' ? 'PYQ' : item.resource_type === 'notes' ? 'Notes' : 'Other'}
+                        {item.resource_type === 'pyq' ? 'Past paper' : item.resource_type === 'notes' ? 'Notes' : 'Other'}
                       </span>
                     )}
                     {item.indexed && (
