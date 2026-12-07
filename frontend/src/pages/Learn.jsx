@@ -191,7 +191,7 @@ const Learn = () => {
   return (
     <div className="flex h-[calc(100dvh-var(--topbar))] overflow-hidden">
       <section className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-border bg-background px-4 py-2.5">
+        <header className="flex items-center gap-3 border-b border-border bg-background py-2.5 pl-[calc(1rem+var(--edge))] pr-4">
           <h1 className="sr-only">Learn</h1>
           <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
             {selectedClassroom?.name} › <span className="font-medium text-foreground">{chapter?.name || 'All chapters'}</span>

@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom"
 import { SidebarProvider, SidebarTrigger, SidebarInset, useSidebar } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/AppSidebar"
 import useUploadStore from "@/stores/uploadStore"
@@ -69,15 +70,21 @@ function UploadBanner() {
   )
 }
 
-// --topbar is the height of the bar below, which shows whenever the sidebar is hidden.
+// Phones get a bar with the menu button; --topbar is its height. On wider screens a hidden sidebar leaves only
+// its button at the top-left, and --edge is the room that button needs.
 function Content({ children }) {
   const { open } = useSidebar()
+  const { pathname } = useLocation()
   return (
-    <SidebarInset className={cn("bg-background min-h-screen [--topbar:2.5rem]", open && "md:[--topbar:0px]")}>
-      <div className={cn("flex h-10 shrink-0 items-center border-b border-border bg-card px-4", open && "md:hidden")}>
+    <SidebarInset className={cn("bg-background min-h-screen [--edge:0px] [--topbar:2.5rem] md:[--topbar:0px]", !open && "md:[--edge:3rem]")}>
+      <div className="flex h-10 shrink-0 items-center border-b border-border bg-card px-4 md:hidden">
         <SidebarTrigger aria-label="Show sidebar" />
       </div>
-      {children}
+      {!open && (
+        <SidebarTrigger aria-label="Show sidebar" title="Show sidebar" className="absolute left-2 top-2.5 z-20 hidden size-9 md:inline-flex" />
+      )}
+      {/* Learn runs edge to edge and makes room in its own header. */}
+      <div className={cn("flex min-w-0 flex-1 flex-col", pathname !== "/learn" && "pl-[var(--edge)]")}>{children}</div>
       <UploadBanner />
     </SidebarInset>
   )
