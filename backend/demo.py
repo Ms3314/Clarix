@@ -14,7 +14,8 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from backend.Database import get_db
-from backend.auth import ALGORITHM, FRONTEND_URL, SECRET_KEY, _send_via_smtp, create_access_token
+from backend import emails
+from backend.auth import ALGORITHM, FRONTEND_URL, SECRET_KEY, create_access_token
 from backend.models import ChatMessage, ChatSession, DemoLead, Quiz, Users
 
 router = APIRouter(prefix="/demo", tags=["demo"])
@@ -94,39 +95,15 @@ def _link_token(lead: DemoLead) -> str:
 
 
 def _send_link(to_email: str, link: str) -> None:
-    body = (
-        "Thanks for your interest in Clarix.\n\n"
-        f"Use this link to open the demo (it works for {LINK_MINUTES} minutes). "
-        "You choose whether to look around as a teacher or as a student.\n\n"
-        f"{link}\n\n"
-        "The demo uses sample data and resets every night. If you did not ask for this, ignore this email."
+    text, html = emails.render(
+        heading="Your demo is ready",
+        intro="Thanks for your interest in Clarix. Open the demo and choose whether to look around as a teacher or as a student.",
+        button="Open the demo",
+        link=link,
+        note=f"This link works for {LINK_MINUTES} minutes. The demo uses sample data and resets every night.",
+        footer="You are receiving this because this address asked for demo access. If that was not you, ignore this email.",
     )
-    if os.getenv("SMTP_USER"):
-        try:
-            _send_via_smtp(to_email, "Your Clarix demo link", body)
-        except Exception as e:
-            print(f"[Demo] Could not send the demo email over SMTP: {e}")
-        return
-    api_key = os.getenv("RESEND_API_KEY")
-    if api_key:
-        import httpx
-        try:
-            r = httpx.post(
-                "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {api_key}"},
-                json={"from": os.getenv("EMAIL_FROM", "Clarix <onboarding@resend.dev>"), "to": [to_email],
-                      "subject": "Your Clarix demo link", "text": body},
-                timeout=15.0,
-            )
-            if r.status_code >= 400:
-                print(f"[Demo] Resend refused the demo email ({r.status_code}): {r.text}")
-        except Exception as e:
-            print(f"[Demo] Could not send the demo email: {e}")
-        return
-    if not os.getenv("VERCEL"):
-        print(f"[Demo] Demo link for {to_email}: {link}")
-    else:
-        print("[Demo] No email provider is configured; demo link not sent")
+    emails.send(to_email, "Your Clarix demo link", text, html, what="demo link", link=link)
 
 
 @router.post("/request")
@@ -173,8 +150,13 @@ async def enter(data: DemoEnter, response: Response, db: Session = Depends(get_d
         raise invalid
     lead = db.query(DemoLead).filter(DemoLead.id == lead_id).first()
     user = db.query(Users).filter(Users.username == DEMO_USERNAMES[data.role]).first()
-    if not lead or not user:
+    if not lead:
         raise invalid
+    if not user:
+        # The link is fine; the demo accounts have not been seeded in this database.
+        print("[Demo] Demo accounts are missing. Run: python3 -m backend.demo_seed")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="The demo is not set up yet. Please try again later.")
 
     lead.entries = (lead.entries or 0) + 1
     lead.last_entered_at = datetime.utcnow()

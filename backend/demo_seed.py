@@ -153,6 +153,8 @@ def _upload(path: str, data: bytes) -> str:
 def _ensure_resource(db, classroom, folder, filename, kind, pages, index) -> Resource:
     res = db.query(Resource).filter(Resource.classroom_id == classroom.id, Resource.filename == filename).first()
     if res:
+        if index and not res.indexed:   # seeded earlier without --index
+            _index(db, classroom, res, kind)
         return res
     data = _make_pdf(pages)
     from backend.resources import _classroom_prefix
@@ -163,13 +165,17 @@ def _ensure_resource(db, classroom, folder, filename, kind, pages, index) -> Res
     db.commit()
     db.refresh(res)
     if index:
-        from backend.rag_service import index_resource_from_url
-        ok = index_resource_from_url(url, classroom.id, res.id, kind, filename)
-        res.indexed = bool(ok)
-        res.indexed_at = datetime.utcnow() if ok else None
-        db.commit()
-        print(f"[Demo] Indexed {filename}: {ok}")
+        _index(db, classroom, res, kind)
     return res
+
+
+def _index(db, classroom, res: Resource, kind: str) -> None:
+    from backend.rag_service import index_resource_from_url
+    ok = index_resource_from_url(res.file_path, classroom.id, res.id, kind, res.filename)
+    res.indexed = bool(ok)
+    res.indexed_at = datetime.utcnow() if ok else None
+    db.commit()
+    print(f"[Demo] Indexed {res.filename}: {ok}")
 
 
 def _seed_chat(db, student, classroom, notes: Resource | None, pyq: Resource | None) -> None:
