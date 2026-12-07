@@ -22,7 +22,7 @@ export default function SidebarChats() {
   }
 
   return (
-    <div className="ml-5 mr-2 min-h-32 flex-1 overflow-y-auto border-l border-border pl-2">
+    <div className="min-h-32 flex-1 overflow-y-auto px-2">
       {isLoading ? (
         <PageLoader compact label="Loading chats" />
       ) : groups.length === 0 ? (
@@ -31,9 +31,9 @@ export default function SidebarChats() {
         </p>
       ) : (
         groups.map((g) => (
-          <section key={g.label} className="pt-2">
+          <section key={g.label} className="pt-3">
             <h3 className="mb-1 px-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">{g.label}</h3>
-            <ul className="space-y-0.5">
+            <ul className="flex flex-col gap-0.5">
               {g.items.map((s) => (
                 <li key={s.id}>
                   <button
@@ -41,7 +41,7 @@ export default function SidebarChats() {
                     aria-current={activeId === s.id ? 'true' : undefined}
                     title={`${s.title} · ${nameOf(s.classroomId)}`}
                     className={cn(
-                      'block w-full cursor-pointer truncate rounded-lg px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                      'block h-8 w-full cursor-pointer truncate rounded-lg px-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                       activeId === s.id ? 'bg-primary/10 font-medium text-brand' : 'text-soft hover:bg-sidebar-accent'
                     )}
                   >

@@ -76,7 +76,7 @@ function Content({ children }) {
   const { open } = useSidebar()
   const { pathname } = useLocation()
   return (
-    <SidebarInset className={cn("bg-background min-h-screen [--edge:0px] [--topbar:2.5rem] md:[--topbar:0px]", !open && "md:[--edge:3rem]")}>
+    <SidebarInset className={cn("min-w-0 bg-background min-h-screen [--edge:0px] [--topbar:2.5rem] md:[--topbar:0px]", !open && "md:[--edge:3rem]")}>
       <div className="flex h-10 shrink-0 items-center border-b border-border bg-card px-4 md:hidden">
         <SidebarTrigger aria-label="Show sidebar" />
       </div>

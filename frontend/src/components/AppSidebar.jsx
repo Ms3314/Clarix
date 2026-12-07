@@ -21,7 +21,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
+  SidebarResizer,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
@@ -71,7 +71,7 @@ export const AppSidebar = ({ ...props }) => {
 
   return (
     <Sidebar collapsible="offcanvas" className="border-r border-border" {...props}>
-      <SidebarHeader className="border-b border-border pb-3">
+      <SidebarHeader className="pb-1">
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center">
             <SidebarMenuButton size="lg" onClick={() => navigate("/dashboard")} className="hover:bg-sidebar-accent transition-colors">
@@ -94,10 +94,10 @@ export const AppSidebar = ({ ...props }) => {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="gap-0 py-3">
-        <SidebarGroup className="shrink-0 pb-0">
+      <SidebarContent className="gap-0">
+        <SidebarGroup className="shrink-0 py-1">
           <SidebarGroupContent>
-            <SidebarMenu className="px-2 space-y-0.5">
+            <SidebarMenu className="gap-0.5">
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={isActive("/dashboard")}
@@ -129,7 +129,7 @@ export const AppSidebar = ({ ...props }) => {
                 </SidebarMenuButton>
                 {onLearn && (
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="icon-sm"
                     className="absolute right-1 top-1 size-6"
                     aria-label="New conversation"
@@ -147,10 +147,10 @@ export const AppSidebar = ({ ...props }) => {
         {onLearn && <SidebarChats />}
 
         {classrooms.length > 0 && (
-          <Collapsible defaultOpen className={`group/collapsible mt-1 shrink-0 ${onLearn ? "max-h-52 overflow-y-auto border-t border-border" : ""}`}>
-            <SidebarGroup>
+          <Collapsible defaultOpen className={`group/collapsible shrink-0 ${onLearn ? "max-h-52 overflow-y-auto" : ""}`}>
+            <SidebarGroup className="pb-1 pt-3">
               <SidebarGroupLabel asChild>
-                <CollapsibleTrigger className="text-2xs  tracking-wider text-subtle uppercase px-4 py-1.5 hover:bg-sidebar-accent rounded-lg mx-2 transition-colors">
+                <CollapsibleTrigger className="w-full cursor-pointer rounded-lg text-2xs font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:bg-sidebar-accent">
                   <span className="flex items-center gap-2">
                     Classrooms
                     <ChevronDown className="w-3 h-3 ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
@@ -159,7 +159,7 @@ export const AppSidebar = ({ ...props }) => {
               </SidebarGroupLabel>
               <CollapsibleContent>
                 <SidebarGroupContent>
-                  <SidebarMenu className="px-2 space-y-0.5">
+                  <SidebarMenu className="gap-0.5">
                     {classrooms.map((classroom) => (
                       <SidebarMenuItem key={classroom.id}>
                         <SidebarMenuButton
@@ -187,7 +187,7 @@ export const AppSidebar = ({ ...props }) => {
 
       <SidebarFooter className="border-t border-border pt-2">
         {onLearn && <SidebarUsage />}
-        <SidebarMenu className="px-2">
+        <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -230,7 +230,7 @@ export const AppSidebar = ({ ...props }) => {
         </SidebarMenu>
       </SidebarFooter>
 
-      <SidebarRail />
+      <SidebarResizer />
     </Sidebar>
   )
 }

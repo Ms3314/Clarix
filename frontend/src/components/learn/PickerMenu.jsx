@@ -2,7 +2,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
-// Small selector under the message box. options: [{ id, name }]; an id of null is allowed.
+// Small selector inside the message box. options: [{ id, name }]; an id of null is allowed.
 export default function PickerMenu({ label, icon, options, value, onChange }) {
   const Icon = icon
   const current = options.find((o) => o.id === value) || options[0]

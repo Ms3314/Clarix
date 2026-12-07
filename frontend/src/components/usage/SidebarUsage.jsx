@@ -8,7 +8,7 @@ export default function SidebarUsage() {
   return (
     <Link
       to="/settings"
-      className="block rounded-lg p-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="block rounded-lg p-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
         <span className="font-medium text-foreground">Questions left</span>

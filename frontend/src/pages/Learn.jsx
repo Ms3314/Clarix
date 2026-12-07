@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { BookOpen, Check, Folder, MessageSquare, PanelRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { BookOpen, Check, Folder, List, MessageSquare } from 'lucide-react'
 import api, { postStream } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import {
@@ -10,7 +10,6 @@ import PageLoader from '@/components/PageLoader'
 import LoadError from '@/components/LoadError'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import useLearnStore, { useLearnClassroom } from '@/stores/learnStore'
 import Message from '@/components/learn/Message'
 import Composer from '@/components/learn/Composer'
@@ -20,15 +19,6 @@ import PickerMenu from '@/components/learn/PickerMenu'
 import { chaptersOf } from '@/components/learn/chapters'
 import { cn } from '@/lib/utils'
 import { setTutorUsage, spendAllTutorUsage } from '@/components/usage/tutorUsage'
-
-// From this width the resources sit beside the chat; below it they slide over it.
-const WIDE = '(min-width: 1024px)'
-const subscribeWide = (onChange) => {
-  const query = window.matchMedia(WIDE)
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
-}
-const PANEL_KEY = 'clarix_learn_panel'
 
 const Learn = () => {
   const { data: classroomData, error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
@@ -49,9 +39,9 @@ const Learn = () => {
   const { data: messages = [], isLoading: messagesLoading } = useChatMessages(classroomId, activeSessionId)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches)
-  const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== 'closed')
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const panelRef = useRef(null)
+  const panelButtonRef = useRef(null)
   const [source, setSource] = useState(null)
   const endRef = useRef(null)
   const scrollRef = useRef(null)
@@ -99,16 +89,20 @@ const Learn = () => {
     }
   }
 
-  const togglePanel = () => {
-    if (!wide) return setSheetOpen(true)
-    localStorage.setItem(PANEL_KEY, panelOpen ? 'closed' : 'open')
-    setPanelOpen(!panelOpen)
-  }
-
-  const openSource = (s) => {
-    setSheetOpen(false)
-    setSource(s)
-  }
+  // The resources lie on top of the chat, so a click elsewhere or Escape puts them away.
+  useEffect(() => {
+    if (!panelOpen || source) return
+    const outside = (e) => {
+      if (!panelRef.current?.contains(e.target) && !panelButtonRef.current?.contains(e.target)) setPanelOpen(false)
+    }
+    const escape = (e) => e.key === 'Escape' && setPanelOpen(false)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [panelOpen, source])
 
   const send = async () => {
     const query = input.trim()
@@ -184,88 +178,75 @@ const Learn = () => {
   }
 
   const used = [...messages].reverse().find((m) => m.role === 'assistant')?.sources || []
-  const panel = (
-    <ResourcePanel chapters={chapters} loose={loose} chapter={chapter} loading={resourcesLoading} used={used} onOpen={openSource} />
-  )
 
   return (
-    <div className="flex h-[calc(100dvh-var(--topbar))] overflow-hidden">
-      <section className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-border bg-background py-2.5 pl-[calc(1rem+var(--edge))] pr-4">
-          <h1 className="sr-only">Learn</h1>
-          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            {selectedClassroom?.name} › <span className="font-medium text-foreground">{chapter?.name || 'All chapters'}</span>
-          </p>
-          <Button variant="outline" size="icon" onClick={togglePanel} aria-label="Resources" aria-pressed={wide ? panelOpen : sheetOpen} title="Resources">
-            <PanelRight />
-          </Button>
-        </header>
+    <div className="relative flex h-[calc(100dvh-var(--topbar))] flex-col overflow-hidden">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border pl-[calc(1rem+var(--edge))] pr-3">
+        <h1 className="sr-only">Learn</h1>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          {selectedClassroom?.name} › <span className="font-medium text-foreground">{chapter?.name || 'All chapters'}</span>
+        </p>
+        <Button ref={panelButtonRef} variant="ghost" size="icon" onClick={() => setPanelOpen((o) => !o)} aria-label="Resources" aria-expanded={panelOpen} title="Resources" className={cn(panelOpen && 'bg-muted')}>
+          <List />
+        </Button>
+      </header>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto">
-          {messagesLoading ? (
-            <div className="flex min-h-full items-center justify-center"><PageLoader compact label="Loading chat" /></div>
-          ) : messages.length === 0 ? (
-            <div className="mx-auto flex min-h-full max-w-lg flex-col items-center justify-center px-6 py-10">
-              <h2 className="mb-4 text-center text-3xl font-semibold text-foreground">What are you studying?</h2>
-              <ul className="w-full rounded-xl border border-border bg-card p-1.5 shadow-card">
-                {classrooms.map((c) => {
-                  const selected = c.id === classroomId
-                  return (
-                    <li key={c.id}>
-                      <button
-                        onClick={() => !selected && setClassroom(String(c.id))}
-                        aria-pressed={selected}
-                        className={cn(
-                          'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          selected ? 'bg-primary/10 text-foreground' : 'text-soft hover:bg-muted'
-                        )}
-                      >
-                        <BookOpen className="size-4 shrink-0 text-brand" />
-                        <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                        {selected && <Check className="size-4 shrink-0" />}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-              <p className="mt-3 text-center text-xs text-muted-foreground">Answers come from its notes and past papers, with sources.</p>
-            </div>
-          ) : (
-            <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-              {messages.map((m) => <Message key={m.id} message={m} onOpenSource={setSource} />)}
-              {thinking && <div className="pl-10"><PageLoader inline label="Thinking" /></div>}
-              <div ref={endRef} />
-            </div>
-          )}
-        </div>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+        {messagesLoading ? (
+          <div className="flex min-h-full items-center justify-center"><PageLoader compact label="Loading chat" /></div>
+        ) : messages.length === 0 ? (
+          <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center px-6 py-8">
+            <h2 className="mb-3 text-center text-xl font-semibold tracking-tight text-foreground">What are you studying?</h2>
+            <ul className="w-full rounded-xl border border-border bg-card p-1 shadow-card">
+              {classrooms.map((c) => {
+                const selected = c.id === classroomId
+                return (
+                  <li key={c.id}>
+                    <button
+                      onClick={() => !selected && setClassroom(String(c.id))}
+                      aria-pressed={selected}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        selected ? 'bg-primary/10 text-foreground' : 'text-soft hover:bg-muted'
+                      )}
+                    >
+                      <BookOpen className="size-4 shrink-0 text-brand" />
+                      <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                      {selected && <Check className="size-4 shrink-0" />}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="mt-3 text-center text-xs text-muted-foreground">Answers use its notes and past papers.</p>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
+            {messages.map((m) => <Message key={m.id} message={m} onOpenSource={setSource} />)}
+            {thinking && <div className="pl-10"><PageLoader inline label="Thinking" /></div>}
+            <div ref={endRef} />
+          </div>
+        )}
+      </div>
 
-        <Composer
-          value={input}
-          onChange={setInput}
-          onSubmit={send}
-          disabled={!selectedClassroom}
-          busy={busy}
-          placeholder={chapter && `Ask about ${chapter.name}…`}
-        >
-          <PickerMenu label="Classroom" icon={BookOpen} options={classrooms} value={classroomId} onChange={(id) => id !== classroomId && setClassroom(String(id))} />
-          <PickerMenu label="Chapter" icon={Folder} options={[{ id: null, name: 'All chapters' }, ...chapters]} value={chapter?.id ?? null} onChange={setChapter} />
-        </Composer>
-      </section>
+      <Composer
+        value={input}
+        onChange={setInput}
+        onSubmit={send}
+        disabled={!selectedClassroom}
+        busy={busy}
+        placeholder={chapter && `Ask about ${chapter.name}…`}
+      >
+        <PickerMenu label="Classroom" icon={BookOpen} options={classrooms} value={classroomId} onChange={(id) => id !== classroomId && setClassroom(String(id))} />
+        <PickerMenu label="Chapter" icon={Folder} options={[{ id: null, name: 'All chapters' }, ...chapters]} value={chapter?.id ?? null} onChange={setChapter} />
+      </Composer>
 
-      {wide && panelOpen && (
-        <aside aria-label="Resources" className="flex w-72 shrink-0 flex-col border-l border-border bg-card">
-          <h2 className="border-b border-border px-4 py-3.5 text-sm font-semibold text-foreground">Resources</h2>
-          {panel}
+      {panelOpen && (
+        <aside ref={panelRef} aria-label="Resources" className="absolute right-3 top-16 z-10 flex max-h-[calc(100%-4.75rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl">
+          <h2 className="px-4 pb-1 pt-4 text-sm font-semibold text-foreground">Resources</h2>
+          <ResourcePanel chapters={chapters} loose={loose} chapter={chapter} loading={resourcesLoading} used={used} onOpen={setSource} />
         </aside>
       )}
-      <Sheet open={!wide && sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent aria-describedby={undefined} className="flex flex-col gap-0 bg-card p-0">
-          <SheetHeader className="border-b border-border px-4 py-3.5 text-left">
-            <SheetTitle className="text-sm font-semibold">Resources</SheetTitle>
-          </SheetHeader>
-          {panel}
-        </SheetContent>
-      </Sheet>
 
       <SourceDrawer source={source} onClose={() => setSource(null)} />
     </div>
