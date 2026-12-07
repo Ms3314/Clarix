@@ -1,5 +1,5 @@
 // What the app caches, for how long, and what refreshes it. See context/frontend.md.
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueries } from '@tanstack/react-query'
 import api from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 
@@ -39,6 +39,16 @@ export const chatSessionsQuery = (classroomId) => ({
       .then((r) => (r.data.sessions || []).map((s) => toSession(s, classroomId))),
   staleTime: STRUCTURE,
 })
+
+// Every chat the user has, in all classrooms, newest first.
+export const useAllChatSessions = (classroomIds) =>
+  useQueries({
+    queries: classroomIds.map(chatSessionsQuery),
+    combine: (results) => ({
+      sessions: results.flatMap((r) => r.data || []).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
+      isLoading: results.some((r) => r.isLoading),
+    }),
+  })
 
 export const chatMessagesQuery = (classroomId, sessionId) => ({
   queryKey: keys.chatMessages(classroomId, sessionId),

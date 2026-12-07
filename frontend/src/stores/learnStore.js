@@ -9,6 +9,9 @@ const useLearnStore = create((set) => ({
   setClassroom: (classroomId) => set({ classroomId, folderId: null, sessionId: null }),
   setChapter: (folderId) => set({ folderId }),
   openSession: (sessionId) => set({ sessionId }), // null is a new, not yet saved, chat
+  // A chat from the sidebar may belong to another classroom, whose chapters are different.
+  openChat: (classroomId, sessionId) =>
+    set((s) => ({ classroomId, sessionId, folderId: s.classroomId === classroomId ? s.folderId : null })),
   reset: () => set({ classroomId: null, folderId: null, sessionId: null }),
 }))
 
