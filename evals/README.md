@@ -26,7 +26,8 @@ evals/
 ## Setup
 
 The textbook PDF goes at `evals/corpus/ostep.pdf` (free from ostep.org; not committed).
-`OPENAI_API_KEY` must be in the root `.env` for the OpenAI embeddings; `nomic` needs Ollama running.
+`qwen3-8b` (what the app uses) needs `OPENROUTER_API_KEY`, the `openai-*` embeddings need `OPENAI_API_KEY`
+(`backend/.env` wins over the root `.env`); `nomic` needs Ollama running.
 
 ```bash
 python3 -m evals.build_corpus                     # once: extract pages and chapters
@@ -37,13 +38,13 @@ python3 -m evals.validate_goldens evals/goldens/goldens_v1.jsonl
 
 ```bash
 # build an index (one per configuration; reruns are no-ops)
-python3 -m evals.retrieval_index --embedding openai-large --chunk-size 1000 --overlap 100 --clean
+python3 -m evals.retrieval_index --embedding qwen3-8b --chunk-size 1000 --overlap 100 --clean
 
 # score it on the dev split
-python3 -m evals.run_retrieval --split dev --embedding openai-large --chunk-size 1000 --overlap 100 --clean --retriever dense
+python3 -m evals.run_retrieval --split dev --embedding qwen3-8b --chunk-size 1000 --overlap 100 --clean --retriever dense
 ```
 
-Options: `--embedding openai-small|openai-large|nomic`, `--retriever dense|bm25|hybrid`,
+Options: `--embedding qwen3-8b|openai-small|openai-large|nomic`, `--retriever dense|bm25|hybrid`,
 `--split dev|test|all`. Tune on `dev` only; run `test` once for the reported number.
 
 **Relevance rule:** a retrieved chunk is relevant to a golden's evidence quote when at least half of

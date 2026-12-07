@@ -6,6 +6,7 @@ import { Input, Label } from "@/components/ui/input";
 import { OptionCard } from "@/components/ui/option-card";
 import { resetAllStores } from "@/lib/resetStores";
 import ThemeToggle from "@/components/ThemeToggle";
+import Wordmark from "@/components/Wordmark";
 
 export default () => {
   const navigate = useNavigate();
@@ -73,8 +74,8 @@ export default () => {
         <div className="absolute bottom-[120px] left-[-60px] w-[200px] h-[200px] rounded-full bg-primary/8" />
         <div className="absolute top-[40%] right-[20%] w-[120px] h-[120px] rounded-full bg-primary/4" />
 
-        <Link to="/" aria-label="Clarix home" className="relative z-10 w-fit">
-          <img src="/icon.png" alt="" className="w-[56px] h-[54px] object-fill" />
+        <Link to="/" aria-label="Clarix home" className="relative z-10 w-fit text-foreground">
+          <Wordmark className="h-14" />
         </Link>
         <div className="flex-1 flex flex-col justify-center pb-20 pl-10 relative z-10">
           <div className="flex flex-col gap-5">
@@ -94,8 +95,8 @@ export default () => {
         <div className="w-full max-w-[400px]">
           {/* Mobile Logo */}
           <div className="lg:hidden flex flex-col items-center mb-8">
-            <Link to="/" aria-label="Clarix home">
-              <img src="/icon.png" alt="" className="w-[52px] h-[50px] mb-3 object-fill" />
+            <Link to="/" aria-label="Clarix home" className="mb-3 text-foreground">
+              <Wordmark className="h-12" />
             </Link>
             <span className="text-foreground text-xl font-bold text-center">
               The Classroom of your Dreams !!

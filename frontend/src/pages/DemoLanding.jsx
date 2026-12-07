@@ -5,6 +5,7 @@ import api from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import Wordmark from "@/components/Wordmark";
 
 const HIGHLIGHTS = [
   { icon: MessageSquareQuote, title: "A tutor that cites its sources", text: "Answers come from the class notes and past papers, with the pages and past-paper questions listed under each one." },
@@ -41,7 +42,7 @@ export default function DemoLanding() {
   return (
     <div className="min-h-screen bg-background">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
-        <Link to="/" className="text-xl font-semibold tracking-tight text-foreground">Clarix</Link>
+        <Link to="/" className="text-foreground"><Wordmark /></Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <Button asChild variant="outline" size="sm"><Link to="/login">Sign in</Link></Button>

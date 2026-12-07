@@ -1,6 +1,10 @@
 # Design System
 
-Keep this file in sync with `frontend/src/index.css` and `frontend/src/components/ui/`. The direction is fixed: warm cream/charcoal look, sage-green accent, **Inter only** (no display or decorative fonts), light and dark themes.
+Keep this file in sync with `frontend/src/index.css` and `frontend/src/components/ui/`. The direction is fixed: warm cream/charcoal look, sage-green accent, **Inter only** (no display or decorative fonts; the one exception is the brand wordmark), light and dark themes.
+
+## Brand
+
+The brand is the word "Clarix" in the Awesome brush script: use `components/Wordmark.jsx` (an outlined SVG that follows the text colour), never the icon next to typed text. The tab icon is the script "C" on green (`public/favicon.svg`); `public/icon.png` remains only as the tutor's avatar. Name mentions inside sentences stay in Inter. The font is licensed for personal use only; commercial use needs the author's written permission, and the font file must not be committed.
 
 ## Tokens (`index.css`, Tailwind `@theme`)
 

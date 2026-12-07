@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button"
 import useLearnStore from "@/stores/learnStore"
 import useAuthStore from "@/stores/authStore"
 import { useClassroomList } from "@/lib/queries"
+import Wordmark from "@/components/Wordmark"
 
 export const AppSidebar = ({ ...props }) => {
   const navigate = useNavigate()
@@ -76,9 +77,8 @@ export const AppSidebar = ({ ...props }) => {
           <SidebarMenuItem className="flex items-center">
             <SidebarMenuButton size="lg" onClick={() => navigate("/dashboard")} className="hover:bg-sidebar-accent transition-colors">
               <div className="flex items-center gap-2.5">
-                <img src="/icon.png" className="w-8 h-8 rounded-lg object-contain" />
                 <div className="flex flex-col leading-none">
-                  <span className="font-semibold text-lg tracking-tight">Clarix</span>
+                  <Wordmark className={user?.role === 'teacher' ? 'h-6' : 'h-8'} />
                   {user?.role === 'teacher' && (
                     <span className="flex items-center gap-1 text-2xs font-semibold text-warning tracking-wider mt-0.5">
                       <GraduationCap className="w-3 h-3" />

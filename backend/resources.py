@@ -71,6 +71,7 @@ class Selection(BaseModel):
     resource_id: uuid.UUID
     page: int = Field(ge=1)
     text: str = Field(min_length=1, max_length=2000)
+    page_text: str = Field("", max_length=8000)  # the page it is on, as the browser read it
 
 
 class SendMessageRequest(BaseModel):
@@ -564,6 +565,11 @@ def _load_sources(raw):
         return []
 
 
+def _shown(sources: list) -> list:
+    """Sources as sent to the browser: without the page text kept for the model."""
+    return [{k: v for k, v in s.items() if k != "page_text"} for s in sources]
+
+
 def _attach_file_urls(db, classroom_id, sources):
     """Add the file URL of each cited resource so the UI can open it at the cited page."""
     ids = []
@@ -626,7 +632,7 @@ async def get_session(
                 "id": m.id,
                 "role": m.role,
                 "content": m.content,
-                "sources": _load_sources(m.sources),
+                "sources": _shown(_load_sources(m.sources)),
                 "created_at": m.created_at.isoformat() if m.created_at else None,
             }
             for m in messages
@@ -646,16 +652,29 @@ def _selection_source(db: Session, classroom_id: uuid.UUID, selection: Selection
         "file_url": resource.file_path,
         "page": selection.page,
         "quote": selection.text,
+        "page_text": selection.page_text,
         "label": f"Your selection, p. {selection.page}",
     }
 
 
-def _history_text(message: ChatMessage) -> str:
-    """An earlier turn as the model should see it: a question keeps the passage it was asked about."""
+def _selected(message: ChatMessage) -> dict | None:
+    """The PDF passage a question was asked about."""
     if message.role != "user":
-        return message.content
-    selection = next((s for s in _load_sources(message.sources) if s.get("kind") == "selection"), None)
-    return with_passage(message.content, selection)
+        return None
+    return next((s for s in _load_sources(message.sources) if s.get("kind") == "selection"), None)
+
+
+def _history(messages: list[ChatMessage], new_selection: bool) -> list[dict]:
+    """Earlier turns for the model. Questions keep their passages. To keep follow-ups possible without
+    piling up pages, only the latest passage keeps its page, and none does when a new one is coming."""
+    latest = None if new_selection else next((m for m in reversed(messages) if _selected(m)), None)
+    turns = []
+    for message in messages:
+        selection = _selected(message)
+        if selection and message is not latest:
+            selection = {**selection, "page_text": ""}
+        turns.append({"role": message.role, "content": with_passage(message.content, selection)})
+    return turns
 
 
 def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_id: uuid.UUID, history: list, done: dict,
@@ -737,7 +756,7 @@ def send_message(
     past_messages = db.query(ChatMessage).filter(
         ChatMessage.session_id == session_id
     ).order_by(ChatMessage.created_at.asc()).all()
-    history = [{"role": m.role, "content": _history_text(m)} for m in past_messages]
+    history = _history(past_messages, selection is not None)
 
     db.add(ChatMessage(session_id=session_id, role="user", content=request.query,
                        sources=json.dumps([selection]) if selection else None))

@@ -8,10 +8,12 @@ env_path = Path(__file__).parent / ".env"
 load_dotenv(dotenv_path=env_path)
 load_dotenv(dotenv_path=Path(__file__).parent.parent / ".env")
 
-# v2 collections hold text-embedding-3-large vectors; the old classroom_<code> ones hold nomic vectors of a
-# different size. Run backend/reindex_resources.py to fill them.
-CHROMA_COLLECTION_PREFIX = "classroom_v2_"
-EMBEDDING_MODEL = "text-embedding-3-large"
+# v3 collections hold Qwen3 vectors. Older classroom_v2_<code> and classroom_<code> collections hold vectors from
+# other models and are not read. Run backend/reindex_resources.py to fill v3.
+CHROMA_COLLECTION_PREFIX = "classroom_v3_"
+EMBEDDING_MODEL = "qwen/qwen3-embedding-8b"   # on OpenRouter; 4096 dimensions, Chroma Cloud's maximum
+# Qwen3 embeddings expect this in front of a search query, and nothing in front of a document.
+QUERY_INSTRUCTION = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "
 ADD_BATCH_SIZE = 256
 RETRIEVAL_K = 5
 
@@ -50,7 +52,7 @@ Notes:
 
 
 class _CollectionStore:
-    """Thin Chroma collection wrapper: OpenAI embeddings, add_documents, similarity_search.
+    """Thin Chroma collection wrapper: OpenRouter embeddings, add_documents, similarity_search.
 
     Replaces langchain-chroma/langchain-openai to keep the Vercel bundle under its 500 MB limit.
     """
@@ -61,10 +63,14 @@ class _CollectionStore:
     @staticmethod
     def _embed(texts: list[str]) -> list[list[float]]:
         from openai import OpenAI
-        client = OpenAI()
+        client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"], timeout=120.0)
         out: list[list[float]] = []
         for i in range(0, len(texts), 100):
-            res = client.embeddings.create(model=EMBEDDING_MODEL, input=texts[i:i + 100])
+            res = client.embeddings.create(
+                model=EMBEDDING_MODEL, input=texts[i:i + 100], encoding_format="float",
+                # OpenRouter's default routing took up to 28 s for one query; the fastest provider stays under 2 s.
+                extra_body={"provider": {"sort": "latency"}},
+            )
             out.extend(d.embedding for d in res.data)
         return out
 
@@ -90,7 +96,7 @@ class _CollectionStore:
             items = [{key: val} for key, val in filter.items()]
             where = items[0] if len(items) == 1 else {"$and": items}
         res = self._collection.query(
-            query_embeddings=self._embed([query]),
+            query_embeddings=self._embed([QUERY_INSTRUCTION + query]),
             n_results=k,
             where=where,
             include=["documents", "metadatas"],
@@ -403,10 +409,15 @@ def _visible(raw: str) -> str:
 
 
 def with_passage(query: str, selection: dict | None) -> str:
-    """The student's message as the model sees it, with the passage they selected in a PDF in front."""
+    """The student's message as the model sees it, with what they were reading in front.
+
+    That is the passage they selected in a PDF and, when selection has "page_text", the whole page around it.
+    """
     if not selection:
         return query
-    return (f'I selected this passage from {selection["name"]}, page {selection["page"]}:\n'
+    page = selection.get("page_text")
+    around = f'The whole page, from the class notes:\n"""\n{page}\n"""\n\n' if page else ""
+    return (f'{around}I selected this passage from {selection["name"]}, page {selection["page"]}:\n'
             f'"""\n{selection["quote"]}\n"""\n\n{query}')
 
 
@@ -415,7 +426,7 @@ def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_histor
     """Yields ("token", text) for each new piece of the answer, then ("sources", list) once.
 
     selection is a passage the student picked in a PDF: it is searched for along with the question,
-    shown to the model with it, and cited first.
+    shown to the model with its page, and cited first.
     """
     results = query_resources(f"{query}\n{selection['quote']}" if selection else query, classroom_id)
     if not results and not selection:
@@ -427,7 +438,8 @@ def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_histor
         return
 
     context = format_context(results)
-    sources = ([selection] if selection else []) + build_sources(results)
+    cited = [{k: v for k, v in selection.items() if k != "page_text"}] if selection else []
+    sources = cited + build_sources(results)
     sent = ""
 
     try:

@@ -173,7 +173,9 @@ const Learn = () => {
     try {
       await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, {
         query,
-        selection: selection && { resource_id: selection.resource_id, page: selection.page, text: selection.quote },
+        selection: selection && {
+          resource_id: selection.resource_id, page: selection.page, text: selection.quote, page_text: selection.pageText,
+        },
       }, (events) => {
         const text = events.filter((e) => e.type === 'token').map((e) => e.text).join('')
         if (text) showAnswer({ content: answer.content + text })

@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import TutorPreview from "@/components/landing/TutorPreview";
 import { Button } from "@/components/ui/button";
+import Wordmark from "@/components/Wordmark";
 
 // The only place that explains how Clarix is built and tested; keep this page about what people get.
 const BUILD_STORY_URL = "https://samilab.pages.dev/projects/clarix/";
@@ -122,8 +123,7 @@ export default function Landing() {
       <header className="sticky top-0 z-40 px-3 pt-3">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-2xl border border-border bg-card/85 py-2 pl-4 pr-2 shadow-card backdrop-blur">
           <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground">
-            <img src="/icon.png" alt="" className="size-7 object-contain" />
-            Clarix
+            <Wordmark className="h-7" />
           </Link>
           <nav className="hidden gap-7 md:flex" aria-label="Page sections">
             {NAV.map((n) => (
@@ -222,7 +222,7 @@ export default function Landing() {
 
       <footer className="border-t border-border px-6 py-8">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 text-sm text-muted-foreground">
-          <p>Clarix. Where teachers teach, and AI amplifies.</p>
+          <p className="flex flex-wrap items-center gap-3"><Wordmark className="h-6 text-foreground" /> Where teachers teach, and AI amplifies.</p>
           <div className="flex flex-wrap gap-6">
             <Link to="/demo" className="hover:text-foreground">Demo</Link>
             <Link to="/login" className="hover:text-foreground">Sign in</Link>

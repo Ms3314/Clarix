@@ -20,7 +20,7 @@ from backend.rag_service import delete_resource_from_vectorstore, index_resource
 from backend.Database import SessionLocal
 from backend.models import Resource
 
-USD_PER_MILLION_TOKENS = 0.13   # text-embedding-3-large
+USD_PER_MILLION_TOKENS = 0.01   # qwen/qwen3-embedding-8b on OpenRouter
 CHARS_PER_TOKEN = 4
 
 

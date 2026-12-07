@@ -3,7 +3,7 @@
 Run from the repo root (reads DATABASE_URL and the Supabase keys from backend/.env):
 
     python3 -m backend.demo_seed                 # create / top up the demo data
-    python3 -m backend.demo_seed --index         # also embed the sample PDFs into Chroma (needs a working OpenAI key)
+    python3 -m backend.demo_seed --index         # also embed the sample PDFs into Chroma (needs a working OpenRouter key)
     python3 -m backend.demo_seed --reset         # wipe what visitors left behind and restore the sample data
 
 Everything here is clearly sample content written for the demo. No real student data, no real credentials:

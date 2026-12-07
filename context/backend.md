@@ -5,7 +5,7 @@ FastAPI app `Clarix API v1.0.0` in `backend/main.py`. Launch from the **repo roo
 ## main.py
 
 - Loads `backend/.env`, builds the app, adds a **custom `BaseHTTPMiddleware` named `CORSMiddleware`** (not Starlette's) that allows only the origins in `CORS_ORIGINS` (default: the local Vite ports); `OPTIONS` is answered with a bare 200 plus `Access-Control-Max-Age: 7200`, so browsers reuse the preflight.
-- Includes routers in this order: `auth`, `classroom`, `resources`, `quiz`, `announcements`, `profile`.
+- Includes routers in this order: `auth`, `classroom`, `resources`, `quiz`, `announcements`, `profile`, `demo`, `usage` (`limits.py`).
 - `GET /` and `GET /health` - liveness.
 - `GET /teacher/resources` (teacher only) - every resource across classrooms the teacher **owns** (not co-taught), with classroom name. Used by the Dashboard.
 - `startup` hook (`@app.on_event("startup")`) - `create_all` + the ad-hoc migrations and bucket creation described in [data-model.md](data-model.md).
@@ -22,7 +22,7 @@ FastAPI app `Clarix API v1.0.0` in `backend/main.py`. Launch from the **repo roo
 
 Dependencies: `get_current_user` (cookie first, then `Authorization: Bearer`; re-reads the user from DB each request),
 `get_current_teacher` (403 unless `role == 'teacher'`), `get_current_student` (403 unless `role == 'student'`). The role is read from the DB row, not the token claim.
-`SECRET_KEY` comes from env but **falls back to a hardcoded string** when unset. No refresh tokens, no logout endpoint (client just drops the token; the cookie is not cleared). `oauth2_scheme` points at a non-existent `auth/token` and is unused.
+`SECRET_KEY` comes from env. When unset it **falls back to a hardcoded string** locally; on Vercel the app refuses to start. No refresh tokens, no logout endpoint (client just drops the token; the cookie is not cleared). `oauth2_scheme` points at a non-existent `auth/token` and is unused.
 
 ## Classrooms (`classroom.py`, prefix `/classrooms`)
 
@@ -50,6 +50,8 @@ Teacher checks here use `_is_teacher_or_co_teacher` unless noted.
 - Annotations: `GET/PUT /{id}/resources/{rid}/annotations` (JSON array stored in `Resource.annotations_data`; one shared copy per resource).
 - Chat: `GET/POST /{id}/chat/sessions`, `GET /{id}/chat/sessions/{sid}`, `POST /{id}/chat/sessions/{sid}/messages/stream` (server-sent events, see below), plus legacy stateless `POST /{id}/chat` (used by ClassroomDetail's "review sheet") and a stub `GET /{id}/chat/history` that always returns `{"messages": []}` (unused).
 
+The stream request body is `{query, selection?}`, where `selection` is `{resource_id, page, text, page_text?}` (a passage picked in a PDF, 1 to 2,000 characters, and the text of its page as the browser read it, up to 8,000). An unknown file is a 404 before the question is counted. The passage is added to the search query (retrieval runs on every question). The page and passage go in front of the question in the user message (not the system prompt). Later history keeps every passage but only the latest one's page. The passage is saved on the user message in `chat_messages.sources` as `kind: "selection"`, and cited first on the answer. Without `selection`, what the model sees is unchanged.
+
 Sending a message, the legacy chat, quiz generation and uploads are capped per day (429); see Usage limits in `setup-and-ops.md`. `GET /usage` (`limits.py`) returns the signed-in user's meters: `tutor`, `quiz` (teachers only, else null) and `uploads` per owned classroom, each `{limit, used, remaining}`.
 
 Access rules are **not uniform**:
@@ -73,13 +75,13 @@ Chat sessions are private per user (`ChatSession.user_id`); `title` is LLM-gener
 | Endpoint | Who | Notes |
 | --- | --- | --- |
 | `POST /{id}/quizzes` | owner | manual create `{title, description, questions[{question, options[], correct_answer, order}], is_ai_generated}` |
-| `GET /{id}/quizzes` | owner / approved student | list with `question_count` |
-| `GET /{id}/quizzes/{qid}` | owner / approved student | students get `correct_answer: null`; questions come from the relationship (no explicit ORDER BY) |
-| `PUT /{id}/quizzes/{qid}` | owner | title/description; if `questions` given, **delete all + recreate** |
+| `GET /{id}/quizzes` | owner / approved student | list with `question_count`, plus `attempt_count` (teacher) or `my_score` (student) |
+| `GET /{id}/quizzes/{qid}` | owner / approved student | questions in `order`. Answers, explanation and source go to the teacher, and to a student only after their attempt; adds `attempt_count` (teacher) or `my_attempt` (student, null if none) |
+| `PUT /{id}/quizzes/{qid}` | owner | title/description; if `questions` given, **delete all + recreate**, or 409 once any attempt exists |
 | `DELETE /{id}/quizzes/{qid}` | owner | deletes questions, attempts, quiz |
 | `POST /{id}/quizzes/generate` | owner | body `{title, topic, difficulty='medium', num_questions=5 (1-20), include_past_papers=false}` -> retrieve notes -> LLM -> checks -> saved as `is_ai_generated` quiz with `order = index+1`; returns `question_count` and `requested_count`. 422 with a reason when there are no notes or they don't cover the topic, 503 on model failure; no quiz is saved in either case |
-| `POST /{id}/quizzes/{qid}/attempt` | student (approved) | `{answers:[int]}`; **one attempt per student**; score = % correct by position (questions ordered by `order`); response is score + counts only, no per-question review |
-| `GET /{id}/quizzes/{qid}/attempts` | owner | list of attempts (does not verify the quiz belongs to the classroom) |
+| `POST /{id}/quizzes/{qid}/attempt` | student (approved) | `{answers:[int]}`; **one attempt per student**; score = % correct by position (questions ordered by `order`); response is score + counts; the review comes from `GET` the quiz |
+| `GET /{id}/quizzes/{qid}/attempts` | owner | attempts ranked by score; 404 if the quiz is not in the classroom |
 | `GET /{id}/quizzes/{qid}/leaderboard` | **any teacher** | ranked by score desc, ties by DB order; only checks the quiz belongs to `classroom_id`, not that the caller owns it |
 
 AI quizzes are grounded in the classroom's notes (`quiz_ai.py`). Past-paper question chunks are never the source unless `include_past_papers` is true (then they are cited as `file (past paper, year, Qn)`); the 4 closest past-paper questions are always passed to the writer as style hints only (`retrieve_exam_hints`):
@@ -88,7 +90,7 @@ AI quizzes are grounded in the classroom's notes (`quiz_ai.py`). Past-paper ques
 - `validate_questions` drops any question that is malformed, duplicated, or whose `source_quote` isn't literally in a retrieved chunk (punctuation, case and PDF line-break hyphens are ignored). It takes `source_name`/`source_page` from the matching chunk and shuffles the options.
 - `check_answers` then sends all surviving questions in one call to a second model (`openai/gpt-oss-120b` via OpenRouter live, override with `QUIZ_CHECK_MODEL`; temp 0). It sees each question, options and source quote but not the answer key, and must pick from the passage alone. Questions where it disagrees, answers null or leaves no entry are dropped. After 3 unusable replies or a provider error the request returns 503 and saves nothing.
 - These checks catch a key the passage contradicts, not weak questions, a wrong answer both models share, or distractors that are also right. The planned eval measures those and any good questions wrongly dropped (see [evals.md](evals.md)).
-- `explanation` and `source_*` are stored on `QuizQuestion`, returned to teachers only (the quote can give away the answer), and kept through edits. Editing a question's text does not update its source.
+- `explanation` and `source_*` are stored on `QuizQuestion`, returned to teachers, and to students only after their attempt (the quote can give away the answer), and kept through edits. Editing a question's text does not update its source.
 
 ## Announcements (`announcements.py`)
 
@@ -98,7 +100,13 @@ AI quizzes are grounded in the classroom's notes (`quiz_ai.py`). Past-paper ques
 
 `POST /picture/upload` (image/*, <= 5 MB -> bucket `profile-pictures`, file name `{user_id}_{timestamp}.{ext}`; sets `profile_picture_url` + `profile_picture_updated_at`), `DELETE /picture` (clears the DB columns only; the Supabase object is left), `GET /{user_id}/picture` (**unauthenticated**), `GET /me/details`.
 
+## Demo (`demo.py`, prefix `/demo`)
+
+`POST /request` (email, optional name and company), `POST /enter` `{token, role}` (signs in as a shared demo account), `GET|POST /reset` (needs `Authorization: Bearer $CRON_SECRET`). Behaviour and caps: [setup-and-ops.md](setup-and-ops.md#email-gated-demo).
+
 ## Other backend files
+
+- `limits.py` - daily caps and `GET /usage`. `emails.py` - email layout and sending.
 
 - `Database.py` - `create_engine(os.getenv("DATABASE_URL"))`; crashes at import if the variable is missing. Supabase Postgres only.
 - `rag_service.py`, `rag_pipeline/` - see [rag-pipeline.md](rag-pipeline.md).

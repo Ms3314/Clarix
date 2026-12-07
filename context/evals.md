@@ -34,7 +34,10 @@ extractor and chunker from `backend/rag_pipeline/indexing/` but indexes into a l
 
 The app's earlier retrieval (500-char chunks, nomic or openai-small, top 5) finds the right passage
 for about 55% of questions. openai-large + 1000-char chunks + header/footer stripping, which the app
-now uses, reaches 77% (judged recall 0.55 -> 0.71 against a 0.89 judge ceiling).
+then used, reaches 77% (judged recall 0.55 -> 0.71 against a 0.89 judge ceiling).
+The app now embeds with `qwen/qwen3-embedding-8b` (OpenRouter), which reaches 88% on the same dev questions
+(2026-12-07). The judged retrieval, generator and RAG triad scores were measured with openai-large and have
+not been rerun.
 See `evals/results/RESULTS.md`.
 
 ## Quiz generation eval (plan)

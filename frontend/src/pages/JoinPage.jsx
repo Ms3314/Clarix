@@ -11,6 +11,7 @@ import { plural } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import Wordmark from '@/components/Wordmark'
 
 const FEATURE_ICONS = {
   resources_enabled: { icon: BookOpen, label: 'Resources' },
@@ -109,8 +110,7 @@ export default () => {
       <ThemeToggle floating />
       <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-card shadow-float">
         <div className="flex items-center gap-2.5 border-b border-border px-6 py-4 sm:px-8">
-          <img src="/icon.png" alt="" className="size-7 object-contain" />
-          <span className="text-sm font-semibold tracking-tight text-foreground">Clarix</span>
+          <Wordmark className="h-7 text-foreground" />
         </div>
 
         {classInfo && (
