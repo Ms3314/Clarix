@@ -16,6 +16,7 @@ import ConversationList from '@/components/learn/ConversationList'
 import Message from '@/components/learn/Message'
 import Composer from '@/components/learn/Composer'
 import SourceDrawer from '@/components/learn/SourceDrawer'
+import { setTutorUsage, spendAllTutorUsage } from '@/components/usage/tutorUsage'
 
 const SUGGESTIONS = [
   'Summarise the key topics in my notes',
@@ -40,7 +41,6 @@ const Learn = () => {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [showResources, setShowResources] = useState(false)
   const [source, setSource] = useState(null)
-  const [usage, setUsage] = useState(null)
   const endRef = useRef(null)
   const scrollRef = useRef(null)
   const lastMessage = messages[messages.length - 1]
@@ -51,9 +51,6 @@ const Learn = () => {
     if (!classroomId) return
     setActiveSessionId(null)
     setSource(null)
-    api.get(`/classrooms/${classroomId}/chat/usage`)
-      .then((r) => setUsage(r.data))
-      .catch(() => setUsage(null))
   }, [classroomId])
 
   useEffect(() => {
@@ -140,13 +137,13 @@ const Learn = () => {
         if (!done) return
         finished = true
         showAnswer({ content: done.message.content, sources: done.message.sources })
-        setUsage(done.usage)
+        setTutorUsage(done.usage)
         updateSessionTitle(cid, sessionId, done.session.title)
       })
       if (!finished) throw new Error('The answer stopped early')
     } catch (err) {
       const limited = err.response?.status === 429
-      if (limited) setUsage((u) => u && { ...u, remaining: 0 })
+      if (limited) spendAllTutorUsage()
       const failure = (limited && err.response.data?.detail) || 'Sorry, something went wrong answering that. Please try again.'
       showAnswer({ content: answer.content ? `${answer.content}\n\n*${failure}*` : failure })
     } finally {
@@ -179,7 +176,6 @@ const Learn = () => {
       disabled={!selectedClassroom}
       onSelect={selectConversation}
       onNew={newConversation}
-      usage={usage}
     />
   )
 

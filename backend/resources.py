@@ -727,16 +727,6 @@ def send_message(
     )
 
 
-@router.get("/{classroom_id}/chat/usage")
-async def get_tutor_usage(
-    classroom_id: uuid.UUID,
-    user: Users = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """How many tutor questions the signed-in user has left today (the cap is per user, not per classroom)."""
-    return tutor_usage(db, user)
-
-
 @router.get("/{classroom_id}/chat/history")
 async def get_chat_history(
     classroom_id: uuid.UUID,

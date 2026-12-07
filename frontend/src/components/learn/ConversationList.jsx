@@ -5,7 +5,7 @@ import PageLoader from '@/components/PageLoader'
 import SidebarUsage from '@/components/usage/SidebarUsage'
 import { groupSessions } from './groupSessions'
 
-export default function ConversationList({ sessions, activeId, loading, disabled, onSelect, onNew, usage, className }) {
+export default function ConversationList({ sessions, activeId, loading, disabled, onSelect, onNew, className }) {
   const groups = groupSessions(sessions)
   return (
     <div className={cn('flex h-full w-72 shrink-0 flex-col border-r border-border bg-card', className)}>
@@ -46,7 +46,7 @@ export default function ConversationList({ sessions, activeId, loading, disabled
           ))
         )}
       </div>
-      {usage && <SidebarUsage {...usage} />}
+      <SidebarUsage />
     </div>
   )
 }
