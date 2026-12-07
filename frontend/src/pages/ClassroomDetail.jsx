@@ -10,7 +10,7 @@ import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import PageLoader from '@/components/PageLoader'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, Edit3, Folder, HelpCircle, Users, Sparkles, Megaphone, CheckSquare,
+  ArrowLeft, Edit3, Folder, HelpCircle, Users, Sparkles, Megaphone,
   Trash2, FileText, Link, X, MoreVertical,
 } from 'lucide-react'
 import {
@@ -23,6 +23,7 @@ import ResourceBrowser from '@/components/classroom/ResourceBrowser'
 import PdfViewerPanel from '@/components/classroom/PdfViewerPanel'
 import ClassroomSettings from '@/components/classroom/ClassroomSettings'
 import QuizTab from '@/components/classroom/QuizTab'
+import RecentActivity from '@/components/classroom/RecentActivity'
 import api from '@/lib/api'
 import { toast } from 'sonner'
 import useAuthStore from '@/stores/authStore'
@@ -375,66 +376,11 @@ const ClassroomDetail = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
-              {/* Activity Timeline */}
-              <div className="lg:col-span-2 border rounded-2xl p-6 bg-surface/40 border-border">
-                <h2 className="mb-6 flex items-center gap-2 text-xl font-semibold text-foreground">
-                  Recent activity
-                </h2>
-                <div className="space-y-6 relative before:absolute before:inset-y-1 before:left-[19px] before:w-0.5 before:bg-border">
-                  {resources.length === 0 && announcements.length === 0 && quizzes.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">No activity yet. Start by adding resources or posting announcements.</p>
-                  ) : (
-                    <>
-                      {resources.slice(0, 2).map((res) => (
-                        <div key={res.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-brand z-10">
-                            <FileText className="w-3.5 h-3.5" />
-                          </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-brand">Resource Uploaded</span>
-                              <span className="text-2xs  text-muted-foreground">{res.created_at ? new Date(res.created_at).toLocaleDateString() : 'Recently'}</span>
-                            </div>
-                            <p className="text-sm font-sans font-medium line-clamp-1 text-foreground">{res.filename} was added to the classroom.</p>
-                          </div>
-                        </div>
-                      ))}
-                      {announcements.slice(0, 1).map((ann) => (
-                        <div key={ann.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-brand z-10">
-                            <Megaphone className="w-3.5 h-3.5" />
-                          </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-brand">Announcement</span>
-                              <span className="text-2xs  text-muted-foreground">{ann.created_at ? new Date(ann.created_at).toLocaleDateString() : ''}</span>
-                            </div>
-                            <p className="text-sm font-sans line-clamp-2 text-foreground">{ann.content}</p>
-                          </div>
-                        </div>
-                      ))}
-                      {quizzes.slice(0, 1).map((quiz) => (
-                        <div key={quiz.id} className="relative pl-10 flex items-start gap-4">
-                          <span className="absolute left-0 p-1.5 rounded-full border bg-card border-border text-brand z-10">
-                            <CheckSquare className="w-3.5 h-3.5" />
-                          </span>
-                          <div className="p-4 rounded-xl border flex-1 space-y-1 bg-card border-border text-soft">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs  font-semibold text-brand">Quiz Published</span>
-                              <span className="text-2xs  text-muted-foreground">{quiz.created_at ? new Date(quiz.created_at).toLocaleDateString() : ''}</span>
-                            </div>
-                            <p className="text-sm font-sans line-clamp-1 text-foreground">"{quiz.title}" is now active with {quiz.question_count || 0} questions.</p>
-                          </div>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                </div>
-              </div>
+              <RecentActivity className="lg:col-span-2" resources={resources} announcements={announcements} quizzes={quizzes} />
 
-              {/* Faculty: visible to students and teachers */}
+              {/* Visible to students and teachers */}
               {(classroom.faculty?.length ?? 0) > 0 && (
-                <div className="border rounded-2xl p-6 bg-surface/40 border-border h-fit">
+                <Card className="h-fit p-5">
                   <h2 className="mb-4 text-xl font-semibold text-foreground">Teachers</h2>
                   <ul className="space-y-3">
                     {classroom.faculty.map((t) => (
@@ -449,48 +395,8 @@ const ClassroomDetail = () => {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </Card>
               )}
-
-              {/* Right Widgets */}
-              {/* <div className="space-y-6">
-                {/* AI Insights */}
-                {/* <div className="rounded-2xl border p-6 flex flex-col justify-between transition-colors duration-300 bg-gradient-to-b from-card to-muted border-border text-foreground">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2">
-                      <span className="p-1.5 rounded-lg bg-green-150 text-brand">
-                        <Sparkles className="w-4 h-4 animate-pulse" />
-                      </span>
-                      <h4 className="font-bold text-sm tracking-tight font-sans">AI Insights</h4>
-                    </div>
-                    <p className="text-xs leading-relaxed font-sans text-soft">
-                      Based on available resources, you can generate a comprehensive review sheet for your students covering all key topics in <strong>"{classroom.name}"</strong>.
-                    </p>
-                  </div>
-                  <div className="pt-5 border-t border-dashed mt-4 border-border">
-                    <button
-                      onClick={handleGenerateReview}
-                      disabled={generatingAI}
-                      className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold rounded-xl cursor-pointer transition-all active:scale-95 text-white bg-primary hover:bg-[#35583f] disabled:bg-border"
-                    >
-                      {generatingAI ? (
-                        <>
-                          <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          Generating...
-                        </>
-                      ) : (
-                        'Generate Review Material →'
-                      )}
-                    </button>
-                  </div>
-                </div> */}
-
-                {/* Upcoming */}
-                {/* <div className="rounded-2xl border p-6 space-y-4 bg-card border-border">
-                  <h4 className="font-bold text-sm tracking-tight font-sans text-foreground">Upcoming</h4>
-                  <p className="text-xs text-muted-foreground">No upcoming events scheduled.</p>
-                </div> */}
-              {/* </div> */}
             </div>
           </div>
         )}

@@ -13,7 +13,9 @@ import { useSidebar } from '@/components/ui/sidebar'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import useAuthStore from '@/stores/authStore'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, Label } from '@/components/ui/input'
+import { Card } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
@@ -31,6 +33,7 @@ const Dashboard = () => {
   const [copiedId, setCopiedId] = useState(null)
   const [inviteCode, setInviteCode] = useState('')
   const [joining, setJoining] = useState(false)
+  const [joinOpen, setJoinOpen] = useState(false)
   const navigate = useNavigate()
   const { setOpenMobile } = useSidebar()
 
@@ -53,6 +56,7 @@ const Dashboard = () => {
       const res = await api.post('/classrooms/join', { invite_code: inviteCode.trim() })
       toast.success(res.data.message || 'Join request sent!')
       setInviteCode('')
+      setJoinOpen(false)
       refreshClassroomList()
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to join classroom')
@@ -95,35 +99,41 @@ const Dashboard = () => {
         <PageHeader
           title={`${getGreeting()}, ${user?.username || 'there'}`}
           description={user?.role === 'teacher' ? 'Your classrooms and resources.' : 'Your classrooms. Pick one to see notes, quizzes and announcements.'}
-          actions={user?.role === 'teacher' && (
-            <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>
-          )}
+          actions={user?.role === 'teacher'
+            ? <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>
+            : <Button onClick={() => setJoinOpen(true)}><LogIn /> Join classroom</Button>}
         />
 
-        {/* Join Classroom — Student */}
-        {user?.role === 'student' && (
-          <form onSubmit={handleJoinClassroom} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
-            <LogIn className="size-4 shrink-0 text-muted-foreground" />
-            <Input
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-              placeholder="Enter invite code"
-              aria-label="Invite code"
-              className="min-w-40 flex-1 uppercase tracking-wider"
-              maxLength={10}
-            />
-            <Button type="submit" disabled={joining || !inviteCode.trim()}>
-              {joining ? 'Joining…' : 'Join classroom'}
-            </Button>
-          </form>
-        )}
+        <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Join a classroom</DialogTitle>
+              <DialogDescription>Enter the invite code your teacher gave you.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleJoinClassroom}>
+              <Label htmlFor="invite-code">Invite code</Label>
+              <Input
+                id="invite-code"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                className="tracking-widest"
+                maxLength={10}
+                autoFocus
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setJoinOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={joining || !inviteCode.trim()}>{joining ? 'Joining…' : 'Join'}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         {/* Classrooms Grid */}
         {classrooms.length === 0 && (
           <EmptyState
             icon={GraduationCap}
             title={user?.role === 'teacher' ? 'Create your first classroom' : 'No classrooms yet'}
-            description={user?.role === 'teacher' ? 'Add notes and past papers, and your students get an AI tutor that cites them.' : 'Enter an invite code from your teacher to join a classroom.'}
+            description={user?.role === 'teacher' ? 'Add notes and past papers, and your students get an AI tutor that cites them.' : 'Use "Join classroom" with the invite code from your teacher.'}
             action={user?.role === 'teacher' && <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>}
           />
         )}
@@ -212,7 +222,7 @@ const Dashboard = () => {
                         className="text-xs gap-2 cursor-pointer"
                       >
                         {copiedId === cls.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          <Check className="w-3.5 h-3.5 text-success" />
                         ) : (
                           <Link className="w-3.5 h-3.5" />
                         )}
@@ -246,7 +256,7 @@ const Dashboard = () => {
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {resources.map((doc) => (
-                  <div key={doc.id} className="flex items-start gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-line-strong">
+                  <Card key={doc.id} className="flex items-start gap-3 p-3">
                     <div className="rounded-lg bg-primary/10 p-2 text-brand"><FileText className="size-4" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-foreground">{doc.filename}</p>
@@ -263,7 +273,7 @@ const Dashboard = () => {
                         <Badge variant={doc.indexed ? 'success' : 'warning'}>{doc.indexed ? 'Indexed' : 'Pending'}</Badge>
                       </div>
                     </div>
-                  </div>
+                  </Card>
                 ))}
               </div>
             )}

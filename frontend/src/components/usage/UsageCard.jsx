@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import api from '@/lib/api'
 import UsageMeter, { ResetTime } from '@/components/usage/UsageMeter'
+import { Card } from '@/components/ui/card'
 
 export default function UsageCard() {
   // Counts change with every question, so show the cached ones and always refetch behind them.
@@ -11,7 +12,7 @@ export default function UsageCard() {
   })
 
   return (
-    <div className="bg-card rounded-xl border border-border p-8 mb-6">
+    <Card className="p-6">
       <h2 className="text-xl font-semibold text-foreground">Usage</h2>
       <p className="mt-1 mb-5 text-sm text-muted-foreground"><ResetTime /></p>
 
@@ -29,6 +30,6 @@ export default function UsageCard() {
           )}
         </div>
       )}
-    </div>
+    </Card>
   )
 }
