@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { History, Folder, MessageSquare, Sparkles, X } from 'lucide-react'
+import { History, Folder, MessageSquare, Sparkles, FileText, ScrollText, X } from 'lucide-react'
 import api, { postStream } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import {
@@ -11,6 +11,7 @@ import LoadError from '@/components/LoadError'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import ConversationList from '@/components/learn/ConversationList'
 import Message from '@/components/learn/Message'
 import Composer from '@/components/learn/Composer'
@@ -78,7 +79,7 @@ const Learn = () => {
   const createSession = async (cid) => {
     try {
       const res = await api.post(`/classrooms/${cid}/chat/sessions`, {})
-      const session = { ...toSession(res.data.session, cid), createdAt: new Date().toISOString() }
+      const session = { ...toSession(res.data.session, cid), createdAt: new Date().toISOString(), message_count: 1 }
       queryClient.setQueryData(keys.chatMessages(cid, session.id), [])
       await queryClient.ensureQueryData(chatSessionsQuery(cid)).catch(() => {})
       queryClient.setQueryData(keys.chatSessions(cid), (old) =>
@@ -90,9 +91,9 @@ const Learn = () => {
     }
   }
 
-  const newConversation = async () => {
-    if (!selectedClassroom) return
-    await createSession(selectedClassroom.id)
+  const newConversation = () => {
+    setActiveSessionId(null)
+    setSource(null)
     setHistoryOpen(false)
   }
 
@@ -171,7 +172,8 @@ const Learn = () => {
 
   const history = (
     <ConversationList
-      sessions={sessions}
+      // Older empty chats (saved before the first question) stay out of the list.
+      sessions={sessions.filter((s) => s.message_count > 0 || s.id === activeSessionId)}
       activeId={activeSessionId}
       loading={sessionsLoading}
       disabled={!selectedClassroom}
@@ -200,7 +202,7 @@ const Learn = () => {
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-3">
           <Button variant="outline" size="icon" className="lg:hidden" onClick={() => setHistoryOpen(true)} aria-label="Conversations"><History /></Button>
-          <h1 className="mr-2 hidden text-xl font-semibold text-foreground sm:block">Learn</h1>
+          <h1 className="sr-only">Learn</h1>
           <Select
             aria-label="Classroom"
             wrapperClassName="max-w-[16rem]"
@@ -209,31 +211,10 @@ const Learn = () => {
           >
             {classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-          <Button variant="outline" onClick={() => setShowResources((v) => !v)} className="ml-auto" aria-expanded={showResources}>
+          <Button variant="outline" onClick={() => setShowResources(true)} className="ml-auto">
             <Folder /> <span className="hidden sm:inline">Resources</span> ({resources.length})
           </Button>
         </header>
-
-        {showResources && (
-          <div className="border-b border-border bg-surface px-4 py-3">
-            {resources.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No resources yet. Upload PDFs in the classroom so the tutor can use them.</p>
-            ) : (
-              <ul className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
-                {resources.map((r) => (
-                  <li key={r.id}>
-                    <button
-                      onClick={() => setSource({ name: r.filename, file_url: r.file_url, kind: r.resource_type === 'pyq' ? 'pyq' : 'notes' })}
-                      className="rounded-full border border-border bg-card px-3 py-1 text-xs text-soft cursor-pointer hover:border-primary hover:text-brand"
-                    >
-                      {r.filename}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto">
           {messagesLoading ? (
@@ -251,7 +232,7 @@ const Learn = () => {
                     key={s}
                     onClick={() => send(s)}
                     disabled={busy}
-                    className="rounded-xl border border-border bg-card px-4 py-3 text-left text-sm text-soft cursor-pointer transition-colors hover:border-primary hover:text-foreground disabled:opacity-50"
+                    className="rounded-xl border border-border bg-card px-4 py-3 text-left text-sm text-soft cursor-pointer transition-colors hover:border-primary hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {s}
                   </button>
@@ -269,6 +250,37 @@ const Learn = () => {
 
         <Composer value={input} onChange={setInput} onSubmit={() => send()} disabled={!selectedClassroom} busy={busy} />
       </section>
+
+      <Sheet open={showResources} onOpenChange={setShowResources}>
+        <SheetContent className="flex flex-col gap-4 bg-card">
+          <SheetHeader>
+            <SheetTitle>Resources</SheetTitle>
+            <SheetDescription>What the tutor can answer from in {selectedClassroom?.name}.</SheetDescription>
+          </SheetHeader>
+          {resources.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No resources yet. Upload PDFs in the classroom so the tutor can use them.</p>
+          ) : (
+            <ul className="-mx-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
+              {resources.map((r) => {
+                const pastPaper = r.resource_type === 'pyq'
+                const Icon = pastPaper ? ScrollText : FileText
+                return (
+                  <li key={r.id}>
+                    <button
+                      onClick={() => { setSource({ name: r.filename, file_url: r.file_url, kind: pastPaper ? 'pyq' : 'notes' }); setShowResources(false) }}
+                      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left text-sm text-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Icon className="size-4 shrink-0 text-brand" />
+                      <span className="min-w-0 flex-1 truncate">{r.filename}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{pastPaper ? 'Past paper' : r.resource_type === 'other' ? 'Other' : 'Notes'}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </SheetContent>
+      </Sheet>
 
       <SourceDrawer source={source} onClose={() => setSource(null)} />
     </div>

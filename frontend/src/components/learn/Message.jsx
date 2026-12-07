@@ -21,7 +21,7 @@ function SourceChips({ sources, onOpen }) {
             >
               <Icon className="size-3 shrink-0" />
               <span className="truncate">{s.label}</span>
-              {s.kind === 'pyq' && <span className="rounded bg-primary/10 px-1 text-2xs font-medium text-brand">PYQ</span>}
+              {s.kind === 'pyq' && <span className="rounded bg-primary/10 px-1 text-2xs font-medium text-brand">Past paper</span>}
             </button>
           )
         })}

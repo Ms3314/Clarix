@@ -26,7 +26,7 @@ const classroomList = (id, name, staleTime) => ({
 
 export const toSession = (s, classroomId) => ({
   id: s.id,
-  title: s.title || 'New Conversation',
+  title: s.title || 'New conversation',
   classroomId,
   message_count: s.message_count || 0,
   createdAt: s.created_at || null,
