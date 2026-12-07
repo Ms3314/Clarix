@@ -57,13 +57,6 @@ export const chatMessagesQuery = (classroomId, sessionId) => ({
   refetchOnWindowFocus: false,
 })
 
-// kind: 'attempts' | 'leaderboard'
-export const quizScoresQuery = (classroomId, quizId, kind) => ({
-  queryKey: keys.classroom(classroomId, 'quiz-scores', String(quizId), kind),
-  queryFn: () => api.get(`/classrooms/${classroomId}/quizzes/${quizId}/${kind}`).then((r) => r.data[kind] || []),
-  staleTime: PEOPLE,
-})
-
 export const useClassroomList = () =>
   useQuery({
     queryKey: keys.classrooms,
@@ -86,6 +79,24 @@ export const useResources = (id) => useQuery({ ...classroomList(id, 'resources',
 export const useFolders = (id) => useQuery(classroomList(id, 'folders', STRUCTURE))
 export const useAnnouncements = (id) => useQuery(classroomList(id, 'announcements', FEED))
 export const useQuizzes = (id) => useQuery(classroomList(id, 'quizzes', FEED))
+
+// One quiz is always read fresh: the page decides from it whether the student may still answer.
+export const useQuizDetail = (classroomId, quizId) =>
+  useQuery({
+    queryKey: keys.classroom(classroomId, 'quiz', String(quizId)),
+    queryFn: () => api.get(`/classrooms/${classroomId}/quizzes/${quizId}`).then((r) => r.data),
+    enabled: !!quizId,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+
+export const useQuizScores = (classroomId, quizId) =>
+  useQuery({
+    queryKey: keys.classroom(classroomId, 'quiz-scores', String(quizId)),
+    queryFn: () => api.get(`/classrooms/${classroomId}/quizzes/${quizId}/attempts`).then((r) => r.data.attempts || []),
+    staleTime: PEOPLE,
+  })
 
 export const useTeacherResources = (enabled) =>
   useQuery({

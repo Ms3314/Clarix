@@ -19,6 +19,8 @@ import Learn from "./pages/Learn";
 import JoinPage from "./pages/JoinPage";
 import NotFound from "./pages/NotFound";
 import Settings from "./pages/Settings";
+import QuizPage from "./pages/QuizPage";
+import QuizEditor from "./pages/QuizEditor";
 import AppLayout from "./layouts/AppLayout";
 
 const ThemedSonner = () => {
@@ -73,6 +75,9 @@ const App = () => (
           <Route path="/learn" element={<Learn />} />
           <Route path="/classroom/new" element={<CreateClassroom />} />
           <Route path="/classroom/:id" element={<ClassroomDetail />} />
+          <Route path="/classroom/:id/quizzes/new" element={<QuizEditor />} />
+          <Route path="/classroom/:id/quizzes/:quizId" element={<QuizPage />} />
+          <Route path="/classroom/:id/quizzes/:quizId/edit" element={<QuizEditor />} />
           <Route path="/settings" element={<Settings />} />
         </Route>
         <Route path="*" element={<NotFound />} />

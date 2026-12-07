@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import LoadError from '@/components/LoadError'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import PageLoader from '@/components/PageLoader'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Edit3, Folder, HelpCircle, Users, Sparkles, Megaphone, CheckSquare,
   Trash2, FileText, Link, X, MoreVertical,
@@ -55,7 +55,9 @@ const ClassroomDetail = () => {
   const pageQueries = [classroomQuery, studentsQuery, resourcesQuery, quizzesQuery, announcementsQuery, foldersQuery]
 
   const [userLoading, setUserLoading] = useState(!user)
-  const [activeTab, setActiveTab] = useState('Overview')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = searchParams.get('tab') || 'Overview'
+  const setActiveTab = (tab) => setSearchParams(tab === 'Overview' ? {} : { tab }, { replace: true })
   const [isEditing, setIsEditing] = useState(false)
   const [editName, setEditName] = useState('')
   const [announcementMsg, setAnnouncementMsg] = useState('')
