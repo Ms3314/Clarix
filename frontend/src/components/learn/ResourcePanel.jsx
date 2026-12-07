@@ -12,7 +12,7 @@ function Files({ resources, onOpen }) {
       {resources.map((r) => (
         <li key={r.id}>
           <button
-            onClick={() => onOpen({ name: r.filename, file_url: r.file_url, kind: r.resource_type === 'pyq' ? 'pyq' : 'notes' })}
+            onClick={() => onOpen({ resource_id: r.id, name: r.filename, file_url: r.file_url, kind: r.resource_type === 'pyq' ? 'pyq' : 'notes' })}
             title={r.filename}
             className="flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl p-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

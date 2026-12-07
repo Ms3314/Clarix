@@ -1,9 +1,15 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import Quote from './Quote'
 
-export default function Composer({ value, onChange, onSubmit, disabled, busy, children }) {
+export default function Composer({ value, onChange, onSubmit, disabled, busy, quote, onRemoveQuote, children }) {
   const ref = useRef(null)
+
+  // After "Ask about this", the next thing is typing the question.
+  useEffect(() => {
+    if (quote) ref.current?.focus()
+  }, [quote])
 
   const resize = (el) => {
     el.style.height = 'auto'
@@ -22,12 +28,13 @@ export default function Composer({ value, onChange, onSubmit, disabled, busy, ch
         onSubmit={submit}
         className="mx-auto max-w-3xl rounded-2xl border border-input bg-card p-2 shadow-card transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
       >
+        {quote && <Quote selection={quote} onRemove={onRemoveQuote} className="mb-1" />}
         <textarea
           ref={ref}
           rows={1}
           value={value}
           disabled={disabled}
-          placeholder="Ask about your notes…"
+          placeholder={quote ? 'Ask about this passage…' : 'Ask about your notes…'}
           aria-label="Message"
           className="block max-h-[200px] w-full resize-none bg-transparent px-2 py-1.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           onChange={(e) => {

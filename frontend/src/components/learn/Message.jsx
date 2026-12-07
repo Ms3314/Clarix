@@ -1,6 +1,7 @@
 import { memo, useState } from 'react'
-import { Check, Copy, FileText, ScrollText } from 'lucide-react'
+import { Check, Copy, FileText, ScrollText, TextQuote } from 'lucide-react'
 import Markdown from './Markdown'
+import Quote from './Quote'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -11,7 +12,7 @@ function SourceChips({ sources, onOpen }) {
       <p className="mb-1.5 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Sources</p>
       <div className="flex flex-wrap gap-1.5">
         {sources.map((s, i) => {
-          const Icon = s.kind === 'pyq' ? ScrollText : FileText
+          const Icon = { pyq: ScrollText, selection: TextQuote }[s.kind] || FileText
           return (
             <button
               key={`${s.resource_id}-${i}`}
@@ -45,8 +46,10 @@ function Message({ message, onOpenSource }) {
   }
 
   if (isUser) {
+    const selection = message.sources?.find((s) => s.kind === 'selection')
     return (
-      <div className="flex justify-end">
+      <div className="flex flex-col items-end gap-1.5">
+        {selection && <Quote selection={selection} onOpen={onOpenSource} className="max-w-[80%]" />}
         <div className="max-w-[80%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-base leading-relaxed text-primary-foreground whitespace-pre-wrap">
           {message.content}
         </div>

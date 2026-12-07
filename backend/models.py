@@ -200,7 +200,7 @@ class ChatMessage(Base):
     session_id = Column(Uuid(as_uuid=True), ForeignKey('chat_sessions.id'), nullable=False)
     role = Column(String, nullable=False)  # 'user' or 'assistant'
     content = Column(Text, nullable=False)
-    sources = Column(Text, nullable=True)  # JSON list of cited passages (assistant messages)
+    sources = Column(Text, nullable=True)  # JSON list: cited passages (assistant), or the selected PDF passage (user)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships

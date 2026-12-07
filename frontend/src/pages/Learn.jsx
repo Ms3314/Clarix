@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, Check, List, MessageSquare } from 'lucide-react'
 import api, { postStream } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
@@ -13,7 +13,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import useLearnStore, { useLearnClassroom } from '@/stores/learnStore'
 import Message from '@/components/learn/Message'
 import Composer from '@/components/learn/Composer'
-import SourceDrawer from '@/components/learn/SourceDrawer'
+import PdfPanel from '@/components/learn/PdfPanel'
+import { useSidebar } from '@/components/ui/sidebar'
 import ResourcePanel from '@/components/learn/ResourcePanel'
 import PickerMenu from '@/components/learn/PickerMenu'
 import { groupByFolder } from '@/components/learn/folders'
@@ -39,7 +40,9 @@ const Learn = () => {
   const [panelOpen, setPanelOpen] = useState(false)
   const panelRef = useRef(null)
   const panelButtonRef = useRef(null)
-  const [source, setSource] = useState(null)
+  const [source, setSource] = useState(null) // the document open beside the chat
+  const [quote, setQuote] = useState(null) // the passage the next question is about
+  const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar()
   const endRef = useRef(null)
   const scrollRef = useRef(null)
   const lastMessage = messages[messages.length - 1]
@@ -52,9 +55,38 @@ const Learn = () => {
     return resetLearn
   }, [resetLearn])
 
-  useEffect(() => {
+  // A document belongs to its classroom; changing chats inside it leaves the document open.
+  const [documentRoom, setDocumentRoom] = useState(classroomId)
+  if (documentRoom !== classroomId) {
+    setDocumentRoom(classroomId)
     setSource(null)
-  }, [classroomId, activeSessionId])
+    setQuote(null)
+  }
+
+  // The app sidebar makes way for a document and comes back after it.
+  const documentOpen = !!source
+  const sidebar = useRef(null)
+  useEffect(() => {
+    sidebar.current = { open: sidebarOpen, setOpen: setSidebarOpen }
+  })
+  useEffect(() => {
+    if (!documentOpen || !sidebar.current.open) return
+    sidebar.current.setOpen(false)
+    return () => sidebar.current.setOpen(true)
+  }, [documentOpen])
+
+  // Stable, so memoised messages do not re-render while an answer streams.
+  const openDocument = useCallback((next) => {
+    // A new stamp each time, so opening the same page again goes back to it.
+    setSource({ ...next, openedAt: Date.now() })
+    setPanelOpen(false)
+  }, [])
+
+  const ask = (selection) => {
+    setQuote(selection)
+    // On a phone the document covers the chat, so go back to it.
+    if (window.matchMedia('(max-width: 767px)').matches) setSource(null)
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -88,7 +120,7 @@ const Learn = () => {
 
   // The resources lie on top of the chat, so a click elsewhere or Escape puts them away.
   useEffect(() => {
-    if (!panelOpen || source) return
+    if (!panelOpen) return
     const outside = (e) => {
       if (!panelRef.current?.contains(e.target) && !panelButtonRef.current?.contains(e.target)) setPanelOpen(false)
     }
@@ -99,12 +131,14 @@ const Learn = () => {
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('keydown', escape)
     }
-  }, [panelOpen, source])
+  }, [panelOpen])
 
   const send = async () => {
     const query = input.trim()
     if (!query || busy || !selectedClassroom) return
+    const selection = quote
     setInput('')
+    setQuote(null)
     setBusy(true)
 
     const cid = selectedClassroom.id
@@ -124,7 +158,7 @@ const Learn = () => {
     const addMessage = (message) => queryClient.setQueryData(messagesKey, (old) => old && [...old, message])
 
     const isFirst = !queryClient.getQueryData(messagesKey)?.length
-    addMessage({ id: `u-${Date.now()}`, role: 'user', content: query })
+    addMessage({ id: `u-${Date.now()}`, role: 'user', content: query, sources: selection ? [selection] : [] })
     if (isFirst) updateSessionTitle(cid, sessionId, query.length > 40 ? query.slice(0, 40) + '…' : query)
 
     // The answer is one message that grows in the cache, so it keeps filling in if another chat is opened.
@@ -137,7 +171,10 @@ const Learn = () => {
     let finished = false
 
     try {
-      await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, { query }, (events) => {
+      await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, {
+        query,
+        selection: selection && { resource_id: selection.resource_id, page: selection.page, text: selection.quote },
+      }, (events) => {
         const text = events.filter((e) => e.type === 'token').map((e) => e.text).join('')
         if (text) showAnswer({ content: answer.content + text })
         const done = events.find((e) => e.type === 'done')
@@ -177,7 +214,8 @@ const Learn = () => {
   const used = [...messages].reverse().find((m) => m.role === 'assistant')?.sources || []
 
   return (
-    <div className="relative flex h-[calc(100dvh-var(--topbar))] flex-col overflow-hidden">
+    <div className="flex h-[calc(100dvh-var(--topbar))] overflow-hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border pl-[calc(1rem+var(--edge))] pr-3">
         <h1 className="sr-only">Learn</h1>
         <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{selectedClassroom?.name}</p>
@@ -217,7 +255,7 @@ const Learn = () => {
           </div>
         ) : (
           <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-            {messages.map((m) => <Message key={m.id} message={m} onOpenSource={setSource} />)}
+            {messages.map((m) => <Message key={m.id} message={m} onOpenSource={openDocument} />)}
             {thinking && <div className="pl-10"><PageLoader inline label="Thinking" /></div>}
             <div ref={endRef} />
           </div>
@@ -230,6 +268,8 @@ const Learn = () => {
         onSubmit={send}
         disabled={!selectedClassroom}
         busy={busy}
+        quote={quote}
+        onRemoveQuote={() => setQuote(null)}
       >
         <PickerMenu label="Classroom" icon={BookOpen} options={classrooms} value={classroomId} onChange={(id) => id !== classroomId && setClassroom(String(id))} />
       </Composer>
@@ -237,11 +277,15 @@ const Learn = () => {
       {panelOpen && (
         <aside ref={panelRef} aria-label="Resources" className="absolute right-3 top-16 z-10 flex max-h-[calc(100%-4.75rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl">
           <h2 className="px-4 pb-1 pt-4 text-sm font-semibold text-foreground">Resources</h2>
-          <ResourcePanel folders={grouped} loose={loose} loading={resourcesLoading} used={used} onOpen={setSource} />
+          <ResourcePanel folders={grouped} loose={loose} loading={resourcesLoading} used={used} onOpen={openDocument} />
         </aside>
       )}
 
-      <SourceDrawer source={source} onClose={() => setSource(null)} />
+      </div>
+
+      {source && (
+        <PdfPanel key={source.openedAt} source={source} quote={quote} onAsk={ask} onClose={() => setSource(null)} />
+      )}
     </div>
   )
 }

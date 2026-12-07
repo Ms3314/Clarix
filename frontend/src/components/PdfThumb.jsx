@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Document, Thumbnail, pdfjs } from 'react-pdf'
-
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
+import { Document, Thumbnail } from 'react-pdf'
+import '@/lib/pdfWorker'
 
 // First page of a PDF, `size` pixels tall. The file is only fetched once the thumbnail scrolls into view.
 export default function PdfThumb({ fileUrl, size = 80 }) {

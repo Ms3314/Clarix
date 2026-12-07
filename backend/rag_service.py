@@ -402,10 +402,23 @@ def _visible(raw: str) -> str:
     return text.strip()
 
 
-def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
-    """Yields ("token", text) for each new piece of the answer, then ("sources", list) once."""
-    results = query_resources(query, classroom_id)
-    if not results:
+def with_passage(query: str, selection: dict | None) -> str:
+    """The student's message as the model sees it, with the passage they selected in a PDF in front."""
+    if not selection:
+        return query
+    return (f'I selected this passage from {selection["name"]}, page {selection["page"]}:\n'
+            f'"""\n{selection["quote"]}\n"""\n\n{query}')
+
+
+def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None,
+                        selection: dict | None = None):
+    """Yields ("token", text) for each new piece of the answer, then ("sources", list) once.
+
+    selection is a passage the student picked in a PDF: it is searched for along with the question,
+    shown to the model with it, and cited first.
+    """
+    results = query_resources(f"{query}\n{selection['quote']}" if selection else query, classroom_id)
+    if not results and not selection:
         yield "token", (
             "No relevant information found in the classroom resources. "
             "Please upload some PDF resources to the classroom and wait for them to be indexed."
@@ -414,7 +427,7 @@ def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_histor
         return
 
     context = format_context(results)
-    sources = build_sources(results)
+    sources = ([selection] if selection else []) + build_sources(results)
     sent = ""
 
     try:
@@ -428,7 +441,7 @@ def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_histor
                 role = "user" if msg["role"] == "user" else "assistant"
                 messages.append({"role": role, "content": msg["content"]})
 
-        messages.append({"role": "user", "content": query})
+        messages.append({"role": "user", "content": with_passage(query, selection)})
 
         client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"], timeout=120.0)
 

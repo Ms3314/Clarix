@@ -6,13 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File,
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import Annotated, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from backend.auth import get_current_teacher, get_current_user
 from backend.models import Users, Classroom, Resource, Folder, ChatSession, ChatMessage
 from backend.Database import SessionLocal, get_db
 from backend.demo import block_for_demo
 from backend.limits import check_upload, consume_tutor, consume_upload, tutor_usage
-from backend.rag_service import index_resource, generate_rag_response, stream_rag_response, generate_conversation_title, delete_resource_from_vectorstore
+from backend.rag_service import index_resource, generate_rag_response, stream_rag_response, with_passage, generate_conversation_title, delete_resource_from_vectorstore
 import os
 import re
 import tempfile
@@ -66,8 +66,16 @@ class CreateSessionRequest(BaseModel):
     title: str | None = None
 
 
+class Selection(BaseModel):
+    """A passage the student selected in a PDF, to ask about."""
+    resource_id: uuid.UUID
+    page: int = Field(ge=1)
+    text: str = Field(min_length=1, max_length=2000)
+
+
 class SendMessageRequest(BaseModel):
     query: str
+    selection: Selection | None = None
 
 
 class UpdateResourceRequest(BaseModel):
@@ -626,14 +634,39 @@ async def get_session(
     }
 
 
-def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_id: uuid.UUID, history: list, done: dict):
+def _selection_source(db: Session, classroom_id: uuid.UUID, selection: Selection) -> dict:
+    """The selection in the same shape as a cited source, so it is stored and shown like one."""
+    resource = db.query(Resource).filter(Resource.id == selection.resource_id, Resource.classroom_id == classroom_id).first()
+    if not resource:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+    return {
+        "kind": "selection",
+        "resource_id": str(resource.id),
+        "name": resource.filename,
+        "file_url": resource.file_path,
+        "page": selection.page,
+        "quote": selection.text,
+        "label": f"Your selection, p. {selection.page}",
+    }
+
+
+def _history_text(message: ChatMessage) -> str:
+    """An earlier turn as the model should see it: a question keeps the passage it was asked about."""
+    if message.role != "user":
+        return message.content
+    selection = next((s for s in _load_sources(message.sources) if s.get("kind") == "selection"), None)
+    return with_passage(message.content, selection)
+
+
+def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_id: uuid.UUID, history: list, done: dict,
+                 selection: dict | None = None):
     """Generate and save one tutor answer, putting its events on `out`.
 
     Runs on its own thread, so the answer is saved even if the browser stops reading.
     """
     try:
         answer, sources = "", []
-        for kind, value in stream_rag_response(query, classroom_id, history):
+        for kind, value in stream_rag_response(query, classroom_id, history, selection):
             if kind == "token":
                 answer += value
                 out.put({"type": "token", "text": value})
@@ -696,15 +729,18 @@ def send_message(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
+    selection = _selection_source(db, classroom_id, request.selection) if request.selection else None
+
     consume_tutor(db, user)
 
     # Read the history before saving the new question, so it holds exactly the earlier turns.
     past_messages = db.query(ChatMessage).filter(
         ChatMessage.session_id == session_id
     ).order_by(ChatMessage.created_at.asc()).all()
-    history = [{"role": m.role, "content": m.content} for m in past_messages]
+    history = [{"role": m.role, "content": _history_text(m)} for m in past_messages]
 
-    db.add(ChatMessage(session_id=session_id, role="user", content=request.query))
+    db.add(ChatMessage(session_id=session_id, role="user", content=request.query,
+                       sources=json.dumps([selection]) if selection else None))
     # Auto-title from the first question
     if not past_messages and not session.title:
         session.title = generate_conversation_title(request.query)
@@ -717,7 +753,7 @@ def send_message(
     db.close()  # the answer takes a while; do not hold a connection for it
 
     events: queue.Queue = queue.Queue()
-    threading.Thread(target=_answer_into, args=(events, request.query, classroom_id, session_id, history, done)).start()
+    threading.Thread(target=_answer_into, args=(events, request.query, classroom_id, session_id, history, done, selection)).start()
 
     # Server-sent events: "token" pieces, then one "done" with the saved message and its sources.
     return StreamingResponse(
