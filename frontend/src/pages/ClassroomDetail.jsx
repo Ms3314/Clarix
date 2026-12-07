@@ -26,7 +26,11 @@ import QuizTab from '@/components/classroom/QuizTab'
 import api from '@/lib/api'
 import { toast } from 'sonner'
 import useAuthStore from '@/stores/authStore'
-import useClassroomDetailStore from '@/stores/classroomDetailStore'
+import { queryClient } from '@/lib/queryClient'
+import {
+  keys, useClassroom, useStudents, useResources, useQuizzes, useAnnouncements, useFolders, usePending,
+  refreshAnnouncements, refreshClassroom, refreshFiles, refreshPeople,
+} from '@/lib/queries'
 import useUploadStore from '@/stores/uploadStore'
 
 const ClassroomDetail = () => {
@@ -36,23 +40,21 @@ const ClassroomDetail = () => {
 
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)
-  const {
-    getEntityData, getEntityError, fetchAll, fetchPending: fetchPendingStore,
-    invalidateEntity, setEntityData,
-    fetchStudents: fetchStudentsStore, fetchResources: fetchResourcesStore,
-    fetchAnnouncements: fetchAnnouncementsStore,
-    fetchFolders: fetchFoldersStore,
-  } = useClassroomDetailStore()
+  const classroomQuery = useClassroom(numericId)
+  const studentsQuery = useStudents(numericId)
+  const resourcesQuery = useResources(numericId)
+  const quizzesQuery = useQuizzes(numericId)
+  const announcementsQuery = useAnnouncements(numericId)
+  const foldersQuery = useFolders(numericId)
+  const classroom = classroomQuery.data
+  const students = studentsQuery.data || []
+  const resources = resourcesQuery.data || []
+  const quizzes = quizzesQuery.data || []
+  const announcements = announcementsQuery.data || []
+  const folders = foldersQuery.data || []
+  const pageQueries = [classroomQuery, studentsQuery, resourcesQuery, quizzesQuery, announcementsQuery, foldersQuery]
 
-  const classroom = getEntityData(numericId, 'classroom')
-  const students = getEntityData(numericId, 'students') || []
-  const resources = getEntityData(numericId, 'resources') || []
-  const quizzes = getEntityData(numericId, 'quizzes') || []
-  const announcements = getEntityData(numericId, 'announcements') || []
-  const folders = getEntityData(numericId, 'folders') || []
-  const pendingStudents = getEntityData(numericId, 'pending') || []
-
-  const [pageLoading, setPageLoading] = useState(true)
+  const [userLoading, setUserLoading] = useState(!user)
   const [activeTab, setActiveTab] = useState('Overview')
   const [isEditing, setIsEditing] = useState(false)
   const [editName, setEditName] = useState('')
@@ -72,33 +74,19 @@ const ClassroomDetail = () => {
   const [viewingResource, setViewingResource] = useState(null)
   const uploadActive = useUploadStore((s) => s.queue.some((q) => q.status === 'pending' || q.status === 'uploading'))
 
-  useEffect(() => {
-    const fetchAllData = async () => {
-      setPageLoading(true)
-      try {
-        await Promise.all([fetchUser(), fetchAll(numericId)])
-      } catch (error) {
-        toast.error('Failed to load classroom')
-        if (error.response?.status === 401) navigate('/login')
-      } finally {
-        setPageLoading(false)
-      }
-    }
-    fetchAllData()
-  }, [numericId])
+  const { data: pendingStudents = [] } = usePending(numericId, activeTab === 'Students' && user?.role === 'teacher')
 
   useEffect(() => {
-    if (activeTab === 'Students' && user?.role === 'teacher') {
-      fetchPendingStore(numericId, true)
-    }
-  }, [activeTab, numericId, user?.role])
+    fetchUser().finally(() => setUserLoading(false))
+  }, [numericId])
 
   const saveEditedName = async (e) => {
     e.preventDefault()
     if (!editName.trim()) return
     try {
       await api.put(`/classrooms/${numericId}`, { name: editName })
-      setEntityData(numericId, 'classroom', { ...classroom, name: editName })
+      queryClient.setQueryData(keys.classroom(numericId, 'detail'), { ...classroom, name: editName })
+      refreshClassroom(numericId)
       setIsEditing(false)
       toast.success('Name updated')
     } catch (err) {
@@ -117,8 +105,7 @@ const ClassroomDetail = () => {
       })
       toast.success('Announcement posted!')
       setAnnouncementMsg('')
-      invalidateEntity(numericId, 'announcements')
-      fetchAnnouncementsStore(numericId, true)
+      refreshAnnouncements(numericId)
     } catch (err) {
       toast.error('Failed to post announcement')
     } finally {
@@ -130,8 +117,7 @@ const ClassroomDetail = () => {
     try {
       await api.delete(`/classrooms/${numericId}/announcements/${annId}`)
       toast.success('Announcement deleted')
-      invalidateEntity(numericId, 'announcements')
-      fetchAnnouncementsStore(numericId, true)
+      refreshAnnouncements(numericId)
     } catch {
       toast.error('Failed to delete')
     }
@@ -146,8 +132,7 @@ const ClassroomDetail = () => {
       toast.success('Student invited!')
       setStudentEmail('')
       setStudentName('')
-      invalidateEntity(numericId, 'students')
-      fetchStudentsStore(numericId, true)
+      refreshPeople(numericId)
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to invite')
     } finally {
@@ -160,10 +145,7 @@ const ClassroomDetail = () => {
     try {
       await api.post(`/classrooms/${numericId}/pending/${studentId}/approve`)
       toast.success('Student approved!')
-      invalidateEntity(numericId, 'pending')
-      invalidateEntity(numericId, 'students')
-      fetchPendingStore(numericId, true)
-      fetchStudentsStore(numericId, true)
+      refreshPeople(numericId)
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to approve')
     } finally {
@@ -176,8 +158,7 @@ const ClassroomDetail = () => {
     try {
       await api.delete(`/classrooms/${numericId}/pending/${studentId}/reject`)
       toast.success('Request rejected')
-      invalidateEntity(numericId, 'pending')
-      fetchPendingStore(numericId, true)
+      refreshPeople(numericId)
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to reject')
     } finally {
@@ -222,8 +203,7 @@ const ClassroomDetail = () => {
     if (!name.trim()) return
     try {
       await api.post(`/classrooms/${numericId}/folders`, { name: name.trim(), parent_id: parentId || null })
-      invalidateEntity(numericId, 'folders')
-      fetchFoldersStore(numericId, true)
+      refreshFiles(numericId)
       toast.success('Folder created')
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to create folder')
@@ -233,8 +213,7 @@ const ClassroomDetail = () => {
   const handleDeleteFolder = async (folderId) => {
     try {
       await api.delete(`/classrooms/${numericId}/folders/${folderId}`)
-      invalidateEntity(numericId, 'folders')
-      fetchFoldersStore(numericId, true)
+      refreshFiles(numericId)
       if (selectedFolderId === folderId) setSelectedFolderId(null)
       toast.success('Folder deleted')
     } catch { toast.error('Failed to delete folder') }
@@ -243,8 +222,7 @@ const ClassroomDetail = () => {
   const handleMoveResource = async (resourceId, folderId) => {
     try {
       await api.put(`/classrooms/${numericId}/resources/${resourceId}/move`, { folder_id: folderId })
-      invalidateEntity(numericId, 'resources')
-      fetchResourcesStore(numericId, true)
+      refreshFiles(numericId)
       toast.success('Resource moved')
     } catch { toast.error('Failed to move resource') }
   }
@@ -253,8 +231,7 @@ const ClassroomDetail = () => {
     try {
       await api.delete(`/classrooms/${numericId}/resources/${resourceId}`)
       toast.success('Resource deleted')
-      invalidateEntity(numericId, 'resources')
-      fetchResourcesStore(numericId, true)
+      refreshFiles(numericId)
     } catch {
       toast.error('Failed to delete')
     }
@@ -289,7 +266,7 @@ const ClassroomDetail = () => {
     setShowAIModal(false)
   }
 
-  if (pageLoading || (!classroom && !getEntityError(numericId, 'classroom'))) {
+  if (userLoading || pageQueries.some((q) => q.isLoading)) {
     return (
       <PageLoader label="Loading classroom" />
     )
@@ -298,13 +275,9 @@ const ClassroomDetail = () => {
   if (!classroom) {
     return (
       <LoadError
-        error={getEntityError(numericId, 'classroom')}
+        error={classroomQuery.error}
         notFoundText="Classroom not found, or you don't have access to it."
-        onRetry={async () => {
-          setPageLoading(true)
-          await fetchAll(numericId, true)
-          setPageLoading(false)
-        }}
+        onRetry={() => pageQueries.forEach((q) => q.refetch())}
       />
     )
   }
@@ -695,7 +668,8 @@ const ClassroomDetail = () => {
             classroom={classroom}
             numericId={numericId}
             onSaved={(data) => {
-              setEntityData(numericId, 'classroom', data)
+              queryClient.setQueryData(keys.classroom(numericId, 'detail'), data)
+              refreshClassroom(numericId)
             }}
           />
         )}

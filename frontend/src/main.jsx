@@ -8,3 +8,8 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 )
+
+// Another tab signed in or out: drop this tab's cached data so it can't show the previous account's.
+window.addEventListener('storage', (e) => {
+  if (e.key === 'clarix_token') window.location.reload()
+})

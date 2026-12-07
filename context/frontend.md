@@ -1,7 +1,7 @@
 # Frontend
 
 `frontend/` - package name `miniproject`. React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), react-router-dom 7, Zustand 5, axios,
-`@tanstack/react-query` (provider mounted but **no `useQuery`/`useMutation` anywhere**), sonner for toasts, lucide-react, react-markdown + remark-gfm,
+`@tanstack/react-query` (all cached server data, see Caching), sonner for toasts, lucide-react, react-markdown + remark-gfm,
 `@embedpdf/react-pdf-viewer` (annotating viewer), `react-pdf` / `pdfjs-dist` (thumbnails), shadcn-style Radix primitives in `src/components/ui/`. JavaScript/JSX only (no TypeScript).
 Path alias `@` -> `src` (`frontend/vite.config.js`). Scripts: `npm run dev | build | lint | preview`. ESLint 9 flat config (`frontend/eslint.config.js`) with `no-unused-vars` ignoring names that start with an uppercase letter or `_` (`varsIgnorePattern: '^[A-Z_]'`).
 `frontend/README.md` is the untouched Vite template text.
@@ -26,14 +26,35 @@ Path alias `@` -> `src` (`frontend/vite.config.js`). Scripts: `npm run dev | bui
 Guards only check that `localStorage['clarix_token']` exists; real validation happens when an API call returns 401 (axios interceptor clears the token and sets `window.location.href = '/login'`).
 `AuthHydrator` calls `authStore.hydrate()` on load. `App.jsx` mounts both sonner's `<Toaster>` and a local `ui/toaster.jsx` that renders `null` (stub); toasts are sonner only.
 
-## State (`src/stores/`, Zustand)
+## State and caching
+
+### Caching (`src/lib/queries.js`, `src/lib/queryClient.js`)
+
+Server data is read through TanStack Query: cached data renders at once, and anything older than its stale time is refetched in the background when a screen mounts or the window regains focus (not for chat messages). Nothing polls. The cache is **memory only** (a reload starts empty) and unused entries are dropped after 30 min.
+
+| Data | Stale after | Refreshed early by |
+| --- | --- | --- |
+| Classroom list, classroom details, folders, files, teacher's files | 5 min | create, join, settings, rename, upload, folder create/delete, move, delete |
+| Announcements, quiz list | 1 min | post, create, edit, generate, delete, quiz submit |
+| Students, pending requests, quiz scores and leaderboard | 30 s | invite, approve, reject, quiz create/edit/delete/submit |
+| Chat session list and past messages | 5 min | sending a message (refetched on next open) |
+| Profile details | 5 min | picture upload or delete |
+
+Not cached: auth calls, the tutor usage counter, a quiz being taken or edited, PDF annotations, the public invite preview.
+
+- A new read goes in `queries.js`; a new mutation calls the matching `refresh*` helper there.
+- `queryClient.clear()` runs on login, demo entry, logout (`resetAllStores`) and on any 401. `main.jsx` reloads the tab when another tab changes `clarix_token`.
+- A student approved by a teacher can wait up to 5 min (or reload) to see the classroom.
+
+### Zustand (`src/stores/`)
 
 - `authStore` - `user`, `fetchUser` (5-min staleness, `GET /auth/me`), `setUser`, `logout` (removes token, `resetAllStores`; no server call), `hydrate`.
-- `classroomStore` - list from `GET /classrooms/` with 2-min staleness cache; `invalidate`.
-- `classroomDetailStore` - per-classroom entity cache keyed `id:entity` (`classroom, students, resources, quizzes, announcements, folders, pending`), 5-min staleness; `fetchAll` (all except `pending`), per-entity `fetchX(id, force)`, `invalidateEntity`, `setEntityData`.
-- `learnStore` - chat sessions + messages per session for `/learn`.
 - `uploadStore` - sequential upload queue (`addFiles` -> `processNext`, `retryAll`, `clearAll`) feeding the global `UploadBanner` in `layouts/AppLayout.jsx`; uploads each PDF straight to Supabase Storage with a signed URL (`.../resources/upload-url`), then calls `.../resources/register` so the API never receives the file body.
-- `lib/resetStores.js` - clears all five stores on login/logout (must be extended when a store is added). `learnStore.reset` exists but is not what `resetAllStores` calls.
+- `lib/resetStores.js` - clears the query cache and both stores.
+
+### Static assets
+
+`frontend/vercel.json` serves `/assets/*` (content-hashed by Vite) with `Cache-Control: public, max-age=31536000, immutable`, and the SPA rewrite skips that path so a missing old file is a 404, not `index.html` cached for a year.
 
 ## Pages worth knowing
 

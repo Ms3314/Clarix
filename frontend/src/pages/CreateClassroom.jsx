@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, X, Users, Globe, Lock, Shuffle, Image, Palette, Layers, Upload, Search, Camera, Trash2 } from 'lucide-react'
 import api from '@/lib/api'
+import { refreshClassroomList } from '@/lib/queries'
 import { toast } from 'sonner'
 
 const BANNER_COLORS = [
@@ -194,6 +195,7 @@ export default () => {
         is_public: isPublic,
         teacher_emails: coTeachers,
       })
+      refreshClassroomList()
       toast.success('Classroom created!')
       navigate('/dashboard')
     } catch (err) {

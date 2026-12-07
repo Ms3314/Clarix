@@ -3,6 +3,7 @@ import PageLoader from '@/components/PageLoader'
 import { useParams, useNavigate } from 'react-router-dom'
 import { CheckCircle, Clock, LogIn, XCircle, Users, Globe, Lock, BookOpen, HelpCircle, Megaphone, GraduationCap } from 'lucide-react'
 import api from '@/lib/api'
+import { refreshClassroomList } from '@/lib/queries'
 import { toast } from 'sonner'
 import ThemeToggle from '@/components/ThemeToggle'
 
@@ -44,6 +45,7 @@ export default () => {
     setJoinState('joining')
     try {
       const res = await api.post('/classrooms/join', { invite_code: code })
+      refreshClassroomList()
       setJoinMessage(res.data.message)
       setJoinState(res.data.status === 'approved' ? 'success' : 'pending')
     } catch (err) {

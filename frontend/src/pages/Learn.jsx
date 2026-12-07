@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { History, Folder, MessageSquare, Sparkles, X } from 'lucide-react'
-import useClassroomStore from '@/stores/classroomStore'
-import useLearnStore from '@/stores/learnStore'
 import api from '@/lib/api'
+import { queryClient } from '@/lib/queryClient'
+import {
+  keys, chatSessionsQuery, chatMessagesQuery, toSession,
+  useClassroomList, useResources, useChatSessions, useChatMessages,
+} from '@/lib/queries'
 import PageLoader from '@/components/PageLoader'
 import LoadError from '@/components/LoadError'
 import { Button } from '@/components/ui/button'
@@ -20,14 +23,14 @@ const SUGGESTIONS = [
 ]
 
 const Learn = () => {
-  const { classrooms, error: classroomsError, isLoading: classroomsLoading, fetchClassrooms } = useClassroomStore()
-  const {
-    sessions, activeSessionId, messagesBySession, isLoading: sessionsLoading,
-    fetchSessions, fetchMessages, setActiveSession, createSession, addMessage, updateSessionTitle,
-  } = useLearnStore()
+  const { data: classrooms = [], error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
 
   const [selectedClassroom, setSelectedClassroom] = useState(null)
-  const [resources, setResources] = useState([])
+  const [activeSessionId, setActiveSessionId] = useState(null)
+  const classroomId = selectedClassroom?.id
+  const { data: resources = [] } = useResources(classroomId)
+  const { data: sessions = [], isLoading: sessionsLoading } = useChatSessions(classroomId)
+  const { data: messages = [] } = useChatMessages(classroomId, activeSessionId)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -36,22 +39,14 @@ const Learn = () => {
   const [usage, setUsage] = useState(null)
   const endRef = useRef(null)
 
-  const messages = activeSessionId ? messagesBySession[activeSessionId] || [] : []
-
-  useEffect(() => { fetchClassrooms() }, [])
-
   useEffect(() => {
     if (classrooms.length > 0 && !selectedClassroom) setSelectedClassroom(classrooms[0])
   }, [classrooms])
 
   useEffect(() => {
     if (!selectedClassroom) return
-    fetchSessions(selectedClassroom.id)
-    setActiveSession(null)
+    setActiveSessionId(null)
     setSource(null)
-    api.get(`/classrooms/${selectedClassroom.id}/resources`)
-      .then((r) => setResources(r.data.resources || []))
-      .catch(() => setResources([]))
     api.get(`/classrooms/${selectedClassroom.id}/chat/usage`)
       .then((r) => setUsage(r.data))
       .catch(() => setUsage(null))
@@ -62,9 +57,28 @@ const Learn = () => {
   }, [messages.length, busy])
 
   const selectConversation = (id) => {
-    setActiveSession(id)
+    setActiveSessionId(id)
     setHistoryOpen(false)
-    if (!(messagesBySession[id] || []).length && selectedClassroom) fetchMessages(id, selectedClassroom.id)
+  }
+
+  const updateSessionTitle = (cid, sessionId, title) => {
+    queryClient.setQueryData(keys.chatSessions(cid), (old) =>
+      old?.map((s) => (s.id === sessionId ? { ...s, title } : s)))
+  }
+
+  const createSession = async (cid) => {
+    try {
+      const res = await api.post(`/classrooms/${cid}/chat/sessions`, {})
+      const session = { ...toSession(res.data.session, cid), createdAt: new Date().toISOString() }
+      queryClient.setQueryData(keys.chatMessages(cid, session.id), [])
+      await queryClient.ensureQueryData(chatSessionsQuery(cid)).catch(() => {})
+      queryClient.setQueryData(keys.chatSessions(cid), (old) =>
+        old && [session, ...old.filter((s) => s.id !== session.id)])
+      setActiveSessionId(session.id)
+      return session
+    } catch {
+      return null
+    }
   }
 
   const newConversation = async () => {
@@ -79,39 +93,51 @@ const Learn = () => {
     setInput('')
     setBusy(true)
 
+    const cid = selectedClassroom.id
     let sessionId = activeSessionId
     if (!sessionId) {
-      const created = await createSession(selectedClassroom.id)
+      const created = await createSession(cid)
       if (!created) { setBusy(false); return }
       sessionId = created.id
     }
 
-    const isFirst = !(useLearnStore.getState().messagesBySession[sessionId] || []).length
-    addMessage(sessionId, { id: `u-${Date.now()}`, role: 'user', content: query })
-    if (isFirst) updateSessionTitle(sessionId, query.length > 40 ? query.slice(0, 40) + '…' : query)
+    const messagesKey = keys.chatMessages(cid, sessionId)
+    // History must be in the cache before the new question is added to it.
+    await queryClient.ensureQueryData(chatMessagesQuery(cid, sessionId))
+      .catch(() => queryClient.setQueryData(messagesKey, []))
+    await queryClient.cancelQueries({ queryKey: messagesKey })
+    // Does nothing once the cache has been wiped (logout while an answer is on its way).
+    const addMessage = (message) => queryClient.setQueryData(messagesKey, (old) => old && [...old, message])
+
+    const isFirst = !queryClient.getQueryData(messagesKey)?.length
+    addMessage({ id: `u-${Date.now()}`, role: 'user', content: query })
+    if (isFirst) updateSessionTitle(cid, sessionId, query.length > 40 ? query.slice(0, 40) + '…' : query)
 
     try {
-      const res = await api.post(`/classrooms/${selectedClassroom.id}/chat/sessions/${sessionId}/messages`, { query })
-      addMessage(sessionId, {
+      const res = await api.post(`/classrooms/${cid}/chat/sessions/${sessionId}/messages`, { query })
+      addMessage({
         id: res.data.message?.id || `a-${Date.now()}`,
         role: 'assistant',
         content: res.data.response,
         sources: res.data.sources || res.data.message?.sources || [],
       })
       if (res.data.usage) setUsage(res.data.usage)
-      if (res.data.session?.title) updateSessionTitle(sessionId, res.data.session.title)
+      if (res.data.session?.title) updateSessionTitle(cid, sessionId, res.data.session.title)
     } catch (err) {
       const limited = err.response?.status === 429
       if (limited) setUsage((u) => u && { ...u, remaining: 0 })
       const content = (limited && err.response.data?.detail) || 'Sorry, something went wrong answering that. Please try again.'
-      addMessage(sessionId, { id: `e-${Date.now()}`, role: 'assistant', content, sources: [] })
+      addMessage({ id: `e-${Date.now()}`, role: 'assistant', content, sources: [] })
     } finally {
+      // Refetch the saved history the next time this chat is opened, not under the user's eyes.
+      queryClient.invalidateQueries({ queryKey: messagesKey, refetchType: 'none' })
+      queryClient.invalidateQueries({ queryKey: keys.chatSessions(cid), refetchType: 'none' })
       setBusy(false)
     }
   }
 
   if (classroomsLoading && classrooms.length === 0) return <PageLoader label="Loading your classrooms" />
-  if (classroomsError && classrooms.length === 0) return <LoadError error={classroomsError} onRetry={() => fetchClassrooms(true)} />
+  if (classroomsError && classrooms.length === 0) return <LoadError error={classroomsError} onRetry={() => refetchClassrooms()} />
   if (classrooms.length === 0) {
     return (
       <EmptyState

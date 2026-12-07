@@ -33,6 +33,8 @@ class CORSMiddleware(BaseHTTPMiddleware):
         origin = request.headers.get("origin", "")
         if request.method == "OPTIONS":
             response = Response(status_code=200)
+            # Lets the browser reuse a preflight instead of sending one before most calls (Chrome caps it at 2h).
+            response.headers["Access-Control-Max-Age"] = "7200"
         else:
             response = await call_next(request)
         if origin in ALLOWED_ORIGINS:

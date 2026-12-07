@@ -4,7 +4,7 @@ FastAPI app `Clarix API v1.0.0` in `backend/main.py`. Launch from the **repo roo
 
 ## main.py
 
-- Loads `backend/.env`, builds the app, adds a **custom `BaseHTTPMiddleware` named `CORSMiddleware`** (not Starlette's) that echoes whatever `Origin` it receives (or `*`) with `Allow-Credentials: true`; `OPTIONS` is answered with a bare 200. Effectively allow-all (see security notes).
+- Loads `backend/.env`, builds the app, adds a **custom `BaseHTTPMiddleware` named `CORSMiddleware`** (not Starlette's) that allows only the origins in `CORS_ORIGINS` (default: the local Vite ports); `OPTIONS` is answered with a bare 200 plus `Access-Control-Max-Age: 7200`, so browsers reuse the preflight.
 - Includes routers in this order: `auth`, `classroom`, `resources`, `quiz`, `announcements`, `profile`.
 - `GET /` and `GET /health` - liveness.
 - `GET /teacher/resources` (teacher only) - every resource across classrooms the teacher **owns** (not co-taught), with classroom name. Used by the Dashboard.

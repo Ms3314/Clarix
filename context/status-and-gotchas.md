@@ -34,7 +34,7 @@ Snapshot verified against the code on 2026-10-27 (branch `main`, after commit `2
 14. **Chunker edge case**: `chunker.chunk_text` cuts at the first separator type present anywhere in the window, which can produce tiny chunks. Measured on the OSTEP book at 500/50: 58 of 3,746 chunks (1.5%) are under 100 chars, median 464, so the impact is small (see [rag-pipeline.md](rag-pipeline.md)).
 15. **Leaderboard/attempts scoping**: `GET .../leaderboard` is readable by any teacher for any classroom's quiz; `GET .../attempts` does not check the quiz belongs to the classroom.
 16. **Debug leftovers**: `auth.py` login prints (including the user object); `main.py` startup prints; `backend/.gitignore` contains the typo `_pycache_` (the root `.gitignore` covers `__pycache__/`).
-17. **Dead code** - frontend (see [frontend.md](frontend.md)), and backend RAG helpers/LangGraph path (see [rag-pipeline.md](rag-pipeline.md)); `@tanstack/react-query` is wrapped around the app but unused; `Resource.personal_copy_of`/`owner_id` are unused columns; `requirements.txt` lists unused packages.
+17. **Dead code** - frontend (see [frontend.md](frontend.md)), and backend RAG helpers/LangGraph path (see [rag-pipeline.md](rag-pipeline.md)); `Resource.personal_copy_of`/`owner_id` are unused columns; `requirements.txt` lists unused packages.
 18. **External CDNs**: pdf.js worker from `unpkg.com`, fonts from Google Fonts, preset banners from Unsplash - the UI degrades offline.
 
 ## Security notes (fix before any real deployment)

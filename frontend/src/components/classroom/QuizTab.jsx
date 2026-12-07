@@ -5,7 +5,8 @@ import {
 } from 'lucide-react'
 import api from '@/lib/api'
 import { toast } from 'sonner'
-import useClassroomDetailStore from '@/stores/classroomDetailStore'
+import { queryClient } from '@/lib/queryClient'
+import { useQuizzes, quizScoresQuery, refreshQuizzes } from '@/lib/queries'
 
 const emptyQuestion = (order = 0) => ({
   question: '',
@@ -15,8 +16,7 @@ const emptyQuestion = (order = 0) => ({
 })
 
 export default function QuizTab({ classroomId, isTeacher }) {
-  const { getEntityData, invalidateEntity, fetchQuizzes } = useClassroomDetailStore()
-  const quizzes = getEntityData(classroomId, 'quizzes') || []
+  const { data: quizzes = [] } = useQuizzes(classroomId)
 
   const [mode, setMode] = useState('list')
   const [selectedQuizId, setSelectedQuizId] = useState(null)
@@ -43,11 +43,6 @@ export default function QuizTab({ classroomId, isTeacher }) {
   const [attempts, setAttempts] = useState([])
   const [leaderboard, setLeaderboard] = useState([])
   const [loadingScores, setLoadingScores] = useState(false)
-
-  const refreshQuizzes = () => {
-    invalidateEntity(classroomId, 'quizzes')
-    fetchQuizzes(classroomId, true)
-  }
 
   const resetForm = () => {
     setFormTitle('')
@@ -111,7 +106,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
         is_ai_generated: false,
       })
       toast.success('Quiz created!')
-      refreshQuizzes()
+      refreshQuizzes(classroomId)
       setMode('list')
       resetForm()
     } catch (err) {
@@ -149,7 +144,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
         })),
       })
       toast.success('Quiz updated!')
-      refreshQuizzes()
+      refreshQuizzes(classroomId)
       setMode('list')
       setSelectedQuizId(null)
       resetForm()
@@ -166,7 +161,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
     try {
       await api.delete(`/classrooms/${classroomId}/quizzes/${quizId}`)
       toast.success('Quiz deleted')
-      refreshQuizzes()
+      refreshQuizzes(classroomId)
     } catch {
       toast.error('Failed to delete quiz')
     } finally {
@@ -237,7 +232,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
       } else {
         toast.success('AI Quiz created!')
       }
-      refreshQuizzes()
+      refreshQuizzes(classroomId)
       setAiTopic('')
       setAiDifficulty('medium')
       setAiNumQuestions(5)
@@ -261,6 +256,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
         answers: attemptAnswers,
       })
       setAttemptResult(res.data)
+      refreshQuizzes(classroomId)
       toast.success('Quiz submitted!')
     } catch (err) {
       if (err.response?.status === 400) {
@@ -276,8 +272,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
   const handleViewScores = async () => {
     setLoadingScores(true)
     try {
-      const res = await api.get(`/classrooms/${classroomId}/quizzes/${selectedQuizId}/attempts`)
-      setAttempts(res.data.attempts || [])
+      setAttempts(await queryClient.fetchQuery(quizScoresQuery(classroomId, selectedQuizId, 'attempts')))
       setMode('scores')
     } catch {
       toast.error('Failed to load scores')
@@ -289,8 +284,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
   const handleViewLeaderboard = async () => {
     setLoadingScores(true)
     try {
-      const res = await api.get(`/classrooms/${classroomId}/quizzes/${selectedQuizId}/leaderboard`)
-      setLeaderboard(res.data.leaderboard || [])
+      setLeaderboard(await queryClient.fetchQuery(quizScoresQuery(classroomId, selectedQuizId, 'leaderboard')))
       setMode('leaderboard')
     } catch {
       toast.error('Failed to load leaderboard')

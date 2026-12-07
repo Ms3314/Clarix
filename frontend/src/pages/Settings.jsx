@@ -6,37 +6,28 @@ import { toast } from "sonner"
 import api from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import useAuthStore from "@/stores/authStore"
+import { queryClient } from "@/lib/queryClient"
+import { keys, useProfile, refresh } from "@/lib/queries"
 
 export default function SettingsPage() {
   const navigate = useNavigate()
   const fetchUser = useAuthStore((s) => s.fetchUser)
   const logout = useAuthStore((s) => s.logout)
-  const [user, setLocalUser] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const { data: user, isLoading: loading, isError } = useProfile()
+  const setProfilePicture = (url) => {
+    queryClient.setQueryData(keys.profile, (old) => old && { ...old, profile_picture_url: url })
+    refresh(keys.profile)
+  }
   const [uploading, setUploading] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [previewUrl, setPreviewUrl] = useState(null)
+  const [filePreview, setPreviewUrl] = useState(null)
   const [selectedFile, setSelectedFile] = useState(null)
 
-  useEffect(() => {
-    fetchUserProfile()
-  }, [])
+  const previewUrl = filePreview || user?.profile_picture_url || null
 
-  const fetchUserProfile = async () => {
-    try {
-      setLoading(true)
-      const response = await api.get("/profile/me/details")
-      setLocalUser(response.data)
-      if (response.data.profile_picture_url) {
-        setPreviewUrl(response.data.profile_picture_url)
-      }
-    } catch (error) {
-      console.error("Failed to fetch profile:", error)
-      toast.error("Failed to load profile")
-    } finally {
-      setLoading(false)
-    }
-  }
+  useEffect(() => {
+    if (isError) toast.error("Failed to load profile")
+  }, [isError])
 
   const handleFileSelect = (e) => {
     const file = e.target.files?.[0]
@@ -77,10 +68,8 @@ export default function SettingsPage() {
         },
       })
 
-      setLocalUser({
-        ...user,
-        profile_picture_url: response.data.profile_picture_url,
-      })
+      setProfilePicture(response.data.profile_picture_url)
+      setPreviewUrl(null)
       setSelectedFile(null)
       fetchUser(true)
       toast.success("Profile picture updated successfully!")
@@ -102,10 +91,7 @@ export default function SettingsPage() {
       setDeleting(true)
       await api.delete("/profile/picture")
 
-      setLocalUser({
-        ...user,
-        profile_picture_url: null,
-      })
+      setProfilePicture(null)
       setPreviewUrl(null)
       fetchUser(true)
       toast.success("Profile picture deleted successfully!")
@@ -119,7 +105,7 @@ export default function SettingsPage() {
 
   const handleCancel = () => {
     setSelectedFile(null)
-    setPreviewUrl(user?.profile_picture_url || null)
+    setPreviewUrl(null)
   }
 
   const handleLogout = () => {

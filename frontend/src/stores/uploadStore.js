@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import api from '@/lib/api'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
+import { refreshFiles } from '@/lib/queries'
 
 let nextId = 1
 
@@ -90,14 +91,7 @@ const useUploadStore = create((set, get) => ({
         successCount: state.successCount + 1,
       }))
 
-      try {
-        const { default: useClassroomDetailStore } = await import('./classroomDetailStore')
-        const store = useClassroomDetailStore.getState()
-        store.invalidateEntity(nextItem.classroomId, 'resources')
-        store.invalidateEntity(nextItem.classroomId, 'folders')
-        store.fetchResourcesStore(nextItem.classroomId, true)
-        store.fetchFoldersStore(nextItem.classroomId, true)
-      } catch {}
+      refreshFiles(nextItem.classroomId)
     } catch (err) {
       const limitMessage = err.response?.status === 429 ? err.response.data?.detail : null
       if (limitMessage) toast.error(limitMessage, { id: 'upload-limit' })

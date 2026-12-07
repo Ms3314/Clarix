@@ -19,18 +19,17 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import LoadError from '@/components/LoadError'
 import PageLoader from '@/components/PageLoader'
-import useClassroomStore from '@/stores/classroomStore'
+import { useClassroomList, useTeacherResources, refreshClassroomList } from '@/lib/queries'
 
 const Dashboard = () => {
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)
-  const { classrooms, error: classroomsError, fetchClassrooms } = useClassroomStore()
-  const [pageLoading, setPageLoading] = useState(true)
+  const { data: classrooms = [], error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
+  const { data: resources = [], isLoading: resourcesLoading } = useTeacherResources(user?.role === 'teacher')
+  const [userLoading, setUserLoading] = useState(!user)
   const [copiedId, setCopiedId] = useState(null)
   const [inviteCode, setInviteCode] = useState('')
   const [joining, setJoining] = useState(false)
-  const [resources, setResources] = useState([])
-  const [resourcesLoading, setResourcesLoading] = useState(false)
   const navigate = useNavigate()
   const { setOpenMobile } = useSidebar()
 
@@ -42,30 +41,8 @@ const Dashboard = () => {
   }
 
   useEffect(() => {
-    const init = async () => {
-      await Promise.all([fetchUser(), fetchClassrooms()])
-      setPageLoading(false)
-    }
-    init()
+    fetchUser().finally(() => setUserLoading(false))
   }, [])
-
-  useEffect(() => {
-    if (user?.role === 'teacher') {
-      fetchTeacherResources()
-    }
-  }, [user])
-
-  const fetchTeacherResources = async () => {
-    setResourcesLoading(true)
-    try {
-      const res = await api.get('/teacher/resources')
-      setResources(res.data.resources || [])
-    } catch {
-      // silently fail
-    } finally {
-      setResourcesLoading(false)
-    }
-  }
 
   const handleJoinClassroom = async (e) => {
     e.preventDefault()
@@ -75,6 +52,7 @@ const Dashboard = () => {
       const res = await api.post('/classrooms/join', { invite_code: inviteCode.trim() })
       toast.success(res.data.message || 'Join request sent!')
       setInviteCode('')
+      refreshClassroomList()
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to join classroom')
     } finally {
@@ -95,7 +73,7 @@ const Dashboard = () => {
     setOpenMobile(false)
   }
 
-  if (pageLoading) {
+  if (userLoading || classroomsLoading) {
     return (
       <PageLoader label="Loading your classrooms" />
     )
@@ -105,11 +83,7 @@ const Dashboard = () => {
     return (
       <LoadError
         error={classroomsError}
-        onRetry={async () => {
-          setPageLoading(true)
-          await fetchClassrooms(true)
-          setPageLoading(false)
-        }}
+        onRetry={() => refetchClassrooms()}
       />
     )
   }

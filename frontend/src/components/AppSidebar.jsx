@@ -33,7 +33,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import ThemeToggle from "@/components/ThemeToggle"
 import ProfilePictureAvatar from "@/components/ProfilePictureAvatar"
 import useAuthStore from "@/stores/authStore"
-import useClassroomStore from "@/stores/classroomStore"
+import { useClassroomList } from "@/lib/queries"
 
 export const AppSidebar = ({ ...props }) => {
   const navigate = useNavigate()
@@ -41,11 +41,10 @@ export const AppSidebar = ({ ...props }) => {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const fetchUser = useAuthStore((s) => s.fetchUser)
-  const { classrooms, fetchClassrooms } = useClassroomStore()
+  const { data: classrooms = [] } = useClassroomList()
 
   useEffect(() => {
     fetchUser()
-    fetchClassrooms()
   }, [])
 
   const handleLogout = () => {

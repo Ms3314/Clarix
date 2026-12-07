@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { queryClient } from '@/lib/queryClient';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000',
@@ -25,6 +26,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('clarix_token'); // ✅ clear token on 401
+      queryClient.clear();
       // Public pages (demo landing) keep working with a stale token; only the token is cleared.
       if (!window.location.pathname.startsWith('/demo')) window.location.href = '/login';
     }
