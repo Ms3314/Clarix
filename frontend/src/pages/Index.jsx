@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Label } from "@/components/ui/input";
+import { OptionCard } from "@/components/ui/option-card";
 import { resetAllStores } from "@/lib/resetStores";
 import ThemeToggle from "@/components/ThemeToggle";
+import Wordmark from "@/components/Wordmark";
 
 export default () => {
   const navigate = useNavigate();
@@ -72,12 +74,9 @@ export default () => {
         <div className="absolute bottom-[120px] left-[-60px] w-[200px] h-[200px] rounded-full bg-primary/8" />
         <div className="absolute top-[40%] right-[20%] w-[120px] h-[120px] rounded-full bg-primary/4" />
 
-        <img
-          src={
-            "/icon.png"
-          }
-          className="w-[56px] h-[54px] object-fill relative z-10"
-        />
+        <Link to="/" aria-label="Clarix home" className="relative z-10 w-fit text-foreground">
+          <Wordmark className="h-14" />
+        </Link>
         <div className="flex-1 flex flex-col justify-center pb-20 pl-10 relative z-10">
           <div className="flex flex-col gap-5">
             <h1 className="text-foreground text-5xl font-semibold leading-[1.1] tracking-tight max-w-[520px]">
@@ -96,21 +95,18 @@ export default () => {
         <div className="w-full max-w-[400px]">
           {/* Mobile Logo */}
           <div className="lg:hidden flex flex-col items-center mb-8">
-            <img
-              src={
-                "/icon.png"
-              }
-              className="w-[52px] h-[50px] mb-3 object-fill"
-            />
+            <Link to="/" aria-label="Clarix home" className="mb-3 text-foreground">
+              <Wordmark className="h-12" />
+            </Link>
             <span className="text-foreground text-xl font-bold text-center">
               The Classroom of your Dreams !!
             </span>
           </div>
 
           {/* Form Card */}
-          <div className="bg-card rounded-2xl shadow-xl shadow-black/5 border border-border px-8 py-9">
+          <div className="bg-card rounded-2xl shadow-float border border-border px-8 py-9">
             <div className="mb-7">
-              <h2 className="text-foreground text-3xl font-bold tracking-tight">
+              <h2 className="text-foreground text-3xl font-semibold tracking-tight">
                 {isLogin ? "Welcome back" : "Create account"}
               </h2>
               <p className="text-muted-foreground text-sm mt-1.5">
@@ -122,15 +118,12 @@ export default () => {
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div>
-                <label className="text-soft text-sm font-medium block mb-1.5">
-                  {isLogin ? "Username or email" : "Username"}
-                </label>
+                <Label htmlFor="auth-username">{isLogin ? "Username or email" : "Username"}</Label>
                 <Input
+                  id="auth-username"
                   placeholder={isLogin ? "Enter your username or email" : "Enter your username"}
                   value={formData.username}
-                  onChange={(e) =>
-                    setFormData({ ...formData, username: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                   className="h-11"
                 />
               </div>
@@ -138,67 +131,27 @@ export default () => {
               {!isLogin && (
                 <>
                   <div>
-                    <label className="text-soft text-sm font-medium block mb-1.5">
-                      Email
-                    </label>
+                    <Label htmlFor="auth-email">Email</Label>
                     <Input
+                      id="auth-email"
                       placeholder="you@example.com"
                       value={formData.email}
-                      onChange={(e) =>
-                        setFormData({ ...formData, email: e.target.value })
-                      }
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="h-11"
                     />
                   </div>
 
                   <div>
-                    <label className="text-soft text-sm font-medium block mb-1.5">
-                      I am a
-                    </label>
-                    <div className="flex gap-2.5">
+                    <p className="mb-1.5 text-sm font-medium text-soft">I am a</p>
+                    <div className="flex gap-2">
                       {["student", "teacher"].map((role) => (
-                        <label
+                        <OptionCard
                           key={role}
-                          className={`flex-1 flex items-center justify-center cursor-pointer py-2.5 px-4 rounded-xl border text-sm font-medium transition-all duration-200 ${
-                            formData.role === role
-                              ? "border-primary bg-primary/8 text-brand shadow-sm"
-                              : "border-input text-muted-foreground bg-card hover:border-line-strong"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            value={role}
-                            checked={formData.role === role}
-                            onChange={(e) =>
-                              setFormData({ ...formData, role: e.target.value })
-                            }
-                            className="sr-only"
-                          />
-                          <svg
-                            className={`w-3.5 h-3.5 mr-2 ${
-                              formData.role === role
-                                ? "text-brand"
-                                : "text-subtle"
-                            }`}
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                          >
-                            {formData.role === role ? (
-                              <path
-                                fillRule="evenodd"
-                                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                clipRule="evenodd"
-                              />
-                            ) : (
-                              <path
-                                fillRule="evenodd"
-                                d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v3.586L7.707 9.293a1 1 0 00-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 10.586V7z"
-                                clipRule="evenodd"
-                              />
-                            )}
-                          </svg>
-                          {role.charAt(0).toUpperCase() + role.slice(1)}
-                        </label>
+                          title={role.charAt(0).toUpperCase() + role.slice(1)}
+                          selected={formData.role === role}
+                          onClick={() => setFormData({ ...formData, role })}
+                          className="justify-center py-2.5"
+                        />
                       ))}
                     </div>
                   </div>
@@ -206,23 +159,20 @@ export default () => {
               )}
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-soft text-sm font-medium">
-                    Password
-                  </label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="auth-password">Password</Label>
                   {isLogin && (
-                    <Link to="/forgot-password" className="text-brand text-xs font-medium hover:text-brand transition-colors">
+                    <Link to="/forgot-password" className="mb-1.5 text-xs font-medium text-brand hover:underline">
                       Forgot?
                     </Link>
                   )}
                 </div>
                 <Input
+                  id="auth-password"
                   type="password"
                   placeholder="Enter your password"
                   value={formData.password}
-                  onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   className="h-11"
                 />
               </div>
@@ -248,7 +198,12 @@ export default () => {
             </div>
           </div>
 
-          <p className="text-subtle text-xs text-center mt-5">
+          <p className="text-center text-sm text-muted-foreground mt-5">
+            Just looking around?{" "}
+            <Link to="/demo" className="font-semibold text-brand hover:underline">Try the demo</Link>
+          </p>
+
+          <p className="text-subtle text-xs text-center mt-3">
             By continuing, you agree to our Terms of Service and Privacy Policy.
           </p>
         </div>

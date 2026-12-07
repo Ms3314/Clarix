@@ -4,15 +4,15 @@
 
 ```
  Browser (React SPA, :5173)
-   |  axios, baseURL http://localhost:8000 (hardcoded), JWT in localStorage + Bearer header
+   |  axios, baseURL VITE_API_URL (default http://localhost:8000), JWT in localStorage + Bearer header
    v
  FastAPI app  (backend/main.py, :8000)
-   |- routers: auth, classroom, resources(+chat), quiz, announcements, profile
+   |- routers: auth, classroom, resources(+chat), quiz, announcements, profile, demo, usage
    |- SQLAlchemy ---------------> relational DB   (DATABASE_URL; Supabase Postgres)
    |- supabase-py --------------> Supabase Storage (buckets: classroom-resources, profile-pictures; both public)
    |- rag_service.py --+--------> Chroma Cloud    (one collection per classroom)
    |                   |--------> OpenRouter      (tutor LLM: DeepSeek V4 Flash)
-   |                   |--------> OpenAI          (embeddings: text-embedding-3-large)
+   |                   |--------> OpenRouter      (embeddings: qwen3-embedding-8b)
    |                   `--------> Tesseract/poppler (OCR, local binaries)
    `- quiz_ai.py -------------> rag_service retrieval + OpenRouter (MCQs from class notes)
 ```
@@ -30,7 +30,7 @@ Clarix/
 |- evals/                    offline RAG evaluation harness (see evals.md); not imported by the app
 |- venv/                     local virtualenv (gitignored)
 |- backend/
-|   |- main.py               app, hand-rolled CORS middleware, router wiring, startup migrations, /teacher/resources
+|   |- main.py               app, CORS allowlist middleware, router wiring, startup migrations, /teacher/resources
 |   |- Database.py           engine / SessionLocal / Base / get_db  (reads DATABASE_URL)
 |   |- models.py             all ORM models
 |   |- auth.py               /auth/* + get_current_user / teacher / student
@@ -39,6 +39,9 @@ Clarix/
 |   |- quiz.py, quiz_ai.py   quiz CRUD, attempt, leaderboard; MCQ generation from class notes
 |   |- announcements.py      announcements
 |   |- profile.py            profile pictures
+|   |- demo.py, demo_seed.py email-gated demo access and its sample data
+|   |- limits.py             daily usage caps + GET /usage
+|   |- emails.py             email layout and sending
 |   |- rag_service.py        the RAG used in production (index, query, answer, title)
 |   |- rag_pipeline/indexing/ detector, extractors, chunker, qp_chunker (used) + LangGraph graph/pipeline/nodes/chroma_client/embedder/state (unused)
 |   `- example.env, requirements.txt, .gitignore
@@ -54,7 +57,7 @@ Not tracked any more: root `todosapp.db`, root `package-lock.json` (only `fronte
 
 **Login.** `POST /auth/login` -> JWT (20 min) returned in body *and* set as httpOnly cookie `clarix_token`.
 `Index.jsx` stores the body token in `localStorage['clarix_token']`; the axios request interceptor adds `Authorization: Bearer`.
-`get_current_user` reads the cookie first, then the header. Any 401 -> frontend clears the token and hard-redirects to `/`.
+`get_current_user` reads the cookie first, then the header. Any 401 -> frontend clears the token and hard-redirects to `/login`.
 If a visitor came from `/join/:code` while logged out, `JoinPage` saves `localStorage['join_redirect']` and `Index` returns them there after login.
 
 **Create classroom -> join.** Teacher `POST /classrooms/` (gets a 6-char uppercase `invite_code`; optional co-teachers by email).
@@ -65,9 +68,9 @@ Public classroom -> enrollment `approved` immediately; private -> `pending` unti
 upload bytes to Supabase -> insert `Resource` -> **synchronously** `rag_service.index_resource()` on a temp copy
 (detect handwriting -> extract -> chunk -> embed -> add to Chroma) -> set `indexed` / `indexed_at`. Indexing failures are swallowed (`indexed=false`, upload still returns 201). Details: [rag-pipeline.md](rag-pipeline.md).
 
-**Ask the tutor.** `POST /classrooms/{id}/chat/sessions/{sid}/messages {query}` -> save user message, auto-title the
-session on the first message (from the query text), load history, `generate_rag_response()` (top-5 similarity search in the classroom's
-Chroma collection -> prompt with the teacher's syllabus -> DeepSeek via OpenRouter), save + return the assistant message. The frontend `/learn` page uses this; `ClassroomDetail`'s "review sheet" button uses the stateless `POST /{id}/chat`.
+**Ask the tutor.** `POST /classrooms/{id}/chat/sessions/{sid}/messages/stream {query}` -> save user message, auto-title the
+session on the first message (from the query text), load history, `stream_rag_response()` (top-5 similarity search in the classroom's
+Chroma collection -> prompt with the teacher's syllabus -> DeepSeek via OpenRouter), stream it back as server-sent events, then save the assistant message. The frontend `/learn` page uses this; `ClassroomDetail`'s "review sheet" button uses the stateless `POST /{id}/chat`.
 
 **Quiz.** Teacher builds manually or `POST /{id}/quizzes/generate {title, topic, difficulty, num_questions}` (LLM, grounded in the classroom's indexed notes; see [backend.md](backend.md)).
 Student `POST /{id}/quizzes/{qid}/attempt {answers:[int]}` -> server grades by position, one attempt per student.

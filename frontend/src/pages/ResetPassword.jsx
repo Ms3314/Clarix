@@ -25,7 +25,7 @@ export default function ResetPassword() {
     try {
       await api.post("/auth/reset-password", { token, new_password: password });
       setDone(true);
-      setTimeout(() => navigate("/"), 2000);
+      setTimeout(() => navigate("/login"), 2000);
     } catch (err) {
       setError(err.response?.data?.detail || "Something went wrong. Please try again.");
     } finally {

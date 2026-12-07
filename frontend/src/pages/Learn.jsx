@@ -1,109 +1,207 @@
-import { useEffect, useRef, useState } from 'react'
-import { History, Folder, MessageSquare, Sparkles, X } from 'lucide-react'
-import useClassroomStore from '@/stores/classroomStore'
-import useLearnStore from '@/stores/learnStore'
-import api from '@/lib/api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BookOpen, Check, List, MessageSquare } from 'lucide-react'
+import api, { postStream } from '@/lib/api'
+import { queryClient } from '@/lib/queryClient'
+import {
+  keys, chatSessionsQuery, chatMessagesQuery, toSession,
+  useClassroomList, useResources, useFolders, useChatMessages,
+} from '@/lib/queries'
 import PageLoader from '@/components/PageLoader'
 import LoadError from '@/components/LoadError'
 import { Button } from '@/components/ui/button'
-import { Select } from '@/components/ui/input'
 import { EmptyState } from '@/components/ui/empty-state'
-import ConversationList from '@/components/learn/ConversationList'
+import useLearnStore, { useLearnClassroom } from '@/stores/learnStore'
 import Message from '@/components/learn/Message'
 import Composer from '@/components/learn/Composer'
-import SourceDrawer from '@/components/learn/SourceDrawer'
-
-const SUGGESTIONS = [
-  'Summarise the key topics in my notes',
-  'Explain the most important concept like I am new to it',
-  'What do past papers usually ask about this subject?',
-]
+import PdfPanel from '@/components/learn/PdfPanel'
+import { useSidebar } from '@/components/ui/sidebar'
+import ResourcePanel from '@/components/learn/ResourcePanel'
+import PickerMenu from '@/components/learn/PickerMenu'
+import { groupByFolder } from '@/components/learn/folders'
+import { cn } from '@/lib/utils'
+import { setTutorUsage, spendAllTutorUsage } from '@/components/usage/tutorUsage'
 
 const Learn = () => {
-  const { classrooms, error: classroomsError, isLoading: classroomsLoading, fetchClassrooms } = useClassroomStore()
-  const {
-    sessions, activeSessionId, messagesBySession, isLoading: sessionsLoading,
-    fetchSessions, fetchMessages, setActiveSession, createSession, addMessage, updateSessionTitle,
-  } = useLearnStore()
+  const { data: classroomData, error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
+  const classrooms = classroomData || []
 
-  const [selectedClassroom, setSelectedClassroom] = useState(null)
-  const [resources, setResources] = useState([])
+  const selectedClassroom = useLearnClassroom()
+  const activeSessionId = useLearnStore((s) => s.sessionId)
+  const setActiveSessionId = useLearnStore((s) => s.openSession)
+  const setClassroom = useLearnStore((s) => s.setClassroom)
+  const resetLearn = useLearnStore((s) => s.reset)
+  const classroomId = selectedClassroom?.id
+  const { data: resources = [], isLoading: resourcesLoading } = useResources(classroomId)
+  const { data: folders = [] } = useFolders(classroomId)
+  const { grouped, loose } = groupByFolder(folders, resources)
+  const { data: messages = [], isLoading: messagesLoading } = useChatMessages(classroomId, activeSessionId)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [showResources, setShowResources] = useState(false)
-  const [source, setSource] = useState(null)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const panelRef = useRef(null)
+  const panelButtonRef = useRef(null)
+  const [source, setSource] = useState(null) // the document open beside the chat
+  const [quote, setQuote] = useState(null) // the passage the next question is about
+  const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar()
   const endRef = useRef(null)
+  const scrollRef = useRef(null)
+  const lastMessage = messages[messages.length - 1]
+  // Until the first words arrive, the question is the last thing in the chat.
+  const thinking = busy && lastMessage?.role === 'user'
 
-  const messages = activeSessionId ? messagesBySession[activeSessionId] || [] : []
-
-  useEffect(() => { fetchClassrooms() }, [])
-
+  // Every visit to Learn starts on a new chat.
   useEffect(() => {
-    if (classrooms.length > 0 && !selectedClassroom) setSelectedClassroom(classrooms[0])
-  }, [classrooms])
+    resetLearn()
+    return resetLearn
+  }, [resetLearn])
 
-  useEffect(() => {
-    if (!selectedClassroom) return
-    fetchSessions(selectedClassroom.id)
-    setActiveSession(null)
+  // A document belongs to its classroom; changing chats inside it leaves the document open.
+  const [documentRoom, setDocumentRoom] = useState(classroomId)
+  if (documentRoom !== classroomId) {
+    setDocumentRoom(classroomId)
     setSource(null)
-    api.get(`/classrooms/${selectedClassroom.id}/resources`)
-      .then((r) => setResources(r.data.resources || []))
-      .catch(() => setResources([]))
-  }, [selectedClassroom])
+    setQuote(null)
+  }
+
+  // The app sidebar makes way for a document and comes back after it.
+  const documentOpen = !!source
+  const sidebar = useRef(null)
+  useEffect(() => {
+    sidebar.current = { open: sidebarOpen, setOpen: setSidebarOpen }
+  })
+  useEffect(() => {
+    if (!documentOpen || !sidebar.current.open) return
+    sidebar.current.setOpen(false)
+    return () => sidebar.current.setOpen(true)
+  }, [documentOpen])
+
+  // Stable, so memoised messages do not re-render while an answer streams.
+  const openDocument = useCallback((next) => {
+    // A new stamp each time, so opening the same page again goes back to it.
+    setSource({ ...next, openedAt: Date.now() })
+    setPanelOpen(false)
+  }, [])
+
+  const ask = (selection) => {
+    setQuote(selection)
+    // On a phone the document covers the chat, so go back to it.
+    if (window.matchMedia('(max-width: 767px)').matches) setSource(null)
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length, busy])
 
-  const selectConversation = (id) => {
-    setActiveSession(id)
-    setHistoryOpen(false)
-    if (!(messagesBySession[id] || []).length && selectedClassroom) fetchMessages(id, selectedClassroom.id)
+  // Follow the answer as it grows, unless the reader has scrolled up.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (busy && el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight
+  }, [busy, lastMessage?.content])
+
+  const updateSessionTitle = (cid, sessionId, title) => {
+    queryClient.setQueryData(keys.chatSessions(cid), (old) =>
+      old?.map((s) => (s.id === sessionId ? { ...s, title } : s)))
   }
 
-  const newConversation = async () => {
-    if (!selectedClassroom) return
-    await createSession(selectedClassroom.id)
-    setHistoryOpen(false)
+  const createSession = async (cid) => {
+    try {
+      const res = await api.post(`/classrooms/${cid}/chat/sessions`, {})
+      const session = { ...toSession(res.data.session, cid), createdAt: new Date().toISOString(), message_count: 1 }
+      queryClient.setQueryData(keys.chatMessages(cid, session.id), [])
+      await queryClient.ensureQueryData(chatSessionsQuery(cid)).catch(() => {})
+      queryClient.setQueryData(keys.chatSessions(cid), (old) =>
+        old && [session, ...old.filter((s) => s.id !== session.id)])
+      setActiveSessionId(session.id)
+      return session
+    } catch {
+      return null
+    }
   }
 
-  const send = async (text = input) => {
-    const query = text.trim()
+  // The resources lie on top of the chat, so a click elsewhere or Escape puts them away.
+  useEffect(() => {
+    if (!panelOpen) return
+    const outside = (e) => {
+      if (!panelRef.current?.contains(e.target) && !panelButtonRef.current?.contains(e.target)) setPanelOpen(false)
+    }
+    const escape = (e) => e.key === 'Escape' && setPanelOpen(false)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [panelOpen])
+
+  const send = async () => {
+    const query = input.trim()
     if (!query || busy || !selectedClassroom) return
+    const selection = quote
     setInput('')
+    setQuote(null)
     setBusy(true)
 
+    const cid = selectedClassroom.id
     let sessionId = activeSessionId
     if (!sessionId) {
-      const created = await createSession(selectedClassroom.id)
+      const created = await createSession(cid)
       if (!created) { setBusy(false); return }
       sessionId = created.id
     }
 
-    const isFirst = !(useLearnStore.getState().messagesBySession[sessionId] || []).length
-    addMessage(sessionId, { id: `u-${Date.now()}`, role: 'user', content: query })
-    if (isFirst) updateSessionTitle(sessionId, query.length > 40 ? query.slice(0, 40) + '…' : query)
+    const messagesKey = keys.chatMessages(cid, sessionId)
+    // History must be in the cache before the new question is added to it.
+    await queryClient.ensureQueryData(chatMessagesQuery(cid, sessionId))
+      .catch(() => queryClient.setQueryData(messagesKey, []))
+    await queryClient.cancelQueries({ queryKey: messagesKey })
+    // Does nothing once the cache has been wiped (logout while an answer is on its way).
+    const addMessage = (message) => queryClient.setQueryData(messagesKey, (old) => old && [...old, message])
+
+    const isFirst = !queryClient.getQueryData(messagesKey)?.length
+    addMessage({ id: `u-${Date.now()}`, role: 'user', content: query, sources: selection ? [selection] : [] })
+    if (isFirst) updateSessionTitle(cid, sessionId, query.length > 40 ? query.slice(0, 40) + '…' : query)
+
+    // The answer is one message that grows in the cache, so it keeps filling in if another chat is opened.
+    const answer = { id: `a-${Date.now()}`, role: 'assistant', content: '', sources: [] }
+    const showAnswer = (changes) => {
+      Object.assign(answer, changes)
+      queryClient.setQueryData(messagesKey, (old) =>
+        old && [...old.filter((m) => m.id !== answer.id), { ...answer }])
+    }
+    let finished = false
 
     try {
-      const res = await api.post(`/classrooms/${selectedClassroom.id}/chat/sessions/${sessionId}/messages`, { query })
-      addMessage(sessionId, {
-        id: res.data.message?.id || `a-${Date.now()}`,
-        role: 'assistant',
-        content: res.data.response,
-        sources: res.data.sources || res.data.message?.sources || [],
+      await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, {
+        query,
+        selection: selection && {
+          resource_id: selection.resource_id, page: selection.page, text: selection.quote, page_text: selection.pageText,
+        },
+      }, (events) => {
+        const text = events.filter((e) => e.type === 'token').map((e) => e.text).join('')
+        if (text) showAnswer({ content: answer.content + text })
+        const done = events.find((e) => e.type === 'done')
+        if (!done) return
+        finished = true
+        showAnswer({ content: done.message.content, sources: done.message.sources })
+        setTutorUsage(done.usage)
+        updateSessionTitle(cid, sessionId, done.session.title)
       })
-      if (res.data.session?.title) updateSessionTitle(sessionId, res.data.session.title)
-    } catch {
-      addMessage(sessionId, { id: `e-${Date.now()}`, role: 'assistant', content: 'Sorry, something went wrong answering that. Please try again.', sources: [] })
+      if (!finished) throw new Error('The answer stopped early')
+    } catch (err) {
+      const limited = err.response?.status === 429
+      if (limited) spendAllTutorUsage()
+      const failure = (limited && err.response.data?.detail) || 'Sorry, something went wrong answering that. Please try again.'
+      showAnswer({ content: answer.content ? `${answer.content}\n\n*${failure}*` : failure })
     } finally {
+      // Refetch the saved history the next time this chat is opened, not under the user's eyes.
+      queryClient.invalidateQueries({ queryKey: messagesKey, refetchType: 'none' })
+      queryClient.invalidateQueries({ queryKey: keys.chatSessions(cid), refetchType: 'none' })
       setBusy(false)
     }
   }
 
-  if (classroomsLoading && classrooms.length === 0) return <PageLoader label="Loading your classrooms" />
-  if (classroomsError && classrooms.length === 0) return <LoadError error={classroomsError} onRetry={() => fetchClassrooms(true)} />
+  if (classroomsLoading) return <PageLoader label="Loading your classrooms" />
+  if (classroomsError && !classroomData) return <LoadError error={classroomsError} onRetry={() => refetchClassrooms()} />
   if (classrooms.length === 0) {
     return (
       <EmptyState
@@ -115,105 +213,81 @@ const Learn = () => {
     )
   }
 
-  const history = (
-    <ConversationList
-      sessions={sessions}
-      activeId={activeSessionId}
-      loading={sessionsLoading}
-      disabled={!selectedClassroom}
-      onSelect={selectConversation}
-      onNew={newConversation}
-    />
-  )
+  const used = [...messages].reverse().find((m) => m.role === 'assistant')?.sources || []
 
   return (
-    <div className="flex h-[calc(100dvh-2.5rem)] overflow-hidden md:h-dvh">
-      <div className="hidden lg:block">{history}</div>
+    <div className="flex h-[calc(100dvh-var(--topbar))] overflow-hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border pl-[calc(1rem+var(--edge))] pr-3">
+        <h1 className="sr-only">Learn</h1>
+        <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{selectedClassroom?.name}</p>
+        <Button ref={panelButtonRef} variant="ghost" size="icon" onClick={() => setPanelOpen((o) => !o)} aria-label="Resources" aria-expanded={panelOpen} title="Resources" className={cn(panelOpen && 'bg-muted')}>
+          <List />
+        </Button>
+      </header>
 
-      {historyOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setHistoryOpen(false)} />
-          <div className="absolute inset-y-0 left-0 shadow-xl">
-            <div className="relative h-full">
-              {history}
-              <Button variant="ghost" size="icon-sm" className="absolute right-2 top-3" onClick={() => setHistoryOpen(false)} aria-label="Close"><X /></Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <section className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-3">
-          <Button variant="outline" size="icon" className="lg:hidden" onClick={() => setHistoryOpen(true)} aria-label="Conversations"><History /></Button>
-          <h1 className="mr-2 hidden text-xl font-semibold text-foreground sm:block">Learn</h1>
-          <Select
-            aria-label="Classroom"
-            wrapperClassName="max-w-[16rem]"
-            value={selectedClassroom?.id || ''}
-            onChange={(e) => setSelectedClassroom(classrooms.find((c) => String(c.id) === e.target.value))}
-          >
-            {classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </Select>
-          <Button variant="outline" onClick={() => setShowResources((v) => !v)} className="ml-auto" aria-expanded={showResources}>
-            <Folder /> <span className="hidden sm:inline">Resources</span> ({resources.length})
-          </Button>
-        </header>
-
-        {showResources && (
-          <div className="border-b border-border bg-surface px-4 py-3">
-            {resources.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No resources yet. Upload PDFs in the classroom so the tutor can use them.</p>
-            ) : (
-              <ul className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
-                {resources.map((r) => (
-                  <li key={r.id}>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+        {messagesLoading ? (
+          <div className="flex min-h-full items-center justify-center"><PageLoader compact label="Loading chat" /></div>
+        ) : messages.length === 0 ? (
+          <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center px-6 py-8">
+            <h2 className="mb-3 text-center text-xl font-semibold tracking-tight text-foreground">What are you studying?</h2>
+            <ul className="w-full rounded-xl border border-border bg-card p-1 shadow-card">
+              {classrooms.map((c) => {
+                const selected = c.id === classroomId
+                return (
+                  <li key={c.id}>
                     <button
-                      onClick={() => setSource({ name: r.filename, file_url: r.file_url, kind: r.resource_type === 'pyq' ? 'pyq' : 'notes' })}
-                      className="rounded-full border border-border bg-card px-3 py-1 text-xs text-soft cursor-pointer hover:border-primary hover:text-brand"
+                      onClick={() => !selected && setClassroom(String(c.id))}
+                      aria-pressed={selected}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        selected ? 'bg-primary/10 text-foreground' : 'text-soft hover:bg-muted'
+                      )}
                     >
-                      {r.filename}
+                      <BookOpen className="size-4 shrink-0 text-brand" />
+                      <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                      {selected && <Check className="size-4 shrink-0" />}
                     </button>
                   </li>
-                ))}
-              </ul>
-            )}
+                )
+              })}
+            </ul>
+            <p className="mt-3 text-center text-xs text-muted-foreground">Answers use its notes and past papers.</p>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
+            {messages.map((m) => <Message key={m.id} message={m} onOpenSource={openDocument} />)}
+            {thinking && <div className="pl-10"><PageLoader inline label="Thinking" /></div>}
+            <div ref={endRef} />
           </div>
         )}
+      </div>
 
-        <div className="flex-1 overflow-y-auto">
-          {messages.length === 0 ? (
-            <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-6 py-10 text-center">
-              <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-primary/10 text-brand"><Sparkles className="size-7" strokeWidth={1.75} /></div>
-              <h2 className="text-3xl font-semibold text-foreground">What are you studying?</h2>
-              <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                Ask anything about {selectedClassroom?.name || 'your classroom'}. Answers come from its notes and past papers, with sources.
-              </p>
-              <div className="mt-6 grid w-full gap-2">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => send(s)}
-                    disabled={busy}
-                    className="rounded-xl border border-border bg-card px-4 py-3 text-left text-sm text-soft cursor-pointer transition-colors hover:border-primary hover:text-foreground disabled:opacity-50"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-              {messages.map((m) => <Message key={m.id} message={m} onOpenSource={setSource} />)}
-              {busy && <div className="pl-10"><PageLoader inline label="Thinking" /></div>}
-              <div ref={endRef} />
-            </div>
-          )}
-        </div>
+      <Composer
+        value={input}
+        onChange={setInput}
+        onSubmit={send}
+        disabled={!selectedClassroom}
+        busy={busy}
+        quote={quote}
+        onRemoveQuote={() => setQuote(null)}
+      >
+        <PickerMenu label="Classroom" icon={BookOpen} options={classrooms} value={classroomId} onChange={(id) => id !== classroomId && setClassroom(String(id))} />
+      </Composer>
 
-        <Composer value={input} onChange={setInput} onSubmit={() => send()} disabled={!selectedClassroom} busy={busy} />
-      </section>
+      {panelOpen && (
+        <aside ref={panelRef} aria-label="Resources" className="absolute right-3 top-16 z-10 flex max-h-[calc(100%-4.75rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl">
+          <h2 className="px-4 pb-1 pt-4 text-sm font-semibold text-foreground">Resources</h2>
+          <ResourcePanel folders={grouped} loose={loose} loading={resourcesLoading} used={used} onOpen={openDocument} />
+        </aside>
+      )}
 
-      <SourceDrawer source={source} onClose={() => setSource(null)} />
+      </div>
+
+      {source && (
+        <PdfPanel key={source.openedAt} source={source} quote={quote} onAsk={ask} onClose={() => setSource(null)} />
+      )}
     </div>
   )
 }

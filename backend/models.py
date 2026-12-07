@@ -200,8 +200,32 @@ class ChatMessage(Base):
     session_id = Column(Uuid(as_uuid=True), ForeignKey('chat_sessions.id'), nullable=False)
     role = Column(String, nullable=False)  # 'user' or 'assistant'
     content = Column(Text, nullable=False)
-    sources = Column(Text, nullable=True)  # JSON list of cited passages (assistant messages)
+    sources = Column(Text, nullable=True)  # JSON list: cited passages (assistant), or the selected PDF passage (user)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
     session = relationship("ChatSession", back_populates="messages")
+
+
+class UsageCounter(Base):
+    """Uses of a paid feature by one scope (e.g. "tutor:<user id>") on one UTC day. See backend/limits.py."""
+    __tablename__ = 'usage_counters'
+
+    scope = Column(String, primary_key=True)
+    day = Column(String(10), primary_key=True)   # YYYY-MM-DD, UTC
+    used = Column(Integer, nullable=False, default=0)
+
+
+class DemoLead(Base):
+    """Someone who asked for demo access (e.g. an employer). One row per email."""
+    __tablename__ = 'demo_leads'
+
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    email = Column(String, unique=True, index=True, nullable=False)
+    name = Column(String, nullable=True)
+    company = Column(String, nullable=True)
+    requests = Column(Integer, default=0)            # how many links were requested in total
+    last_requested_at = Column(DateTime, nullable=True)
+    entries = Column(Integer, default=0)             # how many times a link was used to enter
+    last_entered_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)

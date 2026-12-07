@@ -1,10 +1,10 @@
 # Clarix - Context Index
 
-Last verified against code: 2026-10-27 (quiz section updated 2026-12-06)
+Last verified against code: 2026-12-07
 
 Clarix is an AI-assisted classroom platform. Teachers create classrooms, upload PDFs (notes, past-year question papers) and build quizzes;
 students join by invite code, chat with an AI tutor that answers from the classroom's indexed PDFs (RAG), and take quizzes.
-Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 + Zustand (`frontend/`, :5173), Supabase Storage, Chroma Cloud, OpenRouter, OpenAI embeddings.
+Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 + TanStack Query + Zustand (`frontend/`, :5173), Supabase Storage, Chroma Cloud, OpenRouter (LLMs and embeddings).
 
 **Trust order when sources disagree:** the code > this folder > `AGENTS.md`.
 
@@ -20,6 +20,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 
 | File | Purpose |
 | --- | --- |
+| [CONTEXT.md](CONTEXT.md) | Glossary: the agreed words for things, on screen and in docs |
 | [architecture.md](architecture.md) | Big picture: components, request flow, external services, repo layout, conventions |
 | [backend.md](backend.md) | Every router/module and its endpoints, auth and access rules |
 | [frontend.md](frontend.md) | Routes, pages, Zustand stores, API usage, styling, dead code |
@@ -34,7 +35,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 
 - **Auth:** JWT (HS256, 20 min) via bcrypt login; sent as `clarix_token` cookie *and* `Authorization: Bearer`. Roles: `teacher`, `student` (self-selected at signup).
 - **Storage:** relational DB via `DATABASE_URL` (Supabase Postgres); PDFs and images in Supabase Storage (public buckets); vectors in **Chroma Cloud** (one collection per classroom).
-- **AI:** tutor `deepseek/deepseek-v4-flash` via OpenRouter with the teacher's syllabus, also used for quizzes generated from class notes; embeddings OpenAI `text-embedding-3-large`. No local model server.
+- **AI:** tutor `deepseek/deepseek-v4-flash` via OpenRouter with the teacher's syllabus, also used for quizzes generated from class notes; embeddings `qwen/qwen3-embedding-8b`, also via OpenRouter. No local model server.
 - **PDF ingestion:** PyMuPDF text extraction, Tesseract OCR for handwritten/scanned; question papers get a regex question-level chunker. Runs synchronously in the upload request.
 - **Run (from repo root):** `uvicorn backend.main:app --reload` and `cd frontend && npm run dev`.
 - **Tests:** none for the app; RAG evals in `evals/`.

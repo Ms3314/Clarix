@@ -33,6 +33,8 @@ class CORSMiddleware(BaseHTTPMiddleware):
         origin = request.headers.get("origin", "")
         if request.method == "OPTIONS":
             response = Response(status_code=200)
+            # Lets the browser reuse a preflight instead of sending one before most calls (Chrome caps it at 2h).
+            response.headers["Access-Control-Max-Age"] = "7200"
         else:
             response = await call_next(request)
         if origin in ALLOWED_ORIGINS:
@@ -51,6 +53,8 @@ from backend.resources import router as resources_router
 from backend.quiz import router as quiz_router
 from backend.announcements import router as announcements_router
 from backend.profile import router as profile_router
+from backend.demo import router as demo_router
+from backend.limits import router as usage_router
 
 app.include_router(auth.router)
 app.include_router(classroom_router)
@@ -58,6 +62,8 @@ app.include_router(resources_router)
 app.include_router(quiz_router)
 app.include_router(announcements_router)
 app.include_router(profile_router)
+app.include_router(demo_router)
+app.include_router(usage_router)
 
 @app.get("/")
 async def root():

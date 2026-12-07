@@ -13,24 +13,27 @@ import { useSidebar } from '@/components/ui/sidebar'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
 import useAuthStore from '@/stores/authStore'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, Label } from '@/components/ui/input'
+import { Card } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import LoadError from '@/components/LoadError'
 import PageLoader from '@/components/PageLoader'
-import useClassroomStore from '@/stores/classroomStore'
+import { useClassroomList, useTeacherResources, refreshClassroomList } from '@/lib/queries'
 
 const Dashboard = () => {
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)
-  const { classrooms, error: classroomsError, fetchClassrooms } = useClassroomStore()
-  const [pageLoading, setPageLoading] = useState(true)
+  const { data: classroomData, error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
+  const classrooms = classroomData || []
+  const { data: resources = [], isLoading: resourcesLoading } = useTeacherResources(user?.role === 'teacher')
+  const [userLoading, setUserLoading] = useState(!user)
   const [copiedId, setCopiedId] = useState(null)
   const [inviteCode, setInviteCode] = useState('')
   const [joining, setJoining] = useState(false)
-  const [resources, setResources] = useState([])
-  const [resourcesLoading, setResourcesLoading] = useState(false)
+  const [joinOpen, setJoinOpen] = useState(false)
   const navigate = useNavigate()
   const { setOpenMobile } = useSidebar()
 
@@ -42,30 +45,8 @@ const Dashboard = () => {
   }
 
   useEffect(() => {
-    const init = async () => {
-      await Promise.all([fetchUser(), fetchClassrooms()])
-      setPageLoading(false)
-    }
-    init()
+    fetchUser().finally(() => setUserLoading(false))
   }, [])
-
-  useEffect(() => {
-    if (user?.role === 'teacher') {
-      fetchTeacherResources()
-    }
-  }, [user])
-
-  const fetchTeacherResources = async () => {
-    setResourcesLoading(true)
-    try {
-      const res = await api.get('/teacher/resources')
-      setResources(res.data.resources || [])
-    } catch {
-      // silently fail
-    } finally {
-      setResourcesLoading(false)
-    }
-  }
 
   const handleJoinClassroom = async (e) => {
     e.preventDefault()
@@ -75,6 +56,8 @@ const Dashboard = () => {
       const res = await api.post('/classrooms/join', { invite_code: inviteCode.trim() })
       toast.success(res.data.message || 'Join request sent!')
       setInviteCode('')
+      setJoinOpen(false)
+      refreshClassroomList()
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to join classroom')
     } finally {
@@ -95,21 +78,17 @@ const Dashboard = () => {
     setOpenMobile(false)
   }
 
-  if (pageLoading) {
+  if (userLoading || classroomsLoading) {
     return (
       <PageLoader label="Loading your classrooms" />
     )
   }
 
-  if (classroomsError && classrooms.length === 0) {
+  if (classroomsError && !classroomData) {
     return (
       <LoadError
         error={classroomsError}
-        onRetry={async () => {
-          setPageLoading(true)
-          await fetchClassrooms(true)
-          setPageLoading(false)
-        }}
+        onRetry={() => refetchClassrooms()}
       />
     )
   }
@@ -119,36 +98,42 @@ const Dashboard = () => {
       <div className="max-w-7xl mx-auto space-y-10">
         <PageHeader
           title={`${getGreeting()}, ${user?.username || 'there'}`}
-          description={user?.role === 'teacher' ? 'Your classrooms and uploaded documents.' : 'Your classrooms. Pick one to see notes, quizzes and announcements.'}
-          actions={user?.role === 'teacher' && (
-            <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>
-          )}
+          description={user?.role === 'teacher' ? 'Your classrooms and resources.' : 'Your classrooms. Pick one to see notes, quizzes and announcements.'}
+          actions={user?.role === 'teacher'
+            ? <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>
+            : <Button onClick={() => setJoinOpen(true)}><LogIn /> Join classroom</Button>}
         />
 
-        {/* Join Classroom — Student */}
-        {user?.role === 'student' && (
-          <form onSubmit={handleJoinClassroom} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
-            <LogIn className="size-4 shrink-0 text-muted-foreground" />
-            <Input
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-              placeholder="Enter invite code"
-              aria-label="Invite code"
-              className="min-w-40 flex-1 uppercase tracking-wider"
-              maxLength={10}
-            />
-            <Button type="submit" disabled={joining || !inviteCode.trim()}>
-              {joining ? 'Joining…' : 'Join classroom'}
-            </Button>
-          </form>
-        )}
+        <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Join a classroom</DialogTitle>
+              <DialogDescription>Enter the invite code your teacher gave you.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleJoinClassroom}>
+              <Label htmlFor="invite-code">Invite code</Label>
+              <Input
+                id="invite-code"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                className="tracking-widest"
+                maxLength={10}
+                autoFocus
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setJoinOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={joining || !inviteCode.trim()}>{joining ? 'Joining…' : 'Join'}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         {/* Classrooms Grid */}
         {classrooms.length === 0 && (
           <EmptyState
             icon={GraduationCap}
             title={user?.role === 'teacher' ? 'Create your first classroom' : 'No classrooms yet'}
-            description={user?.role === 'teacher' ? 'Add notes and past papers, and your students get an AI tutor that cites them.' : 'Enter an invite code from your teacher to join a classroom.'}
+            description={user?.role === 'teacher' ? 'Add notes and past papers, and your students get an AI tutor that cites them.' : 'Use "Join classroom" with the invite code from your teacher.'}
             action={user?.role === 'teacher' && <Button onClick={() => navigate('/classroom/new')}><Plus /> New classroom</Button>}
           />
         )}
@@ -237,7 +222,7 @@ const Dashboard = () => {
                         className="text-xs gap-2 cursor-pointer"
                       >
                         {copiedId === cls.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          <Check className="w-3.5 h-3.5 text-success" />
                         ) : (
                           <Link className="w-3.5 h-3.5" />
                         )}
@@ -255,23 +240,23 @@ const Dashboard = () => {
         {user?.role === 'teacher' && (
           <section>
             <div className="mb-4 flex items-center gap-2">
-              <h2 className="text-2xl font-semibold text-foreground">Uploaded documents</h2>
+              <h2 className="text-2xl font-semibold text-foreground">Resources</h2>
               {!resourcesLoading && <Badge variant="secondary">{resources.length}</Badge>}
             </div>
 
             {resourcesLoading ? (
-              <PageLoader compact label="Loading documents" />
+              <PageLoader compact label="Loading resources" />
             ) : resources.length === 0 ? (
               <EmptyState
                 className="rounded-xl border border-dashed border-border py-10"
                 icon={FileText}
-                title="No documents yet"
+                title="No resources yet"
                 description="Upload PDFs inside a classroom and they will show up here."
               />
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {resources.map((doc) => (
-                  <div key={doc.id} className="flex items-start gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-line-strong">
+                  <Card key={doc.id} className="flex items-start gap-3 p-3">
                     <div className="rounded-lg bg-primary/10 p-2 text-brand"><FileText className="size-4" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-foreground">{doc.filename}</p>
@@ -282,13 +267,13 @@ const Dashboard = () => {
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {doc.resource_type && (
                           <Badge variant={doc.resource_type === 'pyq' ? 'warning' : doc.resource_type === 'notes' ? 'default' : 'outline'}>
-                            {doc.resource_type === 'pyq' ? 'PYQ' : doc.resource_type === 'notes' ? 'Notes' : 'Other'}
+                            {doc.resource_type === 'pyq' ? 'Past paper' : doc.resource_type === 'notes' ? 'Notes' : 'Other'}
                           </Badge>
                         )}
                         <Badge variant={doc.indexed ? 'success' : 'warning'}>{doc.indexed ? 'Indexed' : 'Pending'}</Badge>
                       </div>
                     </div>
-                  </div>
+                  </Card>
                 ))}
               </div>
             )}

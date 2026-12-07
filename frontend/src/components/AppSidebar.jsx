@@ -8,6 +8,7 @@ import {
   BookOpenText,
   Settings,
   GraduationCap,
+  Plus,
 } from "lucide-react"
 import {
   Sidebar,
@@ -20,8 +21,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
+  SidebarResizer,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import {
   DropdownMenu,
@@ -32,8 +34,13 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import ThemeToggle from "@/components/ThemeToggle"
 import ProfilePictureAvatar from "@/components/ProfilePictureAvatar"
+import SidebarChats from "@/components/learn/SidebarChats"
+import SidebarUsage from "@/components/usage/SidebarUsage"
+import { Button } from "@/components/ui/button"
+import useLearnStore from "@/stores/learnStore"
 import useAuthStore from "@/stores/authStore"
-import useClassroomStore from "@/stores/classroomStore"
+import { useClassroomList } from "@/lib/queries"
+import Wordmark from "@/components/Wordmark"
 
 export const AppSidebar = ({ ...props }) => {
   const navigate = useNavigate()
@@ -41,33 +48,39 @@ export const AppSidebar = ({ ...props }) => {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const fetchUser = useAuthStore((s) => s.fetchUser)
-  const { classrooms, fetchClassrooms } = useClassroomStore()
+  const { data: classrooms = [] } = useClassroomList()
+  const openSession = useLearnStore((s) => s.openSession)
+  const { setOpenMobile } = useSidebar()
+  const onLearn = location.pathname === "/learn"
+
+  const newConversation = () => {
+    openSession(null)
+    setOpenMobile(false)
+  }
 
   useEffect(() => {
     fetchUser()
-    fetchClassrooms()
   }, [])
 
   const handleLogout = () => {
     logout()
-    navigate("/")
+    navigate("/login")
   }
 
   const isActive = (path) => location.pathname === path
-  const isClassroomActive = (id) => location.pathname === `/classroom/${id}`
+  const isClassroomActive = (id) => location.pathname === `/classroom/${id}` || location.pathname.startsWith(`/classroom/${id}/`)
 
   return (
     <Sidebar collapsible="offcanvas" className="border-r border-border" {...props}>
-      <SidebarHeader className="border-b border-border pb-3">
+      <SidebarHeader className="pb-1">
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center">
             <SidebarMenuButton size="lg" onClick={() => navigate("/dashboard")} className="hover:bg-sidebar-accent transition-colors">
               <div className="flex items-center gap-2.5">
-                <img src="/icon.png" className="w-8 h-8 rounded-lg object-contain" />
                 <div className="flex flex-col leading-none">
-                  <span className="font-bold text-base text-[17px] tracking-tight">Clarix</span>
+                  <Wordmark className={user?.role === 'teacher' ? 'h-6' : 'h-8'} />
                   {user?.role === 'teacher' && (
-                    <span className="flex items-center gap-1 text-2xs font-semibold text-amber-600 tracking-wider mt-0.5">
+                    <span className="flex items-center gap-1 text-2xs font-semibold text-warning tracking-wider mt-0.5">
                       <GraduationCap className="w-3 h-3" />
                       Teacher
                     </span>
@@ -81,13 +94,10 @@ export const AppSidebar = ({ ...props }) => {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="py-3">
-        <SidebarGroup>
-          <SidebarGroupLabel className="text-2xs  tracking-wider text-subtle uppercase px-4 pb-1.5">
-            Main
-          </SidebarGroupLabel>
+      <SidebarContent className="gap-0">
+        <SidebarGroup className="shrink-0 py-1">
           <SidebarGroupContent>
-            <SidebarMenu className="px-2 space-y-0.5">
+            <SidebarMenu className="gap-0.5">
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={isActive("/dashboard")}
@@ -117,16 +127,30 @@ export const AppSidebar = ({ ...props }) => {
                   <BookOpenText className="w-4 h-4" />
                   <span>Learn</span>
                 </SidebarMenuButton>
+                {onLearn && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute right-1 top-1 size-6"
+                    aria-label="New conversation"
+                    title="New conversation"
+                    onClick={newConversation}
+                  >
+                    <Plus />
+                  </Button>
+                )}
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
 
+        {onLearn && <SidebarChats />}
+
         {classrooms.length > 0 && (
-          <Collapsible defaultOpen className="group/collapsible mt-1">
-            <SidebarGroup>
+          <Collapsible defaultOpen className={`group/collapsible shrink-0 ${onLearn ? "max-h-52 overflow-y-auto" : ""}`}>
+            <SidebarGroup className="pb-1 pt-3">
               <SidebarGroupLabel asChild>
-                <CollapsibleTrigger className="text-2xs  tracking-wider text-subtle uppercase px-4 py-1.5 hover:bg-sidebar-accent rounded-lg mx-2 transition-colors">
+                <CollapsibleTrigger className="w-full cursor-pointer rounded-lg text-2xs font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:bg-sidebar-accent">
                   <span className="flex items-center gap-2">
                     Classrooms
                     <ChevronDown className="w-3 h-3 ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
@@ -135,7 +159,7 @@ export const AppSidebar = ({ ...props }) => {
               </SidebarGroupLabel>
               <CollapsibleContent>
                 <SidebarGroupContent>
-                  <SidebarMenu className="px-2 space-y-0.5">
+                  <SidebarMenu className="gap-0.5">
                     {classrooms.map((classroom) => (
                       <SidebarMenuItem key={classroom.id}>
                         <SidebarMenuButton
@@ -162,7 +186,8 @@ export const AppSidebar = ({ ...props }) => {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-border pt-2">
-        <SidebarMenu className="px-2">
+        {onLearn && <SidebarUsage />}
+        <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -205,7 +230,7 @@ export const AppSidebar = ({ ...props }) => {
         </SidebarMenu>
       </SidebarFooter>
 
-      <SidebarRail />
+      <SidebarResizer />
     </Sidebar>
   )
 }

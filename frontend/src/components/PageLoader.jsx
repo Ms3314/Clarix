@@ -3,6 +3,7 @@ import { BookOpen } from 'lucide-react'
 
 // A small book that bobs while three dots hop underneath. After a few seconds it admits the
 // server is probably waking up (free hosting sleeps), so a slow first load does not look broken.
+// The inline form (the tutor's "Thinking") always shows just its label.
 export default function PageLoader({ label = 'Loading', compact = false, inline = false }) {
   const [slow, setSlow] = useState(false)
 
@@ -15,7 +16,7 @@ export default function PageLoader({ label = 'Loading', compact = false, inline 
     return (
       <span role="status" aria-live="polite" className="inline-flex items-center gap-2 text-muted-foreground">
         <span className="clarix-bob text-primary"><BookOpen className="w-4 h-4" strokeWidth={1.75} /></span>
-        <span className="text-sm">{slow ? 'Waking the server up…' : `${label}…`}</span>
+        <span className="text-sm">{label}…</span>
         <span className="flex gap-1">
           {[0, 1, 2].map((i) => (
             <span key={i} className="clarix-hop w-1 h-1 rounded-full bg-primary/70" style={{ animationDelay: `${i * 0.15}s` }} />

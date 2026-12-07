@@ -19,6 +19,18 @@ are within noise.
 | **Combined**: openai-large, 1000/100, clean, dense | 0.39 | **0.77** | 0.83 | **0.59** | 0.53 | 0.20 | 0.85 | 0.34 | 0.49 s |
 | Combined + hybrid | 0.38 | 0.74 | **0.90** | 0.56 | 0.53 | 0.18 | 0.87 | 0.31 | 0.50 s |
 
+## Embedding change to Qwen (2026-12-07, dev split, 69 answerable)
+
+The app moved to `qwen/qwen3-embedding-8b` on OpenRouter. Same chunks (1000/100, header/footer stripping),
+dense search, quote-match metrics only; no judge was run.
+
+| Embedding | Hit@1 | Hit@5 | Hit@10 | Recall@5 | MRR |
+|---|---|---|---|---|---|
+| openai-large (previous) | 0.39 | 0.77 | 0.83 | 0.59 | 0.53 |
+| qwen3-embedding-8b, with query instruction (app) | 0.54 | 0.88 | 0.93 | 0.69 | 0.67 |
+
+Without the query instruction Hit@5 was the same and MRR 0.60.
+
 ## LLM-judged retrieval (DeepEval, judge `gpt-6-luna`, dev split, 69 answerable)
 
 | Run | Contextual Recall | Contextual Precision | Contextual Relevancy |

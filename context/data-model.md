@@ -21,7 +21,9 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 | `quiz_attempts` | `QuizAttempt` | `quiz_id`, `student_id`, `score` (0-100 float), `total_questions`, `answers` (JSON list of ints, positional), `attempted_at`. "One attempt per student" is enforced in code only, not by a constraint |
 | `announcements` | `Announcement` | `classroom_id`, `teacher_id`, `title`, `content` |
 | `chat_sessions` | `ChatSession` | `classroom_id`, `user_id`, `title` (nullable, LLM-generated) - private per user |
-| `chat_messages` | `ChatMessage` | `session_id`, `role` ('user'\|'assistant'), `content` |
+| `chat_messages` | `ChatMessage` | `session_id`, `role` ('user'\|'assistant'), `content`, `sources` (JSON text: cited passages on assistant messages; the selected PDF passage, `kind: "selection"`, on user messages) |
+| `usage_counters` | `UsageCounter` | daily caps (`backend/limits.py`): `scope` (e.g. `tutor:<user id>`, `upload:<classroom id>`) + `day` (UTC date string) primary key, `used`; no foreign keys |
+| `demo_leads` | `DemoLead` | one row per email that asked for the demo: `email`, `name`, `company`, `requests`, `entries`, `last_requested_at`, `last_entered_at` |
 
 ## Relationships / cascades
 
@@ -33,7 +35,7 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 ## Startup migrations (`backend/main.py` `startup_event`)
 
 Idempotent, each block wrapped in try/except that only prints a `[Startup]` note on failure:
-`chat_sessions.title`; `quiz_questions` source columns (`explanation, source_quote, source_name, source_page`); classroom columns (`subject, syllabus, icon, is_public, banner, banner_color`, 3 flags); resources columns (`folder_id, resource_type, personal_copy_of, owner_id, annotations_data`); users columns (`profile_picture_url, profile_picture_updated_at`);
+`chat_sessions.title`; `chat_messages.sources`; `quiz_questions` source columns (`explanation, source_quote, source_name, source_page`); classroom columns (`subject, syllabus, icon, is_public, banner, banner_color`, 3 flags); resources columns (`folder_id, resource_type, personal_copy_of, owner_id, annotations_data`); users columns (`profile_picture_url, profile_picture_updated_at`);
 then ensure Supabase buckets `classroom-resources` and `profile-pictures` exist (created public). The bucket step is skipped when `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` are unset or placeholder.
 There is no separate SQL migration file: these startup blocks add the profile columns automatically.
 

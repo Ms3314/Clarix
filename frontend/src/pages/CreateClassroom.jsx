@@ -1,8 +1,17 @@
 import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, X, Users, Globe, Lock, Shuffle, Image, Palette, Layers, Upload, Search, Camera, Trash2 } from 'lucide-react'
+import { ArrowLeft, Plus, X, Globe, Lock, Shuffle, Search, Camera, Trash2 } from 'lucide-react'
 import api from '@/lib/api'
+import { refreshClassroomList } from '@/lib/queries'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Input, Textarea, Label } from '@/components/ui/input'
+import { OptionCard } from '@/components/ui/option-card'
+import { PageHeader } from '@/components/ui/page-header'
+import { Tabs } from '@/components/ui/tabs'
 
 const BANNER_COLORS = [
   { name: 'Red', value: '#ef4444' },
@@ -66,6 +75,15 @@ const BANNER_IMAGES = [
   { url: 'https://images.unsplash.com/photo-1475924156734-496f6cac6ec1?w=400&h=120&fit=crop', tags: ['nature', 'lake', 'mountains', 'minimal'] },
   { url: 'https://images.unsplash.com/photo-1586348943529-beaae6c28db9?w=400&h=120&fit=crop', tags: ['nature', 'green', 'forest', 'minimal'] },
 ]
+
+const COVER_TABS = [
+  { key: 'colors', label: 'Colours' },
+  { key: 'gradients', label: 'Gradients' },
+  { key: 'images', label: 'Images' },
+  { key: 'upload', label: 'Upload' },
+]
+
+const SWATCH = 'cursor-pointer rounded-lg border-2 border-transparent hover:border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 const generateCode = (prefix) => {
   const p = prefix.slice(0, 3).toUpperCase().padEnd(3, 'X')
@@ -194,6 +212,7 @@ export default () => {
         is_public: isPublic,
         teacher_emails: coTeachers,
       })
+      refreshClassroomList()
       toast.success('Classroom created!')
       navigate('/dashboard')
     } catch (err) {
@@ -203,417 +222,226 @@ export default () => {
     }
   }
 
+  const matchingImages = imageSearch
+    ? BANNER_IMAGES.filter((img) => img.tags.some((t) => t.includes(imageSearch.toLowerCase())))
+    : BANNER_IMAGES
+
   return (
-    <div className="min-h-screen bg-background select-none">
-      {/* Top bar */}
-      <div className="sticky top-0 z-10 bg-card border-b border-border">
-        <div className="max-w-4xl mx-auto flex items-center justify-between h-14 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate('/dashboard')}
-              className="p-2 -ml-2 text-muted-foreground hover:text-soft transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <h1 className="text-sm font-bold uppercase tracking-widest text-soft">
-              Create Classroom
-            </h1>
+    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+      <Button variant="ghost" size="sm" className="mb-3 -ml-3" onClick={() => navigate('/dashboard')}>
+        <ArrowLeft />
+        Dashboard
+      </Button>
+      <PageHeader title="Create classroom" />
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="relative h-48 overflow-hidden rounded-xl bg-muted sm:h-56">
+          {selectedBannerGradient ? (
+            <div className="h-full w-full" style={{ background: selectedBannerGradient }} />
+          ) : selectedBannerColor ? (
+            <div className="h-full w-full" style={{ backgroundColor: selectedBannerColor }} />
+          ) : bannerPreview || banner ? (
+            <img src={bannerPreview || banner} alt="Classroom banner" className="h-full w-full object-cover" />
+          ) : null}
+
+          <div className="absolute bottom-3 left-3 flex items-center gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setShowCoverPicker(true)}>
+              <Camera />
+              Change cover
+            </Button>
+            {(selectedBannerColor || selectedBannerGradient || banner || bannerFile) && (
+              <Button type="button" variant="secondary" size="sm" onClick={removeBanner}>
+                <Trash2 />
+                Remove
+              </Button>
+            )}
           </div>
         </div>
-      </div>
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
-        <form onSubmit={handleSubmit} className="space-y-8">
-          {/* Banner */}
-          <div className="relative rounded-xl overflow-hidden bg-border h-48 sm:h-56">
-            {selectedBannerGradient ? (
-              <div className="w-full h-full" style={{ background: selectedBannerGradient }} />
-            ) : selectedBannerColor ? (
-              <div className="w-full h-full" style={{ backgroundColor: selectedBannerColor }} />
-            ) : bannerPreview || banner ? (
-              <img
-                src={bannerPreview || banner}
-                alt="Classroom banner"
-                className="w-full h-full object-cover"
-              />
-            ) : null}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+        <Dialog open={showCoverPicker} onOpenChange={setShowCoverPicker}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Change cover</DialogTitle>
+              <DialogDescription>Pick a colour, gradient or image, or upload your own.</DialogDescription>
+            </DialogHeader>
+            <Tabs value={coverTab} onChange={setCoverTab} tabs={COVER_TABS} />
+            <div className="max-h-[300px] overflow-y-auto pt-4">
+              {coverTab === 'colors' && (
+                <div className="grid grid-cols-6 gap-2">
+                  {BANNER_COLORS.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      onClick={() => { handleColorSelect(c.value); setShowCoverPicker(false) }}
+                      aria-label={c.name}
+                      title={c.name}
+                      className={`${SWATCH} aspect-square w-full ${selectedBannerColor === c.value ? 'border-ink' : ''}`}
+                      style={{ backgroundColor: c.value }}
+                    />
+                  ))}
+                </div>
+              )}
 
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2">
-              {showCoverPicker && (
-                <>
-                  {/* Backdrop */}
-                  <div className="fixed inset-0 z-20" onClick={() => setShowCoverPicker(false)} />
-                  {/* Picker */}
-                  <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-30 w-[520px] max-w-[90vw] bg-card rounded-xl border border-border shadow-2xl overflow-hidden">
-                    {/* Tabs */}
-                    <div className="flex border-b border-border">
-                      {[
-                        { id: 'colors', icon: Palette, label: 'Colors' },
-                        { id: 'gradients', icon: Layers, label: 'Gradients' },
-                        { id: 'images', icon: Image, label: 'Images' },
-                        { id: 'upload', icon: Upload, label: 'Upload' },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setCoverTab(tab.id)}
-                          className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                            coverTab === tab.id
-                              ? 'text-foreground border-b-2 border-ink'
-                              : 'text-muted-foreground hover:text-soft'
-                          }`}
-                        >
-                          <tab.icon className="w-3.5 h-3.5" />
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
+              {coverTab === 'gradients' && (
+                <div className="grid grid-cols-3 gap-2">
+                  {BANNER_GRADIENTS.map((g) => (
+                    <button
+                      key={g.name}
+                      type="button"
+                      onClick={() => { handleGradientSelect(g.value); setShowCoverPicker(false) }}
+                      aria-label={g.name}
+                      title={g.name}
+                      className={`${SWATCH} h-14 w-full`}
+                      style={{ background: g.value }}
+                    />
+                  ))}
+                </div>
+              )}
 
-                    {/* Tab content */}
-                    <div className="p-3 max-h-[300px] overflow-y-auto">
-                      {/* Colors */}
-                      {coverTab === 'colors' && (
-                        <div className="grid grid-cols-6 gap-2">
-                          {BANNER_COLORS.map((c) => (
-                            <button
-                              key={c.value}
-                              type="button"
-                              onClick={() => { handleColorSelect(c.value); setShowCoverPicker(false) }}
-                              title={c.name}
-                              className={`w-full aspect-square rounded-lg border-2 transition-all cursor-pointer hover:scale-110 ${
-                                selectedBannerColor === c.value
-                                  ? 'border-ink scale-110 ring-2 ring-zinc-900/20'
-                                  : 'border-transparent hover:border-input'
-                              }`}
-                              style={{ backgroundColor: c.value }}
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Gradients */}
-                      {coverTab === 'gradients' && (
-                        <div className="grid grid-cols-3 gap-2">
-                          {BANNER_GRADIENTS.map((g) => (
-                            <button
-                              key={g.name}
-                              type="button"
-                              onClick={() => { handleGradientSelect(g.value); setShowCoverPicker(false) }}
-                              title={g.name}
-                              className="w-full h-14 rounded-lg border-2 border-transparent transition-all cursor-pointer hover:scale-105 hover:border-input"
-                              style={{ background: g.value }}
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Images */}
-                      {coverTab === 'images' && (
-                        <div className="space-y-3">
-                          <div className="relative">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                            <input
-                              type="text"
-                              value={imageSearch}
-                              onChange={(e) => setImageSearch(e.target.value)}
-                              placeholder="Search images..."
-                              className="w-full pl-8 pr-3 py-2 text-xs border border-input rounded-lg bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-ink"
-                            />
-                          </div>
-                          <div className="grid grid-cols-3 gap-2">
-                            {(imageSearch
-                              ? BANNER_IMAGES.filter((img) =>
-                                  img.tags.some((t) => t.includes(imageSearch.toLowerCase()))
-                                )
-                              : BANNER_IMAGES
-                            ).map((img, i) => (
-                              <button
-                                key={i}
-                                type="button"
-                                onClick={() => { handleImageSelect(img.url); setShowCoverPicker(false) }}
-                                className="w-full aspect-[3/1] rounded-lg overflow-hidden border-2 border-transparent transition-all cursor-pointer hover:scale-105 hover:border-input"
-                              >
-                                <img src={img.url} alt="" className="w-full h-full object-cover" />
-                              </button>
-                            ))}
-                          </div>
-                          {imageSearch && BANNER_IMAGES.filter((img) =>
-                            img.tags.some((t) => t.includes(imageSearch.toLowerCase()))
-                          ).length === 0 && (
-                            <p className="text-xs text-muted-foreground text-center py-4">No images found. Try a different search.</p>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Upload */}
-                      {coverTab === 'upload' && (
-                        <div className="flex flex-col items-center gap-3 py-6">
-                          <div className="p-4 rounded-full bg-muted">
-                            <Camera className="w-6 h-6 text-muted-foreground" />
-                          </div>
-                          <p className="text-xs text-muted-foreground">Upload an image from your device</p>
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => { handleBannerSelect(e); setShowCoverPicker(false) }}
-                            className="hidden"
-                            id="cover-upload"
-                          />
-                          <label
-                            htmlFor="cover-upload"
-                            className="px-4 py-2 text-xs font-semibold rounded-lg bg-ink text-white hover:bg-ink transition-colors cursor-pointer"
-                          >
-                            Choose File
-                          </label>
-                        </div>
-                      )}
-                    </div>
+              {coverTab === 'images' && (
+                <div className="space-y-3">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input value={imageSearch} onChange={(e) => setImageSearch(e.target.value)} placeholder="Search images…" aria-label="Search images" className="pl-9" />
                   </div>
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setShowCoverPicker((p) => !p)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-card/90 rounded-lg hover:bg-card transition-colors text-soft cursor-pointer"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                Change Cover
-              </button>
-
-              {(selectedBannerColor || selectedBannerGradient || banner || bannerFile) && (
-                <button
-                  type="button"
-                  onClick={removeBanner}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-card/90 rounded-lg hover:bg-card transition-colors text-soft cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Remove
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Main form card */}
-          <div className="bg-card rounded-xl border border-border shadow-sm">
-            <div className="p-6 sm:p-8 space-y-6">
-              {/* Class Name */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Class name <span className="text-red-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value)
-                    if (e.target.value.length > 2) {
-                      setInviteCode(generateCode(e.target.value))
-                    }
-                  }}
-                  placeholder="e.g. Mathematics 101"
-                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                  required
-                  autoFocus
-                />
-              </div>
-
-              {/* Subject */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Subject
-                </label>
-                <input
-                  type="text"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. Mathematics, Science, History"
-                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Description
-                </label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Add a description for your classroom..."
-                  rows={3}
-                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
-                />
-              </div>
-
-              {/* Syllabus */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Syllabus
-                </label>
-                <textarea
-                  value={syllabus}
-                  onChange={(e) => setSyllabus(e.target.value)}
-                  placeholder={'One chapter or topic per line, e.g.\nScheduling: Introduction\nPaging: Faster Translations (TLBs)'}
-                  rows={5}
-                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
-                />
-                <p className="text-xs text-muted-foreground mt-1.5">
-                  The AI tutor declines questions outside this list. If it is empty, the tutor goes by the class name, subject and description.
-                </p>
-              </div>
-
-              {/* Co-teachers */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Co-teachers
-                </label>
-                <p className="text-xs text-muted-foreground mb-3">
-                  Add other teachers by email to co-teach this class.
-                </p>
-                {coTeachers.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    {coTeachers.map((email) => (
-                      <span
-                        key={email}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary/10 text-brand border border-primary/20"
+                  <div className="grid grid-cols-3 gap-2">
+                    {matchingImages.map((img) => (
+                      <button
+                        key={img.url}
+                        type="button"
+                        onClick={() => { handleImageSelect(img.url); setShowCoverPicker(false) }}
+                        aria-label={`Cover image: ${img.tags.join(', ')}`}
+                        className={`${SWATCH} aspect-[3/1] w-full overflow-hidden`}
                       >
-                        <Users className="w-3 h-3" />
-                        {email}
-                        <button
-                          type="button"
-                          onClick={() => removeCoTeacher(email)}
-                          className="ml-0.5 text-brand/60 hover:text-brand cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
+                        <img src={img.url} alt="" className="h-full w-full object-cover" />
+                      </button>
                     ))}
                   </div>
-                )}
-                <div className="flex gap-2">
-                  <input
-                    type="email"
-                    value={teacherEmail}
-                    onChange={(e) => setTeacherEmail(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        addCoTeacher()
-                      }
-                    }}
-                    placeholder="teacher@example.com"
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-input text-sm bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={addCoTeacher}
-                    className="px-4 py-2.5 rounded-xl border border-input text-sm font-medium text-soft hover:bg-surface transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Add
-                  </button>
+                  {matchingImages.length === 0 && (
+                    <p className="py-4 text-center text-xs text-muted-foreground">No images found. Try a different search.</p>
+                  )}
                 </div>
-              </div>
+              )}
 
-              {/* Visibility */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-3">
-                  Visibility
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setIsPublic(true)}
-                    className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                      isPublic
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                        : 'border-input bg-card hover:border-input'
-                    }`}
-                  >
-                    <div className={`p-2 rounded-lg ${isPublic ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
-                      <Globe className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className={`text-sm font-semibold ${isPublic ? 'text-brand' : 'text-soft'}`}>
-                        Public
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Anyone with the code can join
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsPublic(false)}
-                    className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                      !isPublic
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                        : 'border-input bg-card hover:border-input'
-                    }`}
-                  >
-                    <div className={`p-2 rounded-lg ${!isPublic ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
-                      <Lock className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className={`text-sm font-semibold ${!isPublic ? 'text-brand' : 'text-soft'}`}>
-                        Private
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Only invited students can join
-                      </p>
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Invite Code */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Invite Code
-                </label>
-                <div className="flex gap-2">
+              {coverTab === 'upload' && (
+                <div className="flex flex-col items-center gap-3 py-6">
+                  <p className="text-sm text-muted-foreground">Upload an image from your device</p>
                   <input
-                    type="text"
-                    value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-input text-sm font-bold uppercase tracking-wider bg-surface text-brand focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                    required
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => { handleBannerSelect(e); setShowCoverPicker(false) }}
+                    className="hidden"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setInviteCode(generateCode(name || 'CLX'))}
-                    className="px-3 py-2.5 rounded-xl border border-input text-muted-foreground hover:bg-surface transition-colors cursor-pointer"
-                    title="Randomize"
-                  >
-                    <Shuffle className="w-4 h-4" />
-                  </button>
+                  <Button type="button" size="sm" onClick={() => fileInputRef.current?.click()}>Choose file</Button>
                 </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Card className="space-y-5 p-6">
+          <div>
+            <Label htmlFor="class-name">Class name</Label>
+            <Input
+              id="class-name"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                if (e.target.value.length > 2) {
+                  setInviteCode(generateCode(e.target.value))
+                }
+              }}
+              placeholder="e.g. Mathematics 101"
+              required
+              autoFocus
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="class-subject">Subject</Label>
+            <Input id="class-subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Mathematics, Science, History" />
+          </div>
+
+          <div>
+            <Label htmlFor="class-description">Description</Label>
+            <Textarea id="class-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Add a description for your classroom…" rows={3} />
+          </div>
+
+          <div>
+            <Label htmlFor="class-syllabus">Syllabus</Label>
+            <Textarea
+              id="class-syllabus"
+              value={syllabus}
+              onChange={(e) => setSyllabus(e.target.value)}
+              placeholder={'One chapter or topic per line, e.g.\nScheduling: Introduction\nPaging: Faster Translations (TLBs)'}
+              rows={5}
+            />
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              The AI tutor declines questions outside this list. If it is empty, the tutor goes by the class name, subject and description.
+            </p>
+          </div>
+
+          <div>
+            <Label htmlFor="co-teacher" className="mb-1">Co-teachers</Label>
+            <p className="mb-2 text-xs text-muted-foreground">Add other teachers by email to co-teach this class.</p>
+            {coTeachers.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {coTeachers.map((email) => (
+                  <Badge key={email}>
+                    {email}
+                    <button type="button" aria-label={`Remove ${email}`} onClick={() => removeCoTeacher(email)} className="cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                ))}
               </div>
+            )}
+            <div className="flex gap-2">
+              <Input
+                id="co-teacher"
+                type="email"
+                value={teacherEmail}
+                onChange={(e) => setTeacherEmail(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addCoTeacher()
+                  }
+                }}
+                placeholder="teacher@example.com"
+              />
+              <Button type="button" variant="outline" onClick={addCoTeacher}>
+                <Plus />
+                Add
+              </Button>
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pb-8">
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="px-6 py-2.5 text-sm font-semibold rounded-xl border border-input text-soft hover:bg-surface transition-all cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving || !name.trim()}
-              className="px-8 py-2.5 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-[#3d6b4c] disabled:bg-border disabled:text-muted-foreground transition-all cursor-pointer"
-            >
-              {saving ? 'Creating...' : 'Create Classroom'}
-            </button>
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-soft">Visibility</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <OptionCard icon={Globe} title="Public" description="Anyone with the code can join" selected={isPublic} onClick={() => setIsPublic(true)} />
+              <OptionCard icon={Lock} title="Private" description="Only invited students can join" selected={!isPublic} onClick={() => setIsPublic(false)} />
+            </div>
           </div>
-        </form>
-      </div>
+
+          <div>
+            <Label htmlFor="invite-code">Invite code</Label>
+            <div className="flex gap-2">
+              <Input id="invite-code" value={inviteCode} onChange={(e) => setInviteCode(e.target.value.toUpperCase())} className="font-semibold uppercase tracking-widest" required />
+              <Button type="button" variant="outline" size="icon" className="size-10 shrink-0" aria-label="New random code" onClick={() => setInviteCode(generateCode(name || 'CLX'))}>
+                <Shuffle />
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <div className="flex justify-end gap-2 pb-8">
+          <Button type="button" variant="outline" onClick={() => navigate('/dashboard')}>Cancel</Button>
+          <Button type="submit" disabled={saving || !name.trim()}>{saving ? 'Creating…' : 'Create classroom'}</Button>
+        </div>
+      </form>
     </div>
   )
 }

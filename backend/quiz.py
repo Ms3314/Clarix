@@ -1,14 +1,15 @@
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import Annotated, List
+from typing import List
 from backend.auth import get_current_teacher, get_current_student, get_current_user
 from backend.models import Users, Classroom, Quiz, QuizQuestion, QuizAttempt, Enrollment
-from backend.Database import SessionLocal, get_db
+from backend.Database import get_db
 from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Literal, Optional
 import json
+from backend.limits import consume_quiz, refund_quiz
 from backend.quiz_ai import generate_questions, retrieve_exam_hints, retrieve_notes
 
 router = APIRouter(
@@ -16,7 +17,10 @@ router = APIRouter(
     tags=["quizzes"]
 )
 
-db_dependency = Annotated[Session, Depends(SessionLocal)]
+
+def _ordered_questions(db: Session, quiz_id: uuid.UUID):
+    """Stored answers are positional, so grading and review must use the same order."""
+    return db.query(QuizQuestion).filter(QuizQuestion.quiz_id == quiz_id).order_by(QuizQuestion.order).all()
 
 class QuestionCreate(BaseModel):
     question: str
@@ -124,6 +128,19 @@ async def list_quizzes(
 
     quizzes = db.query(Quiz).filter(Quiz.classroom_id == classroom_id).all()
 
+    # Teachers get how many attempted each quiz; students get their own score (None if not attempted).
+    attempts = db.query(QuizAttempt.quiz_id, QuizAttempt.student_id, QuizAttempt.score).filter(
+        QuizAttempt.quiz_id.in_([q.id for q in quizzes])
+    ).all() if quizzes else []
+    if user.role == "teacher":
+        counts = {}
+        for a in attempts:
+            counts[a.quiz_id] = counts.get(a.quiz_id, 0) + 1
+        extra = lambda quiz_id: {"attempt_count": counts.get(quiz_id, 0)}
+    else:
+        mine = {a.quiz_id: a.score for a in attempts if a.student_id == user.id}
+        extra = lambda quiz_id: {"my_score": mine.get(quiz_id)}
+
     return {
         "quizzes": [
             {
@@ -132,7 +149,8 @@ async def list_quizzes(
                 "description": q.description,
                 "is_ai_generated": q.is_ai_generated,
                 "created_at": q.created_at,
-                "question_count": len(q.questions)
+                "question_count": len(q.questions),
+                **extra(q.id),
             } for q in quizzes
         ]
     }
@@ -164,22 +182,28 @@ async def get_quiz(
         if not enrollment:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
+    is_teacher = user.role == "teacher"
+    attempt = None if is_teacher else db.query(QuizAttempt).filter(
+        QuizAttempt.quiz_id == quiz_id, QuizAttempt.student_id == user.id
+    ).first()
+    # The key, explanation and source quote would give the answers away before submitting.
+    reveal = is_teacher or attempt is not None
+
     questions = []
-    for q in quiz.questions:
-        is_teacher = user.role == "teacher"
+    for q in _ordered_questions(db, quiz_id):
         questions.append({
             "id": q.id,
             "question": q.question,
             "options": json.loads(q.options),
-            "correct_answer": q.correct_answer if is_teacher else None,
+            "correct_answer": q.correct_answer if reveal else None,
             "order": q.order,
-            "explanation": q.explanation if is_teacher else None,
-            "source_quote": q.source_quote if is_teacher else None,
-            "source_name": q.source_name if is_teacher else None,
-            "source_page": q.source_page if is_teacher else None,
+            "explanation": q.explanation if reveal else None,
+            "source_quote": q.source_quote if reveal else None,
+            "source_name": q.source_name if reveal else None,
+            "source_page": q.source_page if reveal else None,
         })
 
-    return {
+    response = {
         "id": quiz.id,
         "title": quiz.title,
         "description": quiz.description,
@@ -187,6 +211,17 @@ async def get_quiz(
         "created_at": quiz.created_at,
         "questions": questions
     }
+    if is_teacher:
+        response["attempt_count"] = db.query(QuizAttempt).filter(QuizAttempt.quiz_id == quiz_id).count()
+    else:
+        response["my_attempt"] = None if attempt is None else {
+            "score": attempt.score,
+            "correct_answers": round((attempt.score or 0) * attempt.total_questions / 100),
+            "total_questions": attempt.total_questions,
+            "answers": json.loads(attempt.answers or "[]"),
+            "attempted_at": attempt.attempted_at,
+        }
+    return response
 
 @router.post("/{classroom_id}/quizzes/{quiz_id}/attempt")
 async def attempt_quiz(
@@ -216,7 +251,7 @@ async def attempt_quiz(
     if existing_attempt:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,detail="You have already attempted this quiz")
 
-    questions = db.query(QuizQuestion).filter(QuizQuestion.quiz_id == quiz_id).order_by(QuizQuestion.order).all()
+    questions = _ordered_questions(db, quiz_id)
     total_questions = len(questions)
     correct_answers = 0
 
@@ -257,7 +292,10 @@ async def get_quiz_attempts(
     if not classroom:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classroom not found")
 
-    attempts = db.query(QuizAttempt).filter(QuizAttempt.quiz_id == quiz_id).all()
+    if not db.query(Quiz).filter(Quiz.id == quiz_id, Quiz.classroom_id == classroom_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found")
+
+    attempts = db.query(QuizAttempt).filter(QuizAttempt.quiz_id == quiz_id).order_by(QuizAttempt.score.desc()).all()
 
     return {
         "attempts": [
@@ -322,8 +360,10 @@ async def generate_ai_quiz(
             detail="Classroom not found"
         )
 
+    consume_quiz(db, teacher)
     docs = retrieve_notes(data.topic, classroom_id, data.num_questions, data.include_past_papers)
     if not docs:
+        refund_quiz(db, teacher)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="No indexed notes found for this classroom. Upload notes, or wait for them to be indexed, then try again."
@@ -412,6 +452,13 @@ async def update_quiz(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Quiz not found"
+        )
+
+    # Replacing questions would leave stored (positional) answers pointing at the wrong ones.
+    if quiz_data.questions is not None and db.query(QuizAttempt).filter(QuizAttempt.quiz_id == quiz_id).first():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Students have attempted this quiz, so its questions can no longer be changed."
         )
 
     # Update title

@@ -4,14 +4,13 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
-from backend import models
+from backend import emails, models
 from starlette import status as starlette_status
 from backend.Database import SessionLocal
 from backend.models import Users
 import bcrypt
 import hashlib
 import os
-import httpx
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 from jose import jwt, JWTError
 from fastapi import Request, Response
@@ -217,59 +216,16 @@ def create_reset_token(user: Users) -> str:
     return jwt.encode(claims, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def _send_via_smtp(to_email: str, subject: str, body: str) -> None:
-    """Plain SMTP, e.g. a Gmail account with an app password: no domain needed."""
-    import smtplib
-    from email.message import EmailMessage
-
-    user = os.getenv("SMTP_USER")
-    message = EmailMessage()
-    message["From"] = os.getenv("EMAIL_FROM") or f"Clarix <{user}>"
-    message["To"] = to_email
-    message["Subject"] = subject
-    message.set_content(body)
-    with smtplib.SMTP(os.getenv("SMTP_HOST", "smtp.gmail.com"), int(os.getenv("SMTP_PORT", "587")), timeout=15) as server:
-        server.starttls()
-        server.login(user, os.getenv("SMTP_PASSWORD", ""))
-        server.send_message(message)
-
-
 def _send_reset_email(to_email: str, link: str) -> None:
-    if os.getenv("SMTP_USER"):
-        try:
-            _send_via_smtp(
-                to_email,
-                "Reset your Clarix password",
-                f"Use this link to choose a new password. It works for {RESET_TOKEN_MINUTES} minutes and once only.\n\n{link}\n\nIf you did not ask for this, ignore this email.",
-            )
-        except Exception as e:
-            print(f"[Auth] Could not send password reset email over SMTP: {e}")
-        return
-    api_key = os.getenv("RESEND_API_KEY")
-    if not api_key:
-        # Local development only: show the link in the server console. Never on Vercel.
-        if not os.getenv("VERCEL"):
-            print(f"[Auth] Password reset link for {to_email}: {link}")
-        else:
-            print("[Auth] RESEND_API_KEY is not set; password reset email not sent")
-        return
-    try:
-        response = httpx.post(
-            "https://api.resend.com/emails",
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={
-                "from": os.getenv("EMAIL_FROM", "Clarix <onboarding@resend.dev>"),
-                "to": [to_email],
-                "subject": "Reset your Clarix password",
-                "text": f"Use this link to choose a new password. It works for {RESET_TOKEN_MINUTES} minutes and once only.\n\n{link}\n\nIf you did not ask for this, ignore this email.",
-            },
-            timeout=15.0,
-        )
-        if response.status_code >= 400:
-            # Resend explains the problem in the body, e.g. testing senders may only mail the account owner.
-            print(f"[Auth] Resend refused the password reset email ({response.status_code}): {response.text}")
-    except Exception as e:
-        print(f"[Auth] Could not send password reset email: {e}")
+    text, html = emails.render(
+        heading="Reset your password",
+        intro="Someone asked to reset the password for your Clarix account. Choose a new one with the button below.",
+        button="Choose a new password",
+        link=link,
+        note=f"This link works for {RESET_TOKEN_MINUTES} minutes and once only.",
+        footer="If you did not ask for this, ignore this email. Your password stays the same.",
+    )
+    emails.send(to_email, "Reset your Clarix password", text, html, what="password reset email", link=link)
 
 
 @router.post("/forgot-password")

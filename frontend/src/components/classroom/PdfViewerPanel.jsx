@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { PDFViewer } from '@embedpdf/react-pdf-viewer'
 import { X, FileText, Loader2 } from 'lucide-react'
 import api from '@/lib/api'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 
 export default function PdfViewerPanel({ resource, user, classroomId, onClose }) {
   const viewerRef = useRef(null)
@@ -86,30 +88,24 @@ export default function PdfViewerPanel({ resource, user, classroomId, onClose })
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/30 z-40" onClick={onClose} />
-      <div className="fixed top-0 right-0 h-full w-[80vw] bg-card z-50 shadow-2xl flex flex-col">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
-            <span className="text-sm font-semibold text-soft truncate">
-              {resource.filename}
-            </span>
+      <div className="fixed inset-0 z-40 bg-black/60" onClick={onClose} />
+      <div className="fixed right-0 top-0 z-50 flex h-full w-full flex-col bg-card shadow-xl sm:w-[80vw]">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <FileText className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate text-sm font-semibold text-foreground">{resource.filename}</span>
             {saving ? (
-              <span className="text-2xs font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0 flex items-center gap-1">
-                <Loader2 className="w-2.5 h-2.5 animate-spin" />
+              <Badge variant="secondary" className="shrink-0">
+                <Loader2 className="size-3 animate-spin" />
                 Saving
-              </span>
+              </Badge>
             ) : lastSavedAt ? (
-              <span className="text-2xs font-medium px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 shrink-0">
-                Saved
-              </span>
+              <Badge variant="success" className="shrink-0">Saved</Badge>
             ) : null}
           </div>
-          <div className="flex items-center gap-3">
-            <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-soft cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
+            <X />
+          </Button>
         </div>
         <div className="flex-1 min-h-0">
           <PDFViewer

@@ -1,34 +1,11 @@
-import { useState, useMemo, useCallback } from 'react'
-import { Document, Thumbnail, pdfjs } from 'react-pdf'
-import { Trash2, Plus, X, Upload } from 'lucide-react'
-
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
-
-function FolderIcon({ size = 80 }) {
-  const w = size
-  const h = Math.round(size * 0.75)
-  return (
-    <svg width={w} height={h} viewBox="0 0 72 54" fill="none">
-      <path d="M4 8C4 5.79 5.79 4 8 4H28L34 12H64C66.21 12 68 13.79 68 16V48C68 50.21 66.21 52 64 52H8C5.79 52 4 50.21 4 48V8Z" fill="#4A90D9" />
-      <path d="M4 18H68V48C68 50.21 66.21 52 64 52H8C5.79 52 4 50.21 4 48V18Z" fill="#3A7BC8" />
-      <path d="M4 18H68V23H4V18Z" fill="#5BA0E8" opacity="0.5" />
-    </svg>
-  )
-}
-
-function PdfThumb({ fileUrl, size = 80 }) {
-  const w = Math.round(size * 0.72)
-  const h = size
-  return (
-    <div
-      style={{ width: w, height: h, overflow: 'hidden', borderRadius: 4, border: '0.5px solid #E5E5E5', background: '#fff' }}
-    >
-      <Document file={fileUrl} loading={null} error={null}>
-        <Thumbnail pageNumber={1} width={w} />
-      </Document>
-    </div>
-  )
-}
+import { useState, useMemo, useCallback, useRef } from 'react'
+import PdfThumb from '@/components/PdfThumb'
+import { Trash2, Plus, X, Upload, Folder, FolderOpen } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Input } from '@/components/ui/input'
+import { plural } from '@/lib/format'
 
 export default function ResourceBrowser({
   folders,
@@ -44,6 +21,7 @@ export default function ResourceBrowser({
   onUploadFiles,
   uploadActive,
 }) {
+  const fileInput = useRef(null)
   const [showInput, setShowInput] = useState(false)
   const [inputName, setInputName] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -134,59 +112,57 @@ export default function ResourceBrowser({
   return (
     <div className="flex-1 min-w-0">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
-        <button onClick={() => { onSelectFolder(null); setSelectedId(null) }} className="hover:text-soft cursor-pointer font-medium">
-          All Files
-        </button>
+      <div className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
+        <Button variant="ghost" size="sm" onClick={() => { onSelectFolder(null); setSelectedId(null) }}>
+          All resources
+        </Button>
         {navPath.map((f, i) => (
-          <span key={f.id} className="flex items-center gap-1.5">
+          <span key={f.id} className="flex items-center gap-1">
             <span className="text-subtle">›</span>
             {i < navPath.length - 1 ? (
-              <button onClick={() => { onSelectFolder(f.id); setSelectedId(null) }} className="hover:text-soft cursor-pointer">
+              <Button variant="ghost" size="sm" onClick={() => { onSelectFolder(f.id); setSelectedId(null) }}>
                 {f.name}
-              </button>
+              </Button>
             ) : (
-              <span className="text-soft font-semibold">{f.name}</span>
+              <span className="px-3 font-medium text-foreground">{f.name}</span>
             )}
           </span>
         ))}
-        <span className="ml-auto text-2xs text-muted-foreground">
-          {items.length} item{items.length !== 1 ? 's' : ''}
-        </span>
+        <span className="ml-auto">{plural(items.length, 'item')}</span>
       </div>
 
       {/* Actions bar */}
       {isTeacher && (
-        <div className="flex items-center gap-2 mb-2">
+        <div className="mb-3 flex items-center gap-2">
           {showInput ? (
             <div className="flex items-center gap-2">
-              <input
-                type="text"
+              <Input
                 value={inputName}
                 onChange={(e) => setInputName(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleCreate(); if (e.key === 'Escape') { setShowInput(false); setInputName('') } }}
-                className="px-3 py-1.5 rounded-lg border text-xs focus:outline-none bg-card border-input w-40"
+                className="h-8 w-48 text-xs"
                 placeholder="Folder name"
+                aria-label="Folder name"
                 autoFocus
               />
-              <button onClick={handleCreate} className="p-1.5 text-xs font-bold text-white bg-primary rounded-lg hover:bg-[#32533c] cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
-              <button onClick={() => { setShowInput(false); setInputName('') }} className="p-1.5 text-xs font-bold text-muted-foreground bg-card border rounded-lg hover:bg-surface cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+              <Button size="icon-sm" aria-label="Create folder" onClick={handleCreate}><Plus /></Button>
+              <Button size="icon-sm" variant="outline" aria-label="Cancel" onClick={() => { setShowInput(false); setInputName('') }}><X /></Button>
             </div>
           ) : (
             <>
-              <button onClick={() => setShowInput(true)} className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-lg border border-input bg-card hover:bg-surface cursor-pointer">
-                <Plus className="w-3.5 h-3.5" />
-                New Folder
-              </button>
-              <label className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-lg text-white cursor-pointer bg-primary hover:bg-[#32533c]">
-                <Upload className="w-3.5 h-3.5" />
-                {uploadActive ? 'Uploading...' : '+ Resources'}
-                <input type="file" accept=".pdf" multiple className="hidden" onChange={onUploadFiles} disabled={uploadActive} />
-              </label>
+              <Button variant="outline" size="sm" onClick={() => setShowInput(true)}>
+                <Plus />
+                New folder
+              </Button>
+              <Button size="sm" disabled={uploadActive} onClick={() => fileInput.current?.click()}>
+                <Upload />
+                {uploadActive ? 'Uploading…' : 'Add resources'}
+              </Button>
+              <input ref={fileInput} type="file" accept=".pdf" multiple className="hidden" onChange={onUploadFiles} />
             </>
           )}
           {!selectedFolderId && dragSourceId && (
-            <span className="text-2xs text-muted-foreground ml-2">Drop on a folder to move</span>
+            <span className="ml-2 text-xs text-muted-foreground">Drop on a folder to move</span>
           )}
         </div>
       )}
@@ -204,82 +180,65 @@ export default function ResourceBrowser({
 
       {/* Grid */}
       {items.length === 0 ? (
-        <div className="border-2 border-dashed border-border rounded-xl p-12 text-center">
-          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-surface flex items-center justify-center">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D4D4D4" strokeWidth="1.5"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
-          </div>
-          <p className="text-sm font-medium text-muted-foreground mb-1">
-            {selectedFolderId ? 'This folder is empty' : 'No resources yet'}
-          </p>
-          {isTeacher && <p className="text-xs text-subtle">Upload PDFs using the button above</p>}
-        </div>
+        <EmptyState
+          icon={FolderOpen}
+          title={selectedFolderId ? 'This folder is empty' : 'No resources yet'}
+          description={isTeacher ? 'Upload PDFs using the button above.' : undefined}
+          className="rounded-xl border border-dashed border-border"
+        />
       ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
           {items.map((item) => {
             const isDragOver = dragOverId === item.id && item._type === 'folder'
+            const selected = selectedId === item.id
             return (
               <div
                 key={`${item._type}-${item.id}`}
+                tabIndex={0}
                 onClick={() => handleClick(item)}
                 onDoubleClick={() => handleDoubleClick(item)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) handleDoubleClick(item) }}
                 draggable={isTeacher && item._type === 'file'}
                 onDragStart={item._type === 'file' ? (e) => handleDragStart(e, item.id) : undefined}
                 onDragOver={item._type === 'folder' ? handleDragOver : undefined}
                 onDragEnter={item._type === 'folder' ? () => handleDragEnter(item.id) : undefined}
                 onDragLeave={item._type === 'folder' ? handleDragLeave : undefined}
                 onDrop={item._type === 'folder' ? (e) => handleDropOnFolder(e, item.id) : undefined}
-                className={`group relative flex flex-col items-center gap-1 p-2 rounded-lg cursor-pointer select-none transition-all duration-100
-                  ${isDragOver ? 'bg-primary/10 ring-2 ring-primary/40' : ''}
-                `}
-                style={{
-                  background: selectedId === item.id ? 'rgba(74,144,217,0.08)' : isDragOver ? undefined : 'transparent',
-                  outline: selectedId === item.id ? '1.5px solid rgba(74,144,217,0.4)' : '1.5px solid transparent',
-                }}
-                onMouseEnter={(e) => {
-                  if (selectedId !== item.id && !isDragOver) e.currentTarget.style.background = 'rgba(0,0,0,0.03)'
-                }}
-                onMouseLeave={(e) => {
-                  if (selectedId !== item.id && !isDragOver) e.currentTarget.style.background = 'transparent'
-                }}
+                className={`group relative flex cursor-pointer select-none flex-col items-center gap-1.5 rounded-xl border p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isDragOver ? 'border-primary bg-primary/10' : selected ? 'border-primary bg-primary/10' : 'border-transparent hover:bg-muted'
+                }`}
               >
-                {/* Thumbnail */}
-                <div className="flex items-center justify-center" style={{ height: 140 }}>
+                <div className="flex h-[140px] items-center justify-center">
                   {item._type === 'folder' ? (
-                    <FolderIcon size={140} />
+                    <Folder className="size-24 fill-primary/20 text-brand" strokeWidth={1} />
                   ) : (
                     <PdfThumb fileUrl={item.file_url} size={140} />
                   )}
                 </div>
 
-                {/* Name */}
-                <span className="text-xs text-soft text-center leading-tight line-clamp-2 max-w-[130px]">
-                  {item._name}
-                </span>
+                <span className="line-clamp-2 max-w-[130px] text-center text-xs leading-tight text-soft">{item._name}</span>
 
-                {/* Badges */}
                 {item._type === 'file' && (
-                  <div className="flex items-center gap-1 flex-wrap justify-center">
+                  <div className="flex flex-wrap items-center justify-center gap-1">
                     {item.resource_type && (
-                      <span className={`text-2xs font-semibold px-1 py-0.5 rounded ${item.resource_type === 'pyq' ? 'bg-amber-100 text-amber-700' : item.resource_type === 'notes' ? 'bg-blue-100 text-blue-700' : 'bg-muted text-muted-foreground'}`}>
-                        {item.resource_type === 'pyq' ? 'PYQ' : item.resource_type === 'notes' ? 'Notes' : 'Other'}
-                      </span>
+                      <Badge variant="secondary">
+                        {item.resource_type === 'pyq' ? 'Past paper' : item.resource_type === 'notes' ? 'Notes' : 'Other'}
+                      </Badge>
                     )}
-                    {item.indexed && (
-                      <span className="text-2xs font-semibold px-1 py-0.5 rounded bg-emerald-100 text-emerald-700">
-                        AI Ready
-                      </span>
-                    )}
+                    {item.indexed && <Badge variant="success">AI ready</Badge>}
                   </div>
                 )}
 
-                {/* Delete */}
                 {isTeacher && (
-                  <button
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={`Delete ${item._name}`}
+                    className="absolute right-1 top-1 opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
                     onClick={(e) => { e.stopPropagation(); setSelectedId(null); item._type === 'folder' ? onDeleteFolder(item.id) : onDeleteResource(item.id) }}
-                    className="absolute top-1 right-1 p-1 bg-card/80 backdrop-blur-sm rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all cursor-pointer shadow-sm"
                   >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
+                    <Trash2 />
+                  </Button>
                 )}
               </div>
             )

@@ -4,6 +4,11 @@ import {
   BookOpen, HelpCircle, Megaphone,
 } from 'lucide-react'
 import api from '@/lib/api'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input, Textarea, Label } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { OptionCard } from '@/components/ui/option-card'
 import { toast } from 'sonner'
 
 const BANNERS = [
@@ -22,7 +27,7 @@ const ICONS = [
 ]
 
 const FEATURES = [
-  { key: 'resources_enabled', label: 'Resources', desc: 'Allow file uploads and document management', icon: BookOpen },
+  { key: 'resources_enabled', label: 'Resources', desc: 'Let students read the class resources', icon: BookOpen },
   { key: 'quizzes_enabled', label: 'Quizzes', desc: 'Enable quiz creation and attempts', icon: HelpCircle },
   { key: 'announcements_enabled', label: 'Announcements', desc: 'Post and view class announcements', icon: Megaphone },
 ]
@@ -132,236 +137,95 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
   }
 
   return (
-    <div className="space-y-8 animate-fade-in max-w-4xl">
-      {/* Banner */}
-      <div className="relative rounded-xl overflow-hidden bg-border h-40 sm:h-48">
+    <div className="max-w-4xl space-y-6 animate-fade-in">
+      <div className="relative h-40 overflow-hidden rounded-xl bg-muted sm:h-48">
         {(bannerPreview || banner) && (
-          <img
-            src={bannerPreview || banner}
-            alt="Classroom banner"
-            className="w-full h-full object-cover"
-          />
+          <img src={bannerPreview || banner} alt="Classroom banner" className="h-full w-full object-cover" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
         <div className="absolute bottom-3 left-3 flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleBannerSelect}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-card/90 rounded-lg hover:bg-card transition-colors text-soft cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5" />
+          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleBannerSelect} className="hidden" />
+          <Button type="button" variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
+            <Upload />
             {bannerFile ? 'Change' : 'Upload'}
-          </button>
-          <button
-            type="button"
-            onClick={randomBanner}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-card/90 rounded-lg hover:bg-card transition-colors text-soft cursor-pointer"
-          >
-            <Shuffle className="w-3.5 h-3.5" />
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={randomBanner}>
+            <Shuffle />
             Random
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Main Details */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-card rounded-xl border border-border shadow-sm">
-            <div className="px-6 py-4 border-b border-border">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-soft">Class Details</h3>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <Card className="space-y-5 p-6">
+            <h2 className="text-xl font-semibold text-foreground">Class details</h2>
+            <div>
+              <Label htmlFor="class-name">Class name</Label>
+              <Input id="class-name" value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
-            <div className="p-6 space-y-5">
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Class name <span className="text-red-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Subject
-                </label>
-                <input
-                  type="text"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. Mathematics, Science, History"
-                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Description
-                </label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  rows={3}
-                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">
-                  Syllabus
-                </label>
-                <textarea
-                  value={syllabus}
-                  onChange={(e) => setSyllabus(e.target.value)}
-                  rows={6}
-                  placeholder={'One chapter or topic per line, e.g.\nScheduling: Introduction\nPaging: Faster Translations (TLBs)'}
-                  className="w-full px-4 py-3 rounded-xl border border-input text-sm bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
-                />
-                <p className="text-xs text-muted-foreground mt-1.5">
-                  The AI tutor declines questions outside this list. If it is empty, the tutor goes by the class name, subject and description.
-                </p>
-              </div>
+            <div>
+              <Label htmlFor="class-subject">Subject</Label>
+              <Input id="class-subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Mathematics, Science, History" />
             </div>
-          </div>
+            <div>
+              <Label htmlFor="class-description">Description</Label>
+              <Textarea id="class-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+            </div>
+            <div>
+              <Label htmlFor="class-syllabus">Syllabus</Label>
+              <Textarea
+                id="class-syllabus"
+                value={syllabus}
+                onChange={(e) => setSyllabus(e.target.value)}
+                rows={6}
+                placeholder={'One chapter or topic per line, e.g.\nScheduling: Introduction\nPaging: Faster Translations (TLBs)'}
+              />
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                The AI tutor declines questions outside this list. If it is empty, the tutor goes by the class name, subject and description.
+              </p>
+            </div>
+          </Card>
 
-          {/* Feature Toggles */}
-          <div className="bg-card rounded-xl border border-border shadow-sm">
-            <div className="px-6 py-4 border-b border-border">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-soft">Features</h3>
-            </div>
-            <div className="p-6 space-y-4">
-              {FEATURES.map((feat) => {
-                const enabled = features[feat.key]
-                const Icon = feat.icon
-                return (
-                  <div
-                    key={feat.key}
-                    className="flex items-center justify-between p-4 rounded-xl border border-border bg-surface/30"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`p-2 rounded-lg ${enabled ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-soft">{feat.label}</p>
-                        <p className="text-xs text-muted-foreground">{feat.desc}</p>
-                      </div>
+          <Card className="p-6">
+            <h2 className="mb-2 text-xl font-semibold text-foreground">Features</h2>
+            <div className="divide-y divide-border">
+              {FEATURES.map((feat) => (
+                <div key={feat.key} className="flex items-center justify-between gap-4 py-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <feat.icon className="size-4 shrink-0 text-brand" />
+                    <div>
+                      <p className="text-sm font-medium text-foreground">{feat.label}</p>
+                      <p className="text-xs text-muted-foreground">{feat.desc}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => toggleFeature(feat.key)}
-                      className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer ${
-                        enabled ? 'bg-primary' : 'bg-border'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 w-5 h-5 bg-card rounded-full shadow-sm transition-transform ${
-                          enabled ? 'translate-x-5' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
                   </div>
-                )
-              })}
+                  <Switch label={feat.label} checked={features[feat.key]} onChange={() => toggleFeature(feat.key)} />
+                </div>
+              ))}
             </div>
-          </div>
+          </Card>
         </div>
 
-        {/* Sidebar */}
         <div className="space-y-6">
-          {/* Icon */}
-          <div className="bg-card rounded-xl border border-border shadow-sm">
-            <div className="px-6 py-4 border-b border-border">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-soft">Icon</h3>
-            </div>
-            <div className="p-6 space-y-3">
-              {ICONS.map((ic) => {
-                const Icon = ic.icon
-                const selected = icon === ic.value
-                return (
-                  <button
-                    key={ic.value}
-                    type="button"
-                    onClick={() => setIcon(ic.value)}
-                    className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      selected
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                        : 'border-input bg-card hover:border-input'
-                    }`}
-                  >
-                    <div className={`p-2 rounded-lg ${selected ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className={`text-sm font-semibold ${selected ? 'text-brand' : 'text-soft'}`}>
-                      {ic.label}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <Card className="space-y-3 p-6">
+            <h2 className="text-xl font-semibold text-foreground">Icon</h2>
+            {ICONS.map((ic) => (
+              <OptionCard key={ic.value} icon={ic.icon} title={ic.label} selected={icon === ic.value} onClick={() => setIcon(ic.value)} />
+            ))}
+          </Card>
 
-          {/* Visibility */}
-          <div className="bg-card rounded-xl border border-border shadow-sm">
-            <div className="px-6 py-4 border-b border-border">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-soft">Visibility</h3>
-            </div>
-            <div className="p-6 space-y-3">
-              <button
-                type="button"
-                onClick={() => setIsPublic(true)}
-                className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                  isPublic
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                    : 'border-input bg-card hover:border-input'
-                }`}
-              >
-                <div className={`p-2 rounded-lg ${isPublic ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
-                  <Globe className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className={`text-sm font-semibold ${isPublic ? 'text-brand' : 'text-soft'}`}>Public</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Anyone with the code can join</p>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsPublic(false)}
-                className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                  !isPublic
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                    : 'border-input bg-card hover:border-input'
-                }`}
-              >
-                <div className={`p-2 rounded-lg ${!isPublic ? 'bg-primary/10 text-brand' : 'bg-muted text-muted-foreground'}`}>
-                  <Lock className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className={`text-sm font-semibold ${!isPublic ? 'text-brand' : 'text-soft'}`}>Private</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Only invited students can join</p>
-                </div>
-              </button>
-            </div>
-          </div>
+          <Card className="space-y-3 p-6">
+            <h2 className="text-xl font-semibold text-foreground">Visibility</h2>
+            <OptionCard icon={Globe} title="Public" description="Anyone with the code can join" selected={isPublic} onClick={() => setIsPublic(true)} />
+            <OptionCard icon={Lock} title="Private" description="Only invited students can join" selected={!isPublic} onClick={() => setIsPublic(false)} />
+          </Card>
         </div>
       </div>
 
-      {/* Save */}
-      <div className="flex items-center justify-end gap-3 pb-8">
-        <button
-          onClick={handleSave}
-          disabled={saving || !name.trim()}
-          className="flex items-center gap-2 px-6 py-2.5 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-[#3d6b4c] disabled:bg-border disabled:text-muted-foreground transition-all cursor-pointer"
-        >
-          <Save className="w-4 h-4" />
-          {saving ? 'Saving...' : 'Save Changes'}
-        </button>
+      <div className="flex justify-end pb-8">
+        <Button onClick={handleSave} disabled={saving || !name.trim()}>
+          <Save />
+          {saving ? 'Saving…' : 'Save changes'}
+        </Button>
       </div>
     </div>
   )

@@ -89,6 +89,9 @@
   --color-line-strong: #5a564f;
   --color-ink: #ece8e3;
   --color-ink-foreground: #161513;
+  --color-success: #86bb95;
+  --color-warning: #e8b550;
+  --color-info: #93c2f2;
 
   /* Re-map the neutral/status scales used directly in components (50 = lightest surface in light mode). */
   --color-zinc-50: #211f1d;
@@ -174,4 +177,15 @@ body {
 .clarix-hop { animation: clarix-hop 1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .clarix-bob, .clarix-hop { animation: none; }
+}
+
+/* Landing page */
+.landing-wash {
+  background:
+    radial-gradient(60% 45% at 50% 0%, color-mix(in srgb, var(--color-primary) 30%, transparent), transparent 70%),
+    radial-gradient(40% 35% at 12% 38%, color-mix(in srgb, var(--color-warning) 16%, transparent), transparent 70%),
+    radial-gradient(40% 35% at 88% 45%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 70%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) { scroll-behavior: smooth; }
 }

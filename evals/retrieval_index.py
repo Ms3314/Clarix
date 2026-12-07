@@ -18,11 +18,24 @@ ROOT = Path(__file__).resolve().parent.parent
 PDF = Path(__file__).resolve().parent / "corpus" / "ostep.pdf"
 INDEX_DIR = Path(__file__).resolve().parent / ".index"
 
+load_dotenv(ROOT / "backend" / ".env")   # same precedence as the app
 load_dotenv(ROOT / ".env")
-load_dotenv(ROOT / "backend" / ".env")
 
 
 def get_embeddings(name: str):
+    if name == "qwen3-8b":
+        # The app's own embedding code, so the eval measures what production runs.
+        from langchain_core.embeddings import Embeddings
+        from backend import rag_service
+
+        class AppEmbeddings(Embeddings):
+            def embed_documents(self, texts):
+                return rag_service._CollectionStore._embed(texts)
+
+            def embed_query(self, text):
+                return rag_service._CollectionStore._embed([rag_service.QUERY_INSTRUCTION + text])[0]
+
+        return AppEmbeddings()
     if name == "openai-small":
         from langchain_openai import OpenAIEmbeddings
         return OpenAIEmbeddings(model="text-embedding-3-small")
@@ -79,7 +92,7 @@ def build(embedding: str, chunk_size: int, overlap: int, clean: bool = False, ba
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--embedding", default="openai-small", choices=["openai-small", "openai-large", "nomic"])
+    ap.add_argument("--embedding", default="openai-small", choices=["openai-small", "openai-large", "nomic", "qwen3-8b"])
     ap.add_argument("--chunk-size", type=int, default=500)
     ap.add_argument("--overlap", type=int, default=50)
     ap.add_argument("--clean", action="store_true", help="strip running headers/footers before chunking")

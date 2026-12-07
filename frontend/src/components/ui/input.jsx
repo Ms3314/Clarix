@@ -32,3 +32,12 @@ const Label = React.forwardRef(({ className, ...props }, ref) => (
 Label.displayName = "Label"
 
 export { Input, Textarea, Select, Label }
+
+export function Checkbox({ children, className, ...props }) {
+  return (
+    <label className={cn("flex items-center gap-2 text-sm text-soft cursor-pointer", className)}>
+      <input type="checkbox" className="size-4 shrink-0 cursor-pointer accent-primary" {...props} />
+      <span>{children}</span>
+    </label>
+  )
+}

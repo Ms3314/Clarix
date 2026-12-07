@@ -8,10 +8,12 @@ env_path = Path(__file__).parent / ".env"
 load_dotenv(dotenv_path=env_path)
 load_dotenv(dotenv_path=Path(__file__).parent.parent / ".env")
 
-# v2 collections hold text-embedding-3-large vectors; the old classroom_<code> ones hold nomic vectors of a
-# different size. Run backend/reindex_resources.py to fill them.
-CHROMA_COLLECTION_PREFIX = "classroom_v2_"
-EMBEDDING_MODEL = "text-embedding-3-large"
+# v3 collections hold Qwen3 vectors. Older classroom_v2_<code> and classroom_<code> collections hold vectors from
+# other models and are not read. Run backend/reindex_resources.py to fill v3.
+CHROMA_COLLECTION_PREFIX = "classroom_v3_"
+EMBEDDING_MODEL = "qwen/qwen3-embedding-8b"   # on OpenRouter; 4096 dimensions, Chroma Cloud's maximum
+# Qwen3 embeddings expect this in front of a search query, and nothing in front of a document.
+QUERY_INSTRUCTION = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "
 ADD_BATCH_SIZE = 256
 RETRIEVAL_K = 5
 
@@ -21,6 +23,7 @@ TUTOR_TEMPERATURE = 0.7
 TUTOR_REASONING_EFFORT = "low"
 TUTOR_MAX_TOKENS = 6000   # includes reasoning tokens
 TUTOR_UNAVAILABLE = "The tutor is unavailable right now. Please try again in a moment."
+TUTOR_CUT_OFF = "\n\n*The answer was cut off. Please ask again.*"
 THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 # Prompt v3 from the generator eval. evals/generate_answers.py imports this, so scores describe the app's prompt.
@@ -49,7 +52,7 @@ Notes:
 
 
 class _CollectionStore:
-    """Thin Chroma collection wrapper: OpenAI embeddings, add_documents, similarity_search.
+    """Thin Chroma collection wrapper: OpenRouter embeddings, add_documents, similarity_search.
 
     Replaces langchain-chroma/langchain-openai to keep the Vercel bundle under its 500 MB limit.
     """
@@ -60,10 +63,14 @@ class _CollectionStore:
     @staticmethod
     def _embed(texts: list[str]) -> list[list[float]]:
         from openai import OpenAI
-        client = OpenAI()
+        client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"], timeout=120.0)
         out: list[list[float]] = []
         for i in range(0, len(texts), 100):
-            res = client.embeddings.create(model=EMBEDDING_MODEL, input=texts[i:i + 100])
+            res = client.embeddings.create(
+                model=EMBEDDING_MODEL, input=texts[i:i + 100], encoding_format="float",
+                # OpenRouter's default routing took up to 28 s for one query; the fastest provider stays under 2 s.
+                extra_body={"provider": {"sort": "latency"}},
+            )
             out.extend(d.embedding for d in res.data)
         return out
 
@@ -89,7 +96,7 @@ class _CollectionStore:
             items = [{key: val} for key, val in filter.items()]
             where = items[0] if len(items) == 1 else {"$and": items}
         res = self._collection.query(
-            query_embeddings=self._embed([query]),
+            query_embeddings=self._embed([QUERY_INSTRUCTION + query]),
             n_results=k,
             where=where,
             include=["documents", "metadatas"],
@@ -391,16 +398,49 @@ def build_sources(results, limit: int = 6) -> list[dict]:
     return sources
 
 
-def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
-    results = query_resources(query, classroom_id)
-    if not results:
-        return (
+def _visible(raw: str) -> str:
+    """The part of a half-received answer that is safe to show: no <think> block, and no start of one."""
+    text = THINK.sub("", raw).split("<think>")[0]
+    for n in range(len("<think>") - 1, 0, -1):
+        if text.endswith("<think>"[:n]):
+            text = text[:-n]
+            break
+    return text.strip()
+
+
+def with_passage(query: str, selection: dict | None) -> str:
+    """The student's message as the model sees it, with what they were reading in front.
+
+    That is the passage they selected in a PDF and, when selection has "page_text", the whole page around it.
+    """
+    if not selection:
+        return query
+    page = selection.get("page_text")
+    around = f'The whole page, from the class notes:\n"""\n{page}\n"""\n\n' if page else ""
+    return (f'{around}I selected this passage from {selection["name"]}, page {selection["page"]}:\n'
+            f'"""\n{selection["quote"]}\n"""\n\n{query}')
+
+
+def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None,
+                        selection: dict | None = None):
+    """Yields ("token", text) for each new piece of the answer, then ("sources", list) once.
+
+    selection is a passage the student picked in a PDF: it is searched for along with the question,
+    shown to the model with its page, and cited first.
+    """
+    results = query_resources(f"{query}\n{selection['quote']}" if selection else query, classroom_id)
+    if not results and not selection:
+        yield "token", (
             "No relevant information found in the classroom resources. "
             "Please upload some PDF resources to the classroom and wait for them to be indexed."
-        ), []
+        )
+        yield "sources", []
+        return
 
     context = format_context(results)
-    sources = build_sources(results)
+    cited = [{k: v for k, v in selection.items() if k != "page_text"}] if selection else []
+    sources = cited + build_sources(results)
+    sent = ""
 
     try:
         from openai import OpenAI
@@ -413,28 +453,60 @@ def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_hist
                 role = "user" if msg["role"] == "user" else "assistant"
                 messages.append({"role": role, "content": msg["content"]})
 
-        messages.append({"role": "user", "content": query})
+        messages.append({"role": "user", "content": with_passage(query, selection)})
 
         client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"], timeout=120.0)
 
         for _ in range(3):
-            response = client.chat.completions.create(
+            raw = ""
+            stream = client.chat.completions.create(
                 model=TUTOR_MODEL,
                 temperature=TUTOR_TEMPERATURE,
                 max_tokens=TUTOR_MAX_TOKENS,
                 messages=messages,
                 extra_body={"reasoning": {"effort": TUTOR_REASONING_EFFORT}},
+                stream=True,
             )
-            answer = THINK.sub("", response.choices[0].message.content or "").strip()
+            for chunk in stream:
+                if not chunk.choices:
+                    continue
+                if chunk.choices[0].finish_reason == "error":
+                    raise RuntimeError("the model stream ended with an error")
+                raw += chunk.choices[0].delta.content or ""
+                text = _visible(raw)
+                if len(text) > len(sent):
+                    yield "token", text[len(sent):]
+                    sent = text
+
+            answer = THINK.sub("", raw).strip()
             if answer:  # blank: reasoning used the whole token limit
-                return answer, sources
+                if answer[len(sent):]:
+                    yield "token", answer[len(sent):]
+                yield "sources", sources
+                return
 
         print("[RAG] Tutor returned a blank answer 3 times")
-        return TUTOR_UNAVAILABLE, []
 
     except Exception as e:
         print(f"[RAG] Error generating LLM response: {e}")
-        return TUTOR_UNAVAILABLE, []
+        if sent:  # part of the answer is already on screen, so keep it
+            yield "token", TUTOR_CUT_OFF
+            yield "sources", sources
+            return
+
+    yield "token", TUTOR_UNAVAILABLE
+    yield "sources", []
+
+
+def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
+    """The whole answer at once, for callers that do not stream."""
+    answer, sources = "", []
+    for kind, value in stream_rag_response(query, classroom_id, conversation_history):
+        if kind == "token":
+            answer += value
+        else:
+            sources = value
+    return answer, sources
 
 
 def generate_conversation_title(query: str) -> str:

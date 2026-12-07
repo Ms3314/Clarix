@@ -1,13 +1,18 @@
 import json
+import queue
+import threading
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import Annotated, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from backend.auth import get_current_teacher, get_current_user
 from backend.models import Users, Classroom, Resource, Folder, ChatSession, ChatMessage
-from backend.Database import get_db
-from backend.rag_service import index_resource, generate_rag_response, generate_conversation_title, delete_resource_from_vectorstore
+from backend.Database import SessionLocal, get_db
+from backend.demo import block_for_demo
+from backend.limits import check_upload, consume_tutor, consume_upload, tutor_usage
+from backend.rag_service import index_resource, generate_rag_response, stream_rag_response, with_passage, generate_conversation_title, delete_resource_from_vectorstore
 import os
 import re
 import tempfile
@@ -61,8 +66,17 @@ class CreateSessionRequest(BaseModel):
     title: str | None = None
 
 
+class Selection(BaseModel):
+    """A passage the student selected in a PDF, to ask about."""
+    resource_id: uuid.UUID
+    page: int = Field(ge=1)
+    text: str = Field(min_length=1, max_length=2000)
+    page_text: str = Field("", max_length=8000)  # the page it is on, as the browser read it
+
+
 class SendMessageRequest(BaseModel):
     query: str
+    selection: Selection | None = None
 
 
 class UpdateResourceRequest(BaseModel):
@@ -329,12 +343,14 @@ async def upload_resource(
 ):
     """Upload through the API. Fine locally; on Vercel bodies over ~4.5 MB are rejected, so the app uses
     upload-url + register below instead."""
+    block_for_demo(teacher, "Uploading files")
     _owned_classroom(db, classroom_id, teacher, folder_id)
 
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
 
     file_bytes = await file.read()
+    consume_upload(db, classroom_id)
     timestamp = int(time.time() * 1000)
     file_path = f"public/{timestamp}-{file.filename}"
 
@@ -374,9 +390,12 @@ async def create_upload_url(
 ):
     """Step 1 of a direct upload: a one-time signed URL so the browser can send the PDF straight to
     Supabase Storage instead of through this API."""
+    block_for_demo(teacher, "Uploading files")
     _owned_classroom(db, classroom_id, teacher, None)
     if not data.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
+
+    check_upload(db, classroom_id)
 
     supabase = get_supabase_client()
     if not supabase:
@@ -396,6 +415,7 @@ async def register_resource(
     db: Session = Depends(get_db)
 ):
     """Step 2 of a direct upload: the PDF is already in Supabase Storage; save it and index it."""
+    block_for_demo(teacher, "Uploading files")
     _owned_classroom(db, classroom_id, teacher, data.folder_id)
     if not data.path.startswith(_classroom_prefix(classroom_id)) or not data.path.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid file path")
@@ -419,6 +439,7 @@ async def register_resource(
             detail=f"File must be a PDF under {MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
         )
 
+    consume_upload(db, classroom_id)
     full_url = f"{os.getenv('SUPABASE_URL')}/storage/v1/object/public/{BUCKET_NAME}/{data.path}"
     resource = _create_and_index(db, classroom_id, data.folder_id, data.filename, full_url, file_bytes, data.resource_type)
     return {
@@ -544,6 +565,11 @@ def _load_sources(raw):
         return []
 
 
+def _shown(sources: list) -> list:
+    """Sources as sent to the browser: without the page text kept for the model."""
+    return [{k: v for k, v in s.items() if k != "page_text"} for s in sources]
+
+
 def _attach_file_urls(db, classroom_id, sources):
     """Add the file URL of each cited resource so the UI can open it at the cited page."""
     ids = []
@@ -606,7 +632,7 @@ async def get_session(
                 "id": m.id,
                 "role": m.role,
                 "content": m.content,
-                "sources": _load_sources(m.sources),
+                "sources": _shown(_load_sources(m.sources)),
                 "created_at": m.created_at.isoformat() if m.created_at else None,
             }
             for m in messages
@@ -614,8 +640,83 @@ async def get_session(
     }
 
 
-@router.post("/{classroom_id}/chat/sessions/{session_id}/messages")
-async def send_message(
+def _selection_source(db: Session, classroom_id: uuid.UUID, selection: Selection) -> dict:
+    """The selection in the same shape as a cited source, so it is stored and shown like one."""
+    resource = db.query(Resource).filter(Resource.id == selection.resource_id, Resource.classroom_id == classroom_id).first()
+    if not resource:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+    return {
+        "kind": "selection",
+        "resource_id": str(resource.id),
+        "name": resource.filename,
+        "file_url": resource.file_path,
+        "page": selection.page,
+        "quote": selection.text,
+        "page_text": selection.page_text,
+        "label": f"Your selection, p. {selection.page}",
+    }
+
+
+def _selected(message: ChatMessage) -> dict | None:
+    """The PDF passage a question was asked about."""
+    if message.role != "user":
+        return None
+    return next((s for s in _load_sources(message.sources) if s.get("kind") == "selection"), None)
+
+
+def _history(messages: list[ChatMessage], new_selection: bool) -> list[dict]:
+    """Earlier turns for the model. Questions keep their passages. To keep follow-ups possible without
+    piling up pages, only the latest passage keeps its page, and none does when a new one is coming."""
+    latest = None if new_selection else next((m for m in reversed(messages) if _selected(m)), None)
+    turns = []
+    for message in messages:
+        selection = _selected(message)
+        if selection and message is not latest:
+            selection = {**selection, "page_text": ""}
+        turns.append({"role": message.role, "content": with_passage(message.content, selection)})
+    return turns
+
+
+def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_id: uuid.UUID, history: list, done: dict,
+                 selection: dict | None = None):
+    """Generate and save one tutor answer, putting its events on `out`.
+
+    Runs on its own thread, so the answer is saved even if the browser stops reading.
+    """
+    try:
+        answer, sources = "", []
+        for kind, value in stream_rag_response(query, classroom_id, history, selection):
+            if kind == "token":
+                answer += value
+                out.put({"type": "token", "text": value})
+            else:
+                sources = value
+
+        db = SessionLocal()
+        try:
+            sources = _attach_file_urls(db, classroom_id, sources)
+            message = ChatMessage(session_id=session_id, role="assistant", content=answer, sources=json.dumps(sources) if sources else None)
+            db.add(message)
+            db.commit()
+            db.refresh(message)
+            out.put({"type": "done", "message": {
+                "id": str(message.id),
+                "role": "assistant",
+                "content": answer,
+                "sources": sources,
+                "created_at": message.created_at.isoformat() if message.created_at else None,
+            }, **done})
+        finally:
+            db.close()
+    except Exception as e:
+        print(f"[Chat] Could not answer or save: {e}")
+        out.put({"type": "error"})
+    finally:
+        out.put(None)
+
+
+@router.post("/{classroom_id}/chat/sessions/{session_id}/messages/stream")
+def send_message(
     classroom_id: uuid.UUID,
     session_id: uuid.UUID,
     request: SendMessageRequest,
@@ -647,51 +748,38 @@ async def send_message(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
-    # Save user message
-    user_msg = ChatMessage(session_id=session_id, role="user", content=request.query)
-    db.add(user_msg)
+    selection = _selection_source(db, classroom_id, request.selection) if request.selection else None
 
-    # Auto-title: if first message and no title, generate with AI
-    message_count = db.query(ChatMessage).filter(ChatMessage.session_id == session_id).count()
-    if message_count <= 1 and not session.title:
-        session.title = generate_conversation_title(request.query)
+    consume_tutor(db, user)
 
-    # Get past messages for context (excluding current user message which is already saved)
+    # Read the history before saving the new question, so it holds exactly the earlier turns.
     past_messages = db.query(ChatMessage).filter(
         ChatMessage.session_id == session_id
     ).order_by(ChatMessage.created_at.asc()).all()
+    history = _history(past_messages, selection is not None)
 
-    conversation_history = [
-        {"role": m.role, "content": m.content}
-        for m in past_messages[:-1]  # exclude the user message we just added
-    ]
-
-    # Call RAG with conversation context
-    response, sources = generate_rag_response(request.query, classroom_id, conversation_history)
-    sources = _attach_file_urls(db, classroom_id, sources)
-
-    # Save assistant response
-    assistant_msg = ChatMessage(session_id=session_id, role="assistant", content=response, sources=json.dumps(sources) if sources else None)
-    db.add(assistant_msg)
+    db.add(ChatMessage(session_id=session_id, role="user", content=request.query,
+                       sources=json.dumps([selection]) if selection else None))
+    # Auto-title from the first question
+    if not past_messages and not session.title:
+        session.title = generate_conversation_title(request.query)
     db.commit()
-    db.refresh(assistant_msg)
 
-    db.refresh(session)
-
-    return {
-        "response": response,
-        "message": {
-            "id": assistant_msg.id,
-            "role": "assistant",
-            "content": response,
-            "sources": sources,
-            "created_at": assistant_msg.created_at.isoformat() if assistant_msg.created_at else None,
-        },
-        "session": {
-            "id": session.id,
-            "title": session.title or "New Conversation",
-        }
+    done = {
+        "session": {"id": str(session_id), "title": session.title or "New Conversation"},
+        "usage": tutor_usage(db, user),
     }
+    db.close()  # the answer takes a while; do not hold a connection for it
+
+    events: queue.Queue = queue.Queue()
+    threading.Thread(target=_answer_into, args=(events, request.query, classroom_id, session_id, history, done, selection)).start()
+
+    # Server-sent events: "token" pieces, then one "done" with the saved message and its sources.
+    return StreamingResponse(
+        (f"data: {json.dumps(event)}\n\n" for event in iter(events.get, None)),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/{classroom_id}/chat/history")
@@ -742,6 +830,8 @@ async def chat_with_resources(
         if not enrollment:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
+    block_for_demo(user, "This endpoint")
+    consume_tutor(db, user)
     response, _sources = generate_rag_response(request.query, classroom_id)
     return {"response": response}
 
@@ -753,6 +843,7 @@ async def delete_resource(
     teacher: Users = Depends(get_current_teacher),
     db: Session = Depends(get_db)
 ):
+    block_for_demo(teacher, "Deleting files")
     classroom = db.query(Classroom).filter(
         Classroom.id == classroom_id,
         Classroom.teacher_id == teacher.id
