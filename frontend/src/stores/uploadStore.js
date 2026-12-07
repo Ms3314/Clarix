@@ -98,10 +98,12 @@ const useUploadStore = create((set, get) => ({
         store.fetchResourcesStore(nextItem.classroomId, true)
         store.fetchFoldersStore(nextItem.classroomId, true)
       } catch {}
-    } catch {
+    } catch (err) {
+      const limitMessage = err.response?.status === 429 ? err.response.data?.detail : null
+      if (limitMessage) toast.error(limitMessage, { id: 'upload-limit' })
       set((state) => ({
         queue: state.queue.map((q) =>
-          q.id === nextItem.id ? { ...q, status: 'error', error: 'Upload failed' } : q
+          q.id === nextItem.id ? { ...q, status: 'error', error: limitMessage || 'Upload failed' } : q
         ),
         failCount: state.failCount + 1,
       }))

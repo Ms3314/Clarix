@@ -22,6 +22,7 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 | `announcements` | `Announcement` | `classroom_id`, `teacher_id`, `title`, `content` |
 | `chat_sessions` | `ChatSession` | `classroom_id`, `user_id`, `title` (nullable, LLM-generated) - private per user |
 | `chat_messages` | `ChatMessage` | `session_id`, `role` ('user'\|'assistant'), `content` |
+| `usage_counters` | `UsageCounter` | daily caps (`backend/limits.py`): `scope` (e.g. `tutor:<user id>`, `upload:<classroom id>`) + `day` (UTC date string) primary key, `used`; no foreign keys |
 
 ## Relationships / cascades
 

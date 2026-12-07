@@ -7,7 +7,8 @@ from pydantic import BaseModel
 from backend.auth import get_current_teacher, get_current_user
 from backend.models import Users, Classroom, Resource, Folder, ChatSession, ChatMessage
 from backend.Database import get_db
-from backend.demo import block_for_demo, enforce_tutor_limit
+from backend.demo import block_for_demo
+from backend.limits import check_upload, consume_tutor, consume_upload, tutor_usage
 from backend.rag_service import index_resource, generate_rag_response, generate_conversation_title, delete_resource_from_vectorstore
 import os
 import re
@@ -337,6 +338,7 @@ async def upload_resource(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
 
     file_bytes = await file.read()
+    consume_upload(db, classroom_id)
     timestamp = int(time.time() * 1000)
     file_path = f"public/{timestamp}-{file.filename}"
 
@@ -381,6 +383,8 @@ async def create_upload_url(
     if not data.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are allowed")
 
+    check_upload(db, classroom_id)
+
     supabase = get_supabase_client()
     if not supabase:
         raise HTTPException(status_code=503, detail="Supabase not configured")
@@ -423,6 +427,7 @@ async def register_resource(
             detail=f"File must be a PDF under {MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
         )
 
+    consume_upload(db, classroom_id)
     full_url = f"{os.getenv('SUPABASE_URL')}/storage/v1/object/public/{BUCKET_NAME}/{data.path}"
     resource = _create_and_index(db, classroom_id, data.folder_id, data.filename, full_url, file_bytes, data.resource_type)
     return {
@@ -651,7 +656,7 @@ async def send_message(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
-    enforce_tutor_limit(db, user)
+    consume_tutor(db, user)
 
     # Save user message
     user_msg = ChatMessage(session_id=session_id, role="user", content=request.query)
@@ -696,8 +701,19 @@ async def send_message(
         "session": {
             "id": session.id,
             "title": session.title or "New Conversation",
-        }
+        },
+        "usage": tutor_usage(db, user),
     }
+
+
+@router.get("/{classroom_id}/chat/usage")
+async def get_tutor_usage(
+    classroom_id: uuid.UUID,
+    user: Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """How many tutor questions the signed-in user has left today (the cap is per user, not per classroom)."""
+    return tutor_usage(db, user)
 
 
 @router.get("/{classroom_id}/chat/history")
@@ -749,6 +765,7 @@ async def chat_with_resources(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     block_for_demo(user, "This endpoint")
+    consume_tutor(db, user)
     response, _sources = generate_rag_response(request.query, classroom_id)
     return {"response": response}
 

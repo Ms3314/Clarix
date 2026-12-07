@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Literal, Optional
 import json
-from backend.demo import enforce_quiz_limit
+from backend.limits import consume_quiz, refund_quiz
 from backend.quiz_ai import generate_questions, retrieve_exam_hints, retrieve_notes
 
 router = APIRouter(
@@ -323,9 +323,10 @@ async def generate_ai_quiz(
             detail="Classroom not found"
         )
 
-    enforce_quiz_limit(db, teacher)
+    consume_quiz(db, teacher)
     docs = retrieve_notes(data.topic, classroom_id, data.num_questions, data.include_past_papers)
     if not docs:
+        refund_quiz(db, teacher)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="No indexed notes found for this classroom. Upload notes, or wait for them to be indexed, then try again."

@@ -33,6 +33,7 @@ const Learn = () => {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [showResources, setShowResources] = useState(false)
   const [source, setSource] = useState(null)
+  const [usage, setUsage] = useState(null)
   const endRef = useRef(null)
 
   const messages = activeSessionId ? messagesBySession[activeSessionId] || [] : []
@@ -51,6 +52,9 @@ const Learn = () => {
     api.get(`/classrooms/${selectedClassroom.id}/resources`)
       .then((r) => setResources(r.data.resources || []))
       .catch(() => setResources([]))
+    api.get(`/classrooms/${selectedClassroom.id}/chat/usage`)
+      .then((r) => setUsage(r.data))
+      .catch(() => setUsage(null))
   }, [selectedClassroom])
 
   useEffect(() => {
@@ -94,9 +98,13 @@ const Learn = () => {
         content: res.data.response,
         sources: res.data.sources || res.data.message?.sources || [],
       })
+      if (res.data.usage) setUsage(res.data.usage)
       if (res.data.session?.title) updateSessionTitle(sessionId, res.data.session.title)
-    } catch {
-      addMessage(sessionId, { id: `e-${Date.now()}`, role: 'assistant', content: 'Sorry, something went wrong answering that. Please try again.', sources: [] })
+    } catch (err) {
+      const limited = err.response?.status === 429
+      if (limited) setUsage((u) => u && { ...u, remaining: 0 })
+      const content = (limited && err.response.data?.detail) || 'Sorry, something went wrong answering that. Please try again.'
+      addMessage(sessionId, { id: `e-${Date.now()}`, role: 'assistant', content, sources: [] })
     } finally {
       setBusy(false)
     }
@@ -210,7 +218,7 @@ const Learn = () => {
           )}
         </div>
 
-        <Composer value={input} onChange={setInput} onSubmit={() => send()} disabled={!selectedClassroom} busy={busy} />
+        <Composer value={input} onChange={setInput} onSubmit={() => send()} disabled={!selectedClassroom} busy={busy} usage={usage} />
       </section>
 
       <SourceDrawer source={source} onClose={() => setSource(null)} />

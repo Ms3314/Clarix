@@ -207,6 +207,15 @@ class ChatMessage(Base):
     session = relationship("ChatSession", back_populates="messages")
 
 
+class UsageCounter(Base):
+    """Uses of a paid feature by one scope (e.g. "tutor:<user id>") on one UTC day. See backend/limits.py."""
+    __tablename__ = 'usage_counters'
+
+    scope = Column(String, primary_key=True)
+    day = Column(String(10), primary_key=True)   # YYYY-MM-DD, UTC
+    used = Column(Integer, nullable=False, default=0)
+
+
 class DemoLead(Base):
     """Someone who asked for demo access (e.g. an employer). One row per email."""
     __tablename__ = 'demo_leads'

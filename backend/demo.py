@@ -1,8 +1,8 @@
 """Email-gated demo access.
 
 A visitor gives their email, gets a short-lived link, and the link signs them in as one of two shared demo
-accounts. The demo accounts have no usable password. Their usage is capped per day because every tutor
-answer and quiz spends real credits.
+accounts. The demo accounts have no usable password. Their usage is capped per day (backend/limits.py)
+because every tutor answer and quiz spends real credits.
 """
 import os
 import uuid
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from backend.Database import get_db
 from backend import emails
 from backend.auth import ALGORITHM, FRONTEND_URL, SECRET_KEY, create_access_token
-from backend.models import ChatMessage, ChatSession, DemoLead, Quiz, Users
+from backend.models import DemoLead, Users
 
 router = APIRouter(prefix="/demo", tags=["demo"])
 
@@ -26,52 +26,14 @@ LINK_MINUTES = 30
 SESSION_HOURS = 2
 MAX_LINKS_PER_HOUR = 3
 
-TUTOR_LIMIT = int(os.getenv("DEMO_DAILY_TUTOR_LIMIT", "15"))
-QUIZ_LIMIT = int(os.getenv("DEMO_DAILY_QUIZ_LIMIT", "3"))
-
-
 def is_demo_user(user: Users) -> bool:
     return bool(user and user.username in DEMO_USERNAMES.values())
-
-
-def _today_start() -> datetime:
-    now = datetime.utcnow()
-    return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def block_for_demo(user: Users, what: str) -> None:
     """Features the shared demo accounts must not use at all (they would spend credits or storage)."""
     if is_demo_user(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"{what} is turned off in the demo.")
-
-
-def enforce_tutor_limit(db: Session, user: Users) -> None:
-    if not is_demo_user(user):
-        return
-    used = (
-        db.query(ChatMessage)
-        .join(ChatSession, ChatMessage.session_id == ChatSession.id)
-        .filter(ChatSession.user_id == user.id, ChatMessage.role == "user", ChatMessage.created_at >= _today_start())
-        .count()
-    )
-    if used >= TUTOR_LIMIT:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"The demo allows {TUTOR_LIMIT} tutor questions a day. It resets at midnight UTC.",
-        )
-
-
-def enforce_quiz_limit(db: Session, user: Users) -> None:
-    if not is_demo_user(user):
-        return
-    used = db.query(Quiz).filter(
-        Quiz.created_by == user.id, Quiz.is_ai_generated.is_(True), Quiz.created_at >= _today_start()
-    ).count()
-    if used >= QUIZ_LIMIT:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"The demo allows {QUIZ_LIMIT} generated quizzes a day. It resets at midnight UTC.",
-        )
 
 
 class DemoRequest(BaseModel):

@@ -271,7 +271,7 @@ const ClassroomDetail = () => {
       setAiMaterial(content)
       setShowAIModal(true)
     } catch (err) {
-      toast.error('Failed to generate review')
+      toast.error(err.response?.data?.detail || 'Failed to generate review')
     } finally {
       setGeneratingAI(false)
     }
