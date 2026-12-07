@@ -8,6 +8,7 @@ import {
   BookOpenText,
   Settings,
   GraduationCap,
+  Plus,
 } from "lucide-react"
 import {
   Sidebar,
@@ -22,6 +23,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import {
   DropdownMenu,
@@ -32,6 +34,10 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import ThemeToggle from "@/components/ThemeToggle"
 import ProfilePictureAvatar from "@/components/ProfilePictureAvatar"
+import SidebarChats from "@/components/learn/SidebarChats"
+import SidebarUsage from "@/components/usage/SidebarUsage"
+import { Button } from "@/components/ui/button"
+import useLearnStore from "@/stores/learnStore"
 import useAuthStore from "@/stores/authStore"
 import { useClassroomList } from "@/lib/queries"
 
@@ -42,6 +48,14 @@ export const AppSidebar = ({ ...props }) => {
   const logout = useAuthStore((s) => s.logout)
   const fetchUser = useAuthStore((s) => s.fetchUser)
   const { data: classrooms = [] } = useClassroomList()
+  const openSession = useLearnStore((s) => s.openSession)
+  const { setOpenMobile } = useSidebar()
+  const onLearn = location.pathname === "/learn"
+
+  const newConversation = () => {
+    openSession(null)
+    setOpenMobile(false)
+  }
 
   useEffect(() => {
     fetchUser()
@@ -80,11 +94,8 @@ export const AppSidebar = ({ ...props }) => {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="py-3">
-        <SidebarGroup>
-          <SidebarGroupLabel className="text-2xs  tracking-wider text-subtle uppercase px-4 pb-1.5">
-            Main
-          </SidebarGroupLabel>
+      <SidebarContent className="gap-0 py-3">
+        <SidebarGroup className="shrink-0 pb-0">
           <SidebarGroupContent>
             <SidebarMenu className="px-2 space-y-0.5">
               <SidebarMenuItem>
@@ -116,13 +127,27 @@ export const AppSidebar = ({ ...props }) => {
                   <BookOpenText className="w-4 h-4" />
                   <span>Learn</span>
                 </SidebarMenuButton>
+                {onLearn && (
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    className="absolute right-1 top-1 size-6"
+                    aria-label="New conversation"
+                    title="New conversation"
+                    onClick={newConversation}
+                  >
+                    <Plus />
+                  </Button>
+                )}
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
 
+        {onLearn && <SidebarChats />}
+
         {classrooms.length > 0 && (
-          <Collapsible defaultOpen className="group/collapsible mt-1">
+          <Collapsible defaultOpen className={`group/collapsible mt-1 shrink-0 ${onLearn ? "max-h-52 overflow-y-auto border-t border-border" : ""}`}>
             <SidebarGroup>
               <SidebarGroupLabel asChild>
                 <CollapsibleTrigger className="text-2xs  tracking-wider text-subtle uppercase px-4 py-1.5 hover:bg-sidebar-accent rounded-lg mx-2 transition-colors">
@@ -161,6 +186,7 @@ export const AppSidebar = ({ ...props }) => {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-border pt-2">
+        {onLearn && <SidebarUsage />}
         <SidebarMenu className="px-2">
           <SidebarMenuItem>
             <DropdownMenu>

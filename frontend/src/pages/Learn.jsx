@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { History, Folder, MessageSquare, Sparkles, FileText, ScrollText, X } from 'lucide-react'
+import { Folder, MessageSquare, Sparkles, FileText, ScrollText } from 'lucide-react'
 import api, { postStream } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import {
   keys, chatSessionsQuery, chatMessagesQuery, toSession,
-  useClassroomList, useResources, useChatSessions, useChatMessages,
+  useClassroomList, useResources, useChatMessages,
 } from '@/lib/queries'
 import PageLoader from '@/components/PageLoader'
 import LoadError from '@/components/LoadError'
@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import ConversationList from '@/components/learn/ConversationList'
+import useLearnStore, { useLearnClassroom } from '@/stores/learnStore'
 import Message from '@/components/learn/Message'
 import Composer from '@/components/learn/Composer'
 import SourceDrawer from '@/components/learn/SourceDrawer'
@@ -28,17 +28,16 @@ const Learn = () => {
   const { data: classroomData, error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
   const classrooms = classroomData || []
 
-  const [selectedId, setSelectedId] = useState(null)
-  // Derived during render so cached chats and files are there on the first frame.
-  const selectedClassroom = classrooms.find((c) => String(c.id) === selectedId) || classrooms[0] || null
-  const [activeSessionId, setActiveSessionId] = useState(null)
+  const selectedClassroom = useLearnClassroom()
+  const activeSessionId = useLearnStore((s) => s.sessionId)
+  const setActiveSessionId = useLearnStore((s) => s.openSession)
+  const setClassroom = useLearnStore((s) => s.setClassroom)
+  const resetLearn = useLearnStore((s) => s.reset)
   const classroomId = selectedClassroom?.id
   const { data: resources = [] } = useResources(classroomId)
-  const { data: sessions = [], isLoading: sessionsLoading } = useChatSessions(classroomId)
   const { data: messages = [], isLoading: messagesLoading } = useChatMessages(classroomId, activeSessionId)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
   const [showResources, setShowResources] = useState(false)
   const [source, setSource] = useState(null)
   const endRef = useRef(null)
@@ -47,11 +46,15 @@ const Learn = () => {
   // Until the first words arrive, the question is the last thing in the chat.
   const thinking = busy && lastMessage?.role === 'user'
 
+  // Every visit to Learn starts on a new chat.
   useEffect(() => {
-    if (!classroomId) return
-    setActiveSessionId(null)
+    resetLearn()
+    return resetLearn
+  }, [resetLearn])
+
+  useEffect(() => {
     setSource(null)
-  }, [classroomId])
+  }, [classroomId, activeSessionId])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -62,11 +65,6 @@ const Learn = () => {
     const el = scrollRef.current
     if (busy && el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight
   }, [busy, lastMessage?.content])
-
-  const selectConversation = (id) => {
-    setActiveSessionId(id)
-    setHistoryOpen(false)
-  }
 
   const updateSessionTitle = (cid, sessionId, title) => {
     queryClient.setQueryData(keys.chatSessions(cid), (old) =>
@@ -86,12 +84,6 @@ const Learn = () => {
     } catch {
       return null
     }
-  }
-
-  const newConversation = () => {
-    setActiveSessionId(null)
-    setSource(null)
-    setHistoryOpen(false)
   }
 
   const send = async (text = input) => {
@@ -167,43 +159,16 @@ const Learn = () => {
     )
   }
 
-  const history = (
-    <ConversationList
-      // Older empty chats (saved before the first question) stay out of the list.
-      sessions={sessions.filter((s) => s.message_count > 0 || s.id === activeSessionId)}
-      activeId={activeSessionId}
-      loading={sessionsLoading}
-      disabled={!selectedClassroom}
-      onSelect={selectConversation}
-      onNew={newConversation}
-    />
-  )
-
   return (
     <div className="flex h-[calc(100dvh-var(--topbar))] overflow-hidden">
-      <div className="hidden lg:block">{history}</div>
-
-      {historyOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setHistoryOpen(false)} />
-          <div className="absolute inset-y-0 left-0 shadow-xl">
-            <div className="relative h-full">
-              {history}
-              <Button variant="ghost" size="icon-sm" className="absolute right-2 top-3" onClick={() => setHistoryOpen(false)} aria-label="Close"><X /></Button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-3">
-          <Button variant="outline" size="icon" className="lg:hidden" onClick={() => setHistoryOpen(true)} aria-label="Conversations"><History /></Button>
           <h1 className="sr-only">Learn</h1>
           <Select
             aria-label="Classroom"
             wrapperClassName="max-w-[16rem]"
             value={selectedClassroom?.id || ''}
-            onChange={(e) => setSelectedId(e.target.value)}
+            onChange={(e) => setClassroom(e.target.value)}
           >
             {classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
