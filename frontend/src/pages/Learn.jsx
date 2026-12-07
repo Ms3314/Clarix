@@ -1,28 +1,34 @@
-import { useEffect, useRef, useState } from 'react'
-import { Folder, MessageSquare, Sparkles, FileText, ScrollText } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { BookOpen, Check, Folder, MessageSquare, PanelRight } from 'lucide-react'
 import api, { postStream } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import {
   keys, chatSessionsQuery, chatMessagesQuery, toSession,
-  useClassroomList, useResources, useChatMessages,
+  useClassroomList, useResources, useFolders, useChatMessages,
 } from '@/lib/queries'
 import PageLoader from '@/components/PageLoader'
 import LoadError from '@/components/LoadError'
 import { Button } from '@/components/ui/button'
-import { Select } from '@/components/ui/input'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import useLearnStore, { useLearnClassroom } from '@/stores/learnStore'
 import Message from '@/components/learn/Message'
 import Composer from '@/components/learn/Composer'
 import SourceDrawer from '@/components/learn/SourceDrawer'
+import ResourcePanel from '@/components/learn/ResourcePanel'
+import PickerMenu from '@/components/learn/PickerMenu'
+import { chaptersOf } from '@/components/learn/chapters'
+import { cn } from '@/lib/utils'
 import { setTutorUsage, spendAllTutorUsage } from '@/components/usage/tutorUsage'
 
-const SUGGESTIONS = [
-  'Summarise the key topics in my notes',
-  'Explain the most important concept like I am new to it',
-  'What do past papers usually ask about this subject?',
-]
+// From this width the resources sit beside the chat; below it they slide over it.
+const WIDE = '(min-width: 1024px)'
+const subscribeWide = (onChange) => {
+  const query = window.matchMedia(WIDE)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+const PANEL_KEY = 'clarix_learn_panel'
 
 const Learn = () => {
   const { data: classroomData, error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
@@ -34,11 +40,18 @@ const Learn = () => {
   const setClassroom = useLearnStore((s) => s.setClassroom)
   const resetLearn = useLearnStore((s) => s.reset)
   const classroomId = selectedClassroom?.id
-  const { data: resources = [] } = useResources(classroomId)
+  const { data: resources = [], isLoading: resourcesLoading } = useResources(classroomId)
+  const { data: folders = [] } = useFolders(classroomId)
+  const { chapters, loose } = chaptersOf(folders, resources)
+  const folderId = useLearnStore((s) => s.folderId)
+  const setChapter = useLearnStore((s) => s.setChapter)
+  const chapter = chapters.find((c) => c.id === folderId) || null
   const { data: messages = [], isLoading: messagesLoading } = useChatMessages(classroomId, activeSessionId)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const [showResources, setShowResources] = useState(false)
+  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches)
+  const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem(PANEL_KEY) !== 'closed')
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [source, setSource] = useState(null)
   const endRef = useRef(null)
   const scrollRef = useRef(null)
@@ -86,8 +99,19 @@ const Learn = () => {
     }
   }
 
-  const send = async (text = input) => {
-    const query = text.trim()
+  const togglePanel = () => {
+    if (!wide) return setSheetOpen(true)
+    localStorage.setItem(PANEL_KEY, panelOpen ? 'closed' : 'open')
+    setPanelOpen(!panelOpen)
+  }
+
+  const openSource = (s) => {
+    setSheetOpen(false)
+    setSource(s)
+  }
+
+  const send = async () => {
+    const query = input.trim()
     if (!query || busy || !selectedClassroom) return
     setInput('')
     setBusy(true)
@@ -122,7 +146,7 @@ const Learn = () => {
     let finished = false
 
     try {
-      await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, { query }, (events) => {
+      await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, { query, folder_id: chapter?.id ?? null }, (events) => {
         const text = events.filter((e) => e.type === 'token').map((e) => e.text).join('')
         if (text) showAnswer({ content: answer.content + text })
         const done = events.find((e) => e.type === 'done')
@@ -159,21 +183,21 @@ const Learn = () => {
     )
   }
 
+  const used = [...messages].reverse().find((m) => m.role === 'assistant')?.sources || []
+  const panel = (
+    <ResourcePanel chapters={chapters} loose={loose} chapter={chapter} loading={resourcesLoading} used={used} onOpen={openSource} />
+  )
+
   return (
     <div className="flex h-[calc(100dvh-var(--topbar))] overflow-hidden">
       <section className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-3">
+        <header className="flex items-center gap-3 border-b border-border bg-background px-4 py-2.5">
           <h1 className="sr-only">Learn</h1>
-          <Select
-            aria-label="Classroom"
-            wrapperClassName="max-w-[16rem]"
-            value={selectedClassroom?.id || ''}
-            onChange={(e) => setClassroom(e.target.value)}
-          >
-            {classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </Select>
-          <Button variant="outline" onClick={() => setShowResources(true)} className="ml-auto">
-            <Folder /> <span className="hidden sm:inline">Resources</span> ({resources.length})
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+            {selectedClassroom?.name} › <span className="font-medium text-foreground">{chapter?.name || 'All chapters'}</span>
+          </p>
+          <Button variant="outline" size="icon" onClick={togglePanel} aria-label="Resources" aria-pressed={wide ? panelOpen : sheetOpen} title="Resources">
+            <PanelRight />
           </Button>
         </header>
 
@@ -181,24 +205,30 @@ const Learn = () => {
           {messagesLoading ? (
             <div className="flex min-h-full items-center justify-center"><PageLoader compact label="Loading chat" /></div>
           ) : messages.length === 0 ? (
-            <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-6 py-10 text-center">
-              <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-primary/10 text-brand"><Sparkles className="size-7" strokeWidth={1.75} /></div>
-              <h2 className="text-3xl font-semibold text-foreground">What are you studying?</h2>
-              <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                Ask anything about {selectedClassroom?.name || 'your classroom'}. Answers come from its notes and past papers, with sources.
-              </p>
-              <div className="mt-6 grid w-full gap-2">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => send(s)}
-                    disabled={busy}
-                    className="rounded-xl border border-border bg-card px-4 py-3 text-left text-sm text-soft cursor-pointer transition-colors hover:border-primary hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+            <div className="mx-auto flex min-h-full max-w-lg flex-col items-center justify-center px-6 py-10">
+              <h2 className="mb-4 text-center text-3xl font-semibold text-foreground">What are you studying?</h2>
+              <ul className="w-full rounded-xl border border-border bg-card p-1.5 shadow-card">
+                {classrooms.map((c) => {
+                  const selected = c.id === classroomId
+                  return (
+                    <li key={c.id}>
+                      <button
+                        onClick={() => !selected && setClassroom(String(c.id))}
+                        aria-pressed={selected}
+                        className={cn(
+                          'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          selected ? 'bg-primary/10 text-foreground' : 'text-soft hover:bg-muted'
+                        )}
+                      >
+                        <BookOpen className="size-4 shrink-0 text-brand" />
+                        <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                        {selected && <Check className="size-4 shrink-0" />}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              <p className="mt-3 text-center text-xs text-muted-foreground">Answers come from its notes and past papers, with sources.</p>
             </div>
           ) : (
             <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
@@ -209,37 +239,31 @@ const Learn = () => {
           )}
         </div>
 
-        <Composer value={input} onChange={setInput} onSubmit={() => send()} disabled={!selectedClassroom} busy={busy} />
+        <Composer
+          value={input}
+          onChange={setInput}
+          onSubmit={send}
+          disabled={!selectedClassroom}
+          busy={busy}
+          placeholder={chapter && `Ask about ${chapter.name}…`}
+        >
+          <PickerMenu label="Classroom" icon={BookOpen} options={classrooms} value={classroomId} onChange={(id) => id !== classroomId && setClassroom(String(id))} />
+          <PickerMenu label="Chapter" icon={Folder} options={[{ id: null, name: 'All chapters' }, ...chapters]} value={chapter?.id ?? null} onChange={setChapter} />
+        </Composer>
       </section>
 
-      <Sheet open={showResources} onOpenChange={setShowResources}>
-        <SheetContent className="flex flex-col gap-4 bg-card">
-          <SheetHeader>
-            <SheetTitle>Resources</SheetTitle>
-            <SheetDescription>What the tutor can answer from in {selectedClassroom?.name}.</SheetDescription>
+      {wide && panelOpen && (
+        <aside aria-label="Resources" className="flex w-72 shrink-0 flex-col border-l border-border bg-card">
+          <h2 className="border-b border-border px-4 py-3.5 text-sm font-semibold text-foreground">Resources</h2>
+          {panel}
+        </aside>
+      )}
+      <Sheet open={!wide && sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent aria-describedby={undefined} className="flex flex-col gap-0 bg-card p-0">
+          <SheetHeader className="border-b border-border px-4 py-3.5 text-left">
+            <SheetTitle className="text-sm font-semibold">Resources</SheetTitle>
           </SheetHeader>
-          {resources.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No resources yet. Upload PDFs in the classroom so the tutor can use them.</p>
-          ) : (
-            <ul className="-mx-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
-              {resources.map((r) => {
-                const pastPaper = r.resource_type === 'pyq'
-                const Icon = pastPaper ? ScrollText : FileText
-                return (
-                  <li key={r.id}>
-                    <button
-                      onClick={() => { setSource({ name: r.filename, file_url: r.file_url, kind: pastPaper ? 'pyq' : 'notes' }); setShowResources(false) }}
-                      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left text-sm text-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Icon className="size-4 shrink-0 text-brand" />
-                      <span className="min-w-0 flex-1 truncate">{r.filename}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">{pastPaper ? 'Past paper' : r.resource_type === 'other' ? 'Other' : 'Notes'}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+          {panel}
         </SheetContent>
       </Sheet>
 

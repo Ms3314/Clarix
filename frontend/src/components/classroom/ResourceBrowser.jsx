@@ -1,28 +1,11 @@
 import { useState, useMemo, useCallback, useRef } from 'react'
-import { Document, Thumbnail, pdfjs } from 'react-pdf'
+import PdfThumb from '@/components/PdfThumb'
 import { Trash2, Plus, X, Upload, Folder, FolderOpen } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { plural } from '@/lib/format'
-
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
-
-function PdfThumb({ fileUrl, size = 80 }) {
-  const w = Math.round(size * 0.72)
-  const h = size
-  return (
-    <div
-      className="overflow-hidden rounded-lg border border-border bg-card"
-      style={{ width: w, height: h }}
-    >
-      <Document file={fileUrl} loading={null} error={null}>
-        <Thumbnail pageNumber={1} width={w} />
-      </Document>
-    </div>
-  )
-}
 
 export default function ResourceBrowser({
   folders,

@@ -68,6 +68,7 @@ class CreateSessionRequest(BaseModel):
 
 class SendMessageRequest(BaseModel):
     query: str
+    folder_id: uuid.UUID | None = None  # answer from this folder (a chapter) only
 
 
 class UpdateResourceRequest(BaseModel):
@@ -626,14 +627,30 @@ async def get_session(
     }
 
 
-def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_id: uuid.UUID, history: list, done: dict):
+def _chapter_resource_ids(db: Session, classroom_id: uuid.UUID, folder_id: uuid.UUID) -> list[str]:
+    """Ids of the files in a folder and its sub-folders."""
+    folders = db.query(Folder).filter(Folder.classroom_id == classroom_id).all()
+    inside = {folder_id}
+    if folder_id not in {f.id for f in folders}:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chapter not found")
+    while True:
+        children = {f.id for f in folders if f.parent_id in inside} - inside
+        if not children:
+            break
+        inside |= children
+    rows = db.query(Resource.id).filter(Resource.classroom_id == classroom_id, Resource.folder_id.in_(inside)).all()
+    return [str(row.id) for row in rows]
+
+
+def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_id: uuid.UUID, history: list, done: dict,
+                 resource_ids: list[str] | None = None):
     """Generate and save one tutor answer, putting its events on `out`.
 
     Runs on its own thread, so the answer is saved even if the browser stops reading.
     """
     try:
         answer, sources = "", []
-        for kind, value in stream_rag_response(query, classroom_id, history):
+        for kind, value in stream_rag_response(query, classroom_id, history, resource_ids):
             if kind == "token":
                 answer += value
                 out.put({"type": "token", "text": value})
@@ -696,6 +713,8 @@ def send_message(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
+    resource_ids = _chapter_resource_ids(db, classroom_id, request.folder_id) if request.folder_id else None
+
     consume_tutor(db, user)
 
     # Read the history before saving the new question, so it holds exactly the earlier turns.
@@ -717,7 +736,7 @@ def send_message(
     db.close()  # the answer takes a while; do not hold a connection for it
 
     events: queue.Queue = queue.Queue()
-    threading.Thread(target=_answer_into, args=(events, request.query, classroom_id, session_id, history, done)).start()
+    threading.Thread(target=_answer_into, args=(events, request.query, classroom_id, session_id, history, done, resource_ids)).start()
 
     # Server-sent events: "token" pieces, then one "done" with the saved message and its sources.
     return StreamingResponse(

@@ -3,7 +3,7 @@ import { Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 
-export default function Composer({ value, onChange, onSubmit, disabled, busy }) {
+export default function Composer({ value, onChange, onSubmit, disabled, busy, placeholder, children }) {
   const ref = useRef(null)
 
   const resize = (el) => {
@@ -25,7 +25,7 @@ export default function Composer({ value, onChange, onSubmit, disabled, busy }) 
           rows={1}
           value={value}
           disabled={disabled}
-          placeholder="Ask about your notes or past papers…"
+          placeholder={placeholder || 'Ask about your notes…'}
           aria-label="Message"
           className="max-h-[200px] min-h-11 resize-none py-2.5 text-base"
           onChange={(e) => {
@@ -40,7 +40,8 @@ export default function Composer({ value, onChange, onSubmit, disabled, busy }) 
           <Send />
         </Button>
       </form>
-      <p className="mx-auto mt-2 max-w-3xl text-center text-2xs text-muted-foreground">
+      <div className="mx-auto mt-1 flex max-w-3xl gap-1">{children}</div>
+      <p className="mx-auto mt-1 max-w-3xl text-center text-2xs text-muted-foreground">
         Answers come from your classroom's notes and past papers. AI can make mistakes, so check the sources.
       </p>
     </div>

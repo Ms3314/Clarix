@@ -76,7 +76,7 @@ export const useClassroom = (id) =>
 export const useStudents = (id) => useQuery(classroomList(id, 'students', PEOPLE))
 export const usePending = (id, enabled) => useQuery({ ...classroomList(id, 'pending', PEOPLE), enabled })
 export const useResources = (id) => useQuery({ ...classroomList(id, 'resources', STRUCTURE), enabled: !!id })
-export const useFolders = (id) => useQuery(classroomList(id, 'folders', STRUCTURE))
+export const useFolders = (id) => useQuery({ ...classroomList(id, 'folders', STRUCTURE), enabled: !!id })
 export const useAnnouncements = (id) => useQuery(classroomList(id, 'announcements', FEED))
 export const useQuizzes = (id) => useQuery(classroomList(id, 'quizzes', FEED))
 

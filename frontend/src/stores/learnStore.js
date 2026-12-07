@@ -1,13 +1,15 @@
 import { create } from 'zustand'
 import { useClassroomList } from '@/lib/queries'
 
-// Which classroom and chat the Learn page is on. The sidebar lists the chats, so both read this.
+// Which classroom, chapter and chat the Learn page is on. The sidebar lists the chats, so both read this.
 const useLearnStore = create((set) => ({
   classroomId: null,
+  folderId: null, // the chapter; null is all of them
   sessionId: null,
-  setClassroom: (classroomId) => set({ classroomId, sessionId: null }),
+  setClassroom: (classroomId) => set({ classroomId, folderId: null, sessionId: null }),
+  setChapter: (folderId) => set({ folderId }),
   openSession: (sessionId) => set({ sessionId }), // null is a new, not yet saved, chat
-  reset: () => set({ classroomId: null, sessionId: null }),
+  reset: () => set({ classroomId: null, folderId: null, sessionId: null }),
 }))
 
 // The chosen classroom, or the first one. Derived during render so cached chats are there on the first frame.
