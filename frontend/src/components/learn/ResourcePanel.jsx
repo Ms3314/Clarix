@@ -26,11 +26,9 @@ function Files({ resources, onOpen }) {
   )
 }
 
-// The classroom's files by chapter, and what the latest answer was built from.
-export default function ResourcePanel({ chapters, loose, chapter, loading, used, onOpen }) {
-  const groups = chapter
-    ? [chapter]
-    : [...chapters, ...(loose.length ? [{ id: 'loose', name: chapters.length ? 'Other' : null, resources: loose }] : [])]
+// The classroom's files by folder, and what the latest answer was built from.
+export default function ResourcePanel({ folders, loose, loading, used, onOpen }) {
+  const groups = [...folders, ...(loose.length ? [{ id: 'loose', name: folders.length ? 'Other' : null, resources: loose }] : [])]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

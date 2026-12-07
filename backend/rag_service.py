@@ -285,14 +285,11 @@ def query_resources(
     chunk_type: str | dict | None = None,
     answer_type: str | None = None,
     year: int | None = None,
-    resource_ids: list[str] | None = None,
 ):
     try:
         vectorstore = get_vectorstore(classroom_id)
 
         where: dict = {}
-        if resource_ids is not None:
-            where["resource_id"] = {"$in": resource_ids}
         if chunk_type:
             where["chunk_type"] = chunk_type
         if answer_type:
@@ -405,17 +402,9 @@ def _visible(raw: str) -> str:
     return text.strip()
 
 
-def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None,
-                        resource_ids: list[str] | None = None):
-    """Yields ("token", text) for each new piece of the answer, then ("sources", list) once.
-
-    resource_ids limits the search to those files (one chapter); None searches the whole classroom.
-    """
-    results = [] if resource_ids == [] else query_resources(query, classroom_id, resource_ids=resource_ids)
-    if not results and resource_ids is not None:
-        yield "token", "No relevant information found in this chapter. Switch to All chapters to search the whole classroom."
-        yield "sources", []
-        return
+def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
+    """Yields ("token", text) for each new piece of the answer, then ("sources", list) once."""
+    results = query_resources(query, classroom_id)
     if not results:
         yield "token", (
             "No relevant information found in the classroom resources. "

@@ -1,5 +1,5 @@
-// A chapter is a top-level folder of the classroom, with everything inside it. Folders with no files are left out.
-export function chaptersOf(folders, resources) {
+// The classroom's files by top-level folder (sub-folders included). Folders with no files are left out.
+export function groupByFolder(folders, resources) {
   const byId = new Map(folders.map((f) => [f.id, f]))
   const topOf = (folderId) => {
     let folder = byId.get(folderId)
@@ -13,9 +13,9 @@ export function chaptersOf(folders, resources) {
     if (!top) loose.push(r)
     else files.set(top.id, [...(files.get(top.id) || []), r])
   }
-  const chapters = folders
+  const grouped = folders
     .filter((f) => files.has(f.id))
     .map((f) => ({ id: f.id, name: f.name, resources: files.get(f.id) }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-  return { chapters, loose }
+  return { grouped, loose }
 }

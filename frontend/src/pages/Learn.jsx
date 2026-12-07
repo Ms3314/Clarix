@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, Check, Folder, List, MessageSquare } from 'lucide-react'
+import { BookOpen, Check, List, MessageSquare } from 'lucide-react'
 import api, { postStream } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import {
@@ -16,7 +16,7 @@ import Composer from '@/components/learn/Composer'
 import SourceDrawer from '@/components/learn/SourceDrawer'
 import ResourcePanel from '@/components/learn/ResourcePanel'
 import PickerMenu from '@/components/learn/PickerMenu'
-import { chaptersOf } from '@/components/learn/chapters'
+import { groupByFolder } from '@/components/learn/folders'
 import { cn } from '@/lib/utils'
 import { setTutorUsage, spendAllTutorUsage } from '@/components/usage/tutorUsage'
 
@@ -32,10 +32,7 @@ const Learn = () => {
   const classroomId = selectedClassroom?.id
   const { data: resources = [], isLoading: resourcesLoading } = useResources(classroomId)
   const { data: folders = [] } = useFolders(classroomId)
-  const { chapters, loose } = chaptersOf(folders, resources)
-  const folderId = useLearnStore((s) => s.folderId)
-  const setChapter = useLearnStore((s) => s.setChapter)
-  const chapter = chapters.find((c) => c.id === folderId) || null
+  const { grouped, loose } = groupByFolder(folders, resources)
   const { data: messages = [], isLoading: messagesLoading } = useChatMessages(classroomId, activeSessionId)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -140,7 +137,7 @@ const Learn = () => {
     let finished = false
 
     try {
-      await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, { query, folder_id: chapter?.id ?? null }, (events) => {
+      await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, { query }, (events) => {
         const text = events.filter((e) => e.type === 'token').map((e) => e.text).join('')
         if (text) showAnswer({ content: answer.content + text })
         const done = events.find((e) => e.type === 'done')
@@ -183,9 +180,7 @@ const Learn = () => {
     <div className="relative flex h-[calc(100dvh-var(--topbar))] flex-col overflow-hidden">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border pl-[calc(1rem+var(--edge))] pr-3">
         <h1 className="sr-only">Learn</h1>
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          {selectedClassroom?.name} › <span className="font-medium text-foreground">{chapter?.name || 'All chapters'}</span>
-        </p>
+        <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{selectedClassroom?.name}</p>
         <Button ref={panelButtonRef} variant="ghost" size="icon" onClick={() => setPanelOpen((o) => !o)} aria-label="Resources" aria-expanded={panelOpen} title="Resources" className={cn(panelOpen && 'bg-muted')}>
           <List />
         </Button>
@@ -235,16 +230,14 @@ const Learn = () => {
         onSubmit={send}
         disabled={!selectedClassroom}
         busy={busy}
-        placeholder={chapter && `Ask about ${chapter.name}…`}
       >
         <PickerMenu label="Classroom" icon={BookOpen} options={classrooms} value={classroomId} onChange={(id) => id !== classroomId && setClassroom(String(id))} />
-        <PickerMenu label="Chapter" icon={Folder} options={[{ id: null, name: 'All chapters' }, ...chapters]} value={chapter?.id ?? null} onChange={setChapter} />
       </Composer>
 
       {panelOpen && (
         <aside ref={panelRef} aria-label="Resources" className="absolute right-3 top-16 z-10 flex max-h-[calc(100%-4.75rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl">
           <h2 className="px-4 pb-1 pt-4 text-sm font-semibold text-foreground">Resources</h2>
-          <ResourcePanel chapters={chapters} loose={loose} chapter={chapter} loading={resourcesLoading} used={used} onOpen={setSource} />
+          <ResourcePanel folders={grouped} loose={loose} loading={resourcesLoading} used={used} onOpen={setSource} />
         </aside>
       )}
 

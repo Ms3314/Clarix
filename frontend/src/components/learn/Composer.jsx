@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-export default function Composer({ value, onChange, onSubmit, disabled, busy, placeholder, children }) {
+export default function Composer({ value, onChange, onSubmit, disabled, busy, children }) {
   const ref = useRef(null)
 
   const resize = (el) => {
@@ -27,7 +27,7 @@ export default function Composer({ value, onChange, onSubmit, disabled, busy, pl
           rows={1}
           value={value}
           disabled={disabled}
-          placeholder={placeholder || 'Ask about your notes…'}
+          placeholder="Ask about your notes…"
           aria-label="Message"
           className="block max-h-[200px] w-full resize-none bg-transparent px-2 py-1.5 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           onChange={(e) => {
