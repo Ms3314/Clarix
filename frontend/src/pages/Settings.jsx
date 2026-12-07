@@ -125,7 +125,7 @@ export default function SettingsPage() {
   const handleLogout = () => {
     logout()
     toast.success("Logged out successfully")
-    navigate("/")
+    navigate("/login")
   }
 
   if (loading) {

@@ -62,7 +62,7 @@ export default () => {
 
   const handleLogin = () => {
     localStorage.setItem('join_redirect', code)
-    navigate('/')
+    navigate('/login')
   }
 
   const colors = ['#4a7c59', '#7c4a4a', '#4a5f7c', '#7c6a4a', '#4a6b7c', '#6a4a7c']

@@ -10,7 +10,9 @@ Path alias `@` -> `src` (`frontend/vite.config.js`). Scripts: `npm run dev | bui
 
 | Route | Page | Guard |
 | --- | --- | --- |
-| `/` | `Index` - login / register toggle (register has a student/teacher role picker) | `GuestRoute` (redirects to `/dashboard` if a token exists) |
+| `/` | `Landing` - public landing page (hero with a static tutor preview in `components/landing/TutorPreview`, features, pipeline, dev-split eval numbers, links to `/demo`) | `GuestRoute` (redirects to `/dashboard` if a token exists) |
+| `/login` | `Index` - login / register toggle (register has a student/teacher role picker) | `GuestRoute` |
+| `/demo`, `/demo/enter` | `DemoLanding` / `DemoEnter` - email-gated demo | none |
 | `/forgot-password` | `ForgotPassword` - asks for an email, shows a generic confirmation | guests only |
 | `/reset-password?token=` | `ResetPassword` - new password form, then back to sign in | none |
 | `/join/:code` | `JoinPage` - public classroom preview + join | none |
@@ -21,7 +23,7 @@ Path alias `@` -> `src` (`frontend/vite.config.js`). Scripts: `npm run dev | bui
 | `/settings` | `Settings` - profile picture, account info, logout | `ProtectedLayout` |
 | `*` | `NotFound` | none |
 
-Guards only check that `localStorage['clarix_token']` exists; real validation happens when an API call returns 401 (axios interceptor clears the token and sets `window.location.href = '/'`).
+Guards only check that `localStorage['clarix_token']` exists; real validation happens when an API call returns 401 (axios interceptor clears the token and sets `window.location.href = '/login'`).
 `AuthHydrator` calls `authStore.hydrate()` on load. `App.jsx` mounts both sonner's `<Toaster>` and a local `ui/toaster.jsx` that renders `null` (stub); toasts are sonner only.
 
 ## State (`src/stores/`, Zustand)
@@ -44,11 +46,11 @@ Guards only check that `localStorage['clarix_token']` exists; real validation ha
 - **CreateClassroom** / **ClassroomSettings** - name, description, subject, syllabus (read by the AI tutor), icon (sigma/flask/scroll), banner (upload or preset Unsplash image URL), public/private, feature toggles; create also takes co-teacher emails.
 - **Settings** - `GET /profile/me/details`, upload (client-side 5 MB check) / delete profile picture, logout.
 - **Index** - `POST /auth/login`, `POST /auth/signup`; errors surface through `alert()`.
-- **JoinPage** - `GET /classrooms/info/{code}`, then `POST /classrooms/join`; logged-out users are sent to `/` with `join_redirect` saved.
+- **JoinPage** - `GET /classrooms/info/{code}`, then `POST /classrooms/join`; logged-out users are sent to `/login` with `join_redirect` saved.
 
 ## API layer
 
-`src/lib/api.js`: axios instance, `baseURL: 'http://localhost:8000'` (**hardcoded, no env var**), `withCredentials: true`, Bearer header from localStorage, 401 -> clear token + redirect to `/`.
+`src/lib/api.js`: axios instance, `baseURL: 'http://localhost:8000'` (**hardcoded, no env var**), `withCredentials: true`, Bearer header from localStorage, 401 -> clear token + redirect to `/login`.
 Backend endpoints with **no frontend caller**: `DELETE /classrooms/{id}`, `DELETE .../students/{sid}`, `PUT .../folders/{fid}` (rename), `PUT .../resources/{rid}` (rename), `PUT .../resources/move-batch`, `GET .../chat/history`, `GET /profile/{user_id}/picture`.
 All endpoints are listed in [backend.md](backend.md).
 

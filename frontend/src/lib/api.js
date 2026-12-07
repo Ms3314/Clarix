@@ -26,7 +26,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('clarix_token'); // ✅ clear token on 401
       // Public pages (demo landing) keep working with a stale token; only the token is cleared.
-      if (!window.location.pathname.startsWith('/demo')) window.location.href = '/';
+      if (!window.location.pathname.startsWith('/demo')) window.location.href = '/login';
     }
     return Promise.reject(error);
   }

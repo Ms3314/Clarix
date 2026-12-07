@@ -50,7 +50,7 @@ export const AppSidebar = ({ ...props }) => {
 
   const handleLogout = () => {
     logout()
-    navigate("/")
+    navigate("/login")
   }
 
   const isActive = (path) => location.pathname === path

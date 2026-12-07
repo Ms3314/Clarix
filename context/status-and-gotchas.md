@@ -67,3 +67,4 @@ None in the repo root. Old docs were removed on 2026-12-06 (git history has them
 - 2026-10-26 - initial snapshot from a full read of the repo.
 - 2026-10-27 - re-verified after the `backend/` + `frontend/` rename and the move of old docs to `archive/`; Streamlit demo removed from docs; added bugs 10, 11, 15-18; removed the doc-drift table for archived docs.
 - 2026-12-06 - removed `context/archive/` (superseded, unreferenced); quiz generation now uses past-paper questions as style hints and an optional `include_past_papers` source toggle.
+- 2026-12-07 - added the public landing page at `/`; sign-in moved to `/login`.

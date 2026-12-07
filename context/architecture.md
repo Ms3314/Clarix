@@ -54,7 +54,7 @@ Not tracked any more: root `todosapp.db`, root `package-lock.json` (only `fronte
 
 **Login.** `POST /auth/login` -> JWT (20 min) returned in body *and* set as httpOnly cookie `clarix_token`.
 `Index.jsx` stores the body token in `localStorage['clarix_token']`; the axios request interceptor adds `Authorization: Bearer`.
-`get_current_user` reads the cookie first, then the header. Any 401 -> frontend clears the token and hard-redirects to `/`.
+`get_current_user` reads the cookie first, then the header. Any 401 -> frontend clears the token and hard-redirects to `/login`.
 If a visitor came from `/join/:code` while logged out, `JoinPage` saves `localStorage['join_redirect']` and `Index` returns them there after login.
 
 **Create classroom -> join.** Teacher `POST /classrooms/` (gets a 6-char uppercase `invite_code`; optional co-teachers by email).

@@ -40,7 +40,7 @@ export default function ForgotPassword() {
           <Button type="submit" size="lg" disabled={loading || !email}>{loading ? "Sending…" : "Send reset link"}</Button>
         </form>
       )}
-      <Link to="/" className="mt-6 block text-center text-sm font-medium text-brand hover:underline">Back to sign in</Link>
+      <Link to="/login" className="mt-6 block text-center text-sm font-medium text-brand hover:underline">Back to sign in</Link>
     </AuthCard>
   );
 }

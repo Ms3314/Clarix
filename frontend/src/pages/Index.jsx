@@ -72,12 +72,9 @@ export default () => {
         <div className="absolute bottom-[120px] left-[-60px] w-[200px] h-[200px] rounded-full bg-primary/8" />
         <div className="absolute top-[40%] right-[20%] w-[120px] h-[120px] rounded-full bg-primary/4" />
 
-        <img
-          src={
-            "/icon.png"
-          }
-          className="w-[56px] h-[54px] object-fill relative z-10"
-        />
+        <Link to="/" aria-label="Clarix home" className="relative z-10 w-fit">
+          <img src="/icon.png" alt="" className="w-[56px] h-[54px] object-fill" />
+        </Link>
         <div className="flex-1 flex flex-col justify-center pb-20 pl-10 relative z-10">
           <div className="flex flex-col gap-5">
             <h1 className="text-foreground text-5xl font-semibold leading-[1.1] tracking-tight max-w-[520px]">
@@ -96,12 +93,9 @@ export default () => {
         <div className="w-full max-w-[400px]">
           {/* Mobile Logo */}
           <div className="lg:hidden flex flex-col items-center mb-8">
-            <img
-              src={
-                "/icon.png"
-              }
-              className="w-[52px] h-[50px] mb-3 object-fill"
-            />
+            <Link to="/" aria-label="Clarix home">
+              <img src="/icon.png" alt="" className="w-[52px] h-[50px] mb-3 object-fill" />
+            </Link>
             <span className="text-foreground text-xl font-bold text-center">
               The Classroom of your Dreams !!
             </span>

@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
 const HIGHLIGHTS = [
-  { icon: MessageSquareQuote, title: "A tutor that cites its sources", text: "Answers come from the class notes and past papers, with the page or question shown next to each claim." },
-  { icon: BookOpenCheck, title: "Quizzes grounded in the notes", text: "Teachers generate questions from the uploaded material; students get an explanation for every answer." },
+  { icon: MessageSquareQuote, title: "A tutor that cites its sources", text: "Answers come from the class notes and past papers, with the pages and past-paper questions listed under each one." },
+  { icon: BookOpenCheck, title: "Quizzes grounded in the notes", text: "Teachers generate questions from the uploaded material, each with an explanation and the line it came from." },
   { icon: GraduationCap, title: "Built for a real classroom", text: "Teachers, students, announcements, folders and invite codes, all in one place." },
 ];
 
@@ -44,7 +44,7 @@ export default function DemoLanding() {
         <Link to="/" className="text-xl font-semibold tracking-tight text-foreground">Clarix</Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Button asChild variant="outline" size="sm"><Link to="/">Sign in</Link></Button>
+          <Button asChild variant="outline" size="sm"><Link to="/login">Sign in</Link></Button>
         </div>
       </header>
 

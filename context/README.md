@@ -1,6 +1,6 @@
 # Clarix - Context Index
 
-Last verified against code: 2026-10-27 (quiz section updated 2026-12-06)
+Last verified against code: 2026-10-27 (quiz section updated 2026-12-06, frontend routes 2026-12-07)
 
 Clarix is an AI-assisted classroom platform. Teachers create classrooms, upload PDFs (notes, past-year question papers) and build quizzes;
 students join by invite code, chat with an AI tutor that answers from the classroom's indexed PDFs (RAG), and take quizzes.

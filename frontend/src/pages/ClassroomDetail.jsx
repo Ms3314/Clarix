@@ -79,7 +79,7 @@ const ClassroomDetail = () => {
         await Promise.all([fetchUser(), fetchAll(numericId)])
       } catch (error) {
         toast.error('Failed to load classroom')
-        if (error.response?.status === 401) navigate('/')
+        if (error.response?.status === 401) navigate('/login')
       } finally {
         setPageLoading(false)
       }

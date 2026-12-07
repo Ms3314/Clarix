@@ -6,6 +6,7 @@ import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import useAuthStore from "@/stores/authStore";
 import Index from "./pages/Index";
+import Landing from "./pages/Landing";
 import DemoLanding from "./pages/DemoLanding";
 import DemoEnter from "./pages/DemoEnter";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -34,7 +35,7 @@ const AuthHydrator = () => {
 
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('clarix_token');
-  if (!token) return <Navigate to="/" replace />;
+  if (!token) return <Navigate to="/login" replace />;
   return children;
 };
 
@@ -46,7 +47,7 @@ const GuestRoute = ({ children }) => {
 
 const ProtectedLayout = () => {
   const token = localStorage.getItem('clarix_token');
-  if (!token) return <Navigate to="/" replace />;
+  if (!token) return <Navigate to="/login" replace />;
 
   return (
     <AppLayout>
@@ -61,7 +62,8 @@ const App = () => (
     <BrowserRouter>
       <AuthHydrator />
       <Routes>
-        <Route path="/" element={<GuestRoute><Index /></GuestRoute>} />
+        <Route path="/" element={<GuestRoute><Landing /></GuestRoute>} />
+        <Route path="/login" element={<GuestRoute><Index /></GuestRoute>} />
         <Route path="/demo" element={<DemoLanding />} />
         <Route path="/demo/enter" element={<DemoEnter />} />
         <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
