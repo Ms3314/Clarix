@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import api from '@/lib/api'
 import { toast } from 'sonner'
+import { useQuery } from '@tanstack/react-query'
 import { queryClient } from '@/lib/queryClient'
 import { useQuizzes, quizScoresQuery, refreshQuizzes } from '@/lib/queries'
 
@@ -40,9 +41,15 @@ export default function QuizTab({ classroomId, isTeacher }) {
   const [submitting, setSubmitting] = useState(false)
   const [attemptResult, setAttemptResult] = useState(null)
 
-  const [attempts, setAttempts] = useState([])
-  const [leaderboard, setLeaderboard] = useState([])
   const [loadingScores, setLoadingScores] = useState(false)
+
+  // The buttons below load these once; from then on they show from cache and refetch behind the screen.
+  const { data: attempts = [] } = useQuery({
+    ...quizScoresQuery(classroomId, selectedQuizId, 'attempts'), enabled: mode === 'scores',
+  })
+  const { data: leaderboard = [] } = useQuery({
+    ...quizScoresQuery(classroomId, selectedQuizId, 'leaderboard'), enabled: mode === 'leaderboard',
+  })
 
   const resetForm = () => {
     setFormTitle('')
@@ -272,7 +279,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
   const handleViewScores = async () => {
     setLoadingScores(true)
     try {
-      setAttempts(await queryClient.fetchQuery(quizScoresQuery(classroomId, selectedQuizId, 'attempts')))
+      await queryClient.ensureQueryData(quizScoresQuery(classroomId, selectedQuizId, 'attempts'))
       setMode('scores')
     } catch {
       toast.error('Failed to load scores')
@@ -284,7 +291,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
   const handleViewLeaderboard = async () => {
     setLoadingScores(true)
     try {
-      setLeaderboard(await queryClient.fetchQuery(quizScoresQuery(classroomId, selectedQuizId, 'leaderboard')))
+      await queryClient.ensureQueryData(quizScoresQuery(classroomId, selectedQuizId, 'leaderboard'))
       setMode('leaderboard')
     } catch {
       toast.error('Failed to load leaderboard')
@@ -352,7 +359,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
     return (
       <div className="space-y-6 animate-fade-in max-w-4xl">
         <button
-          onClick={() => { setMode('detail'); setAttempts([]) }}
+          onClick={() => { setMode('detail') }}
           className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
@@ -402,7 +409,7 @@ export default function QuizTab({ classroomId, isTeacher }) {
     return (
       <div className="space-y-6 animate-fade-in max-w-4xl">
         <button
-          onClick={() => { setMode('detail'); setLeaderboard([]) }}
+          onClick={() => { setMode('detail') }}
           className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />

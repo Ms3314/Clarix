@@ -23,14 +23,17 @@ const SUGGESTIONS = [
 ]
 
 const Learn = () => {
-  const { data: classrooms = [], error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
+  const { data: classroomData, error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
+  const classrooms = classroomData || []
 
-  const [selectedClassroom, setSelectedClassroom] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
+  // Derived during render so cached chats and files are there on the first frame.
+  const selectedClassroom = classrooms.find((c) => String(c.id) === selectedId) || classrooms[0] || null
   const [activeSessionId, setActiveSessionId] = useState(null)
   const classroomId = selectedClassroom?.id
   const { data: resources = [] } = useResources(classroomId)
   const { data: sessions = [], isLoading: sessionsLoading } = useChatSessions(classroomId)
-  const { data: messages = [] } = useChatMessages(classroomId, activeSessionId)
+  const { data: messages = [], isLoading: messagesLoading } = useChatMessages(classroomId, activeSessionId)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -40,17 +43,13 @@ const Learn = () => {
   const endRef = useRef(null)
 
   useEffect(() => {
-    if (classrooms.length > 0 && !selectedClassroom) setSelectedClassroom(classrooms[0])
-  }, [classrooms])
-
-  useEffect(() => {
-    if (!selectedClassroom) return
+    if (!classroomId) return
     setActiveSessionId(null)
     setSource(null)
-    api.get(`/classrooms/${selectedClassroom.id}/chat/usage`)
+    api.get(`/classrooms/${classroomId}/chat/usage`)
       .then((r) => setUsage(r.data))
       .catch(() => setUsage(null))
-  }, [selectedClassroom])
+  }, [classroomId])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -136,8 +135,8 @@ const Learn = () => {
     }
   }
 
-  if (classroomsLoading && classrooms.length === 0) return <PageLoader label="Loading your classrooms" />
-  if (classroomsError && classrooms.length === 0) return <LoadError error={classroomsError} onRetry={() => refetchClassrooms()} />
+  if (classroomsLoading) return <PageLoader label="Loading your classrooms" />
+  if (classroomsError && !classroomData) return <LoadError error={classroomsError} onRetry={() => refetchClassrooms()} />
   if (classrooms.length === 0) {
     return (
       <EmptyState
@@ -184,7 +183,7 @@ const Learn = () => {
             aria-label="Classroom"
             wrapperClassName="max-w-[16rem]"
             value={selectedClassroom?.id || ''}
-            onChange={(e) => setSelectedClassroom(classrooms.find((c) => String(c.id) === e.target.value))}
+            onChange={(e) => setSelectedId(e.target.value)}
           >
             {classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
@@ -215,7 +214,9 @@ const Learn = () => {
         )}
 
         <div className="flex-1 overflow-y-auto">
-          {messages.length === 0 ? (
+          {messagesLoading ? (
+            <div className="flex min-h-full items-center justify-center"><PageLoader compact label="Loading chat" /></div>
+          ) : messages.length === 0 ? (
             <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-6 py-10 text-center">
               <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-primary/10 text-brand"><Sparkles className="size-7" strokeWidth={1.75} /></div>
               <h2 className="text-3xl font-semibold text-foreground">What are you studying?</h2>

@@ -30,7 +30,7 @@ Guards only check that `localStorage['clarix_token']` exists; real validation ha
 
 ### Caching (`src/lib/queries.js`, `src/lib/queryClient.js`)
 
-Server data is read through TanStack Query: cached data renders at once, and anything older than its stale time is refetched in the background when a screen mounts or the window regains focus (not for chat messages). Nothing polls. The cache is **memory only** (a reload starts empty) and unused entries are dropped after 30 min.
+Server data is read through TanStack Query: cached data renders at once, and anything older than its stale time is refetched in the background when a screen mounts, a classroom tab is switched, or the window regains focus (not for chat messages). Spinners are only for data never loaded in this session. Nothing polls. The cache is **memory only** (a reload starts empty) and entries are kept until reload or logout.
 
 | Data | Stale after | Refreshed early by |
 | --- | --- | --- |

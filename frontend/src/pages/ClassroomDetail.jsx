@@ -80,6 +80,12 @@ const ClassroomDetail = () => {
     fetchUser().finally(() => setUserLoading(false))
   }, [numericId])
 
+  // The tabs share one page, so switching them mounts nothing; refetch whatever has gone stale here.
+  useEffect(() => {
+    // cancelRefetch: false joins a request already in flight instead of sending it again.
+    queryClient.refetchQueries({ queryKey: keys.classroom(numericId), type: 'active', stale: true }, { cancelRefetch: false })
+  }, [activeTab])
+
   const saveEditedName = async (e) => {
     e.preventDefault()
     if (!editName.trim()) return
@@ -266,7 +272,11 @@ const ClassroomDetail = () => {
     setShowAIModal(false)
   }
 
-  if (userLoading || pageQueries.some((q) => q.isLoading)) {
+  // A spinner only for what has never loaded. A request that failed before retries behind the page.
+  const firstLoad = classroom
+    ? pageQueries.some((q) => q.isLoading && !q.isFetched)
+    : classroomQuery.isLoading
+  if (userLoading || firstLoad) {
     return (
       <PageLoader label="Loading classroom" />
     )

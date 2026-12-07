@@ -24,7 +24,8 @@ import { useClassroomList, useTeacherResources, refreshClassroomList } from '@/l
 const Dashboard = () => {
   const user = useAuthStore((s) => s.user)
   const fetchUser = useAuthStore((s) => s.fetchUser)
-  const { data: classrooms = [], error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
+  const { data: classroomData, error: classroomsError, isLoading: classroomsLoading, refetch: refetchClassrooms } = useClassroomList()
+  const classrooms = classroomData || []
   const { data: resources = [], isLoading: resourcesLoading } = useTeacherResources(user?.role === 'teacher')
   const [userLoading, setUserLoading] = useState(!user)
   const [copiedId, setCopiedId] = useState(null)
@@ -79,7 +80,7 @@ const Dashboard = () => {
     )
   }
 
-  if (classroomsError && classrooms.length === 0) {
+  if (classroomsError && !classroomData) {
     return (
       <LoadError
         error={classroomsError}
