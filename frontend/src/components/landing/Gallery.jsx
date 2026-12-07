@@ -5,8 +5,8 @@ import { useTheme } from "@/components/theme-provider";
 const files = import.meta.glob("@/assets/shots/*.{webp,png}", { eager: true, import: "default" });
 
 const SHOTS = [
-  { name: "dashboard", title: "Everything in one place", text: "Your classes, quizzes and activity at a glance." },
   { name: "tutor", title: "Answers with sources", text: "Ask a question and see exactly where in the notes it came from." },
+  { name: "dashboard", title: "Everything in one place", text: "Your classes and resources at a glance." },
   { name: "classroom", title: "A classroom that runs itself", text: "Notes, announcements and quizzes, shared with one code." },
   { name: "quiz", title: "Quizzes from your notes", text: "Review, edit and share in minutes." },
 ];
@@ -34,6 +34,8 @@ export default function Gallery() {
             <img
               src={s.src}
               alt={`${s.title}: screenshot of the Clarix demo classroom`}
+              width={1800}
+              height={1125}
               loading="lazy"
               decoding="async"
               className="w-full rounded-2xl border border-border shadow-card"
