@@ -3,7 +3,7 @@ import { Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 
-export default function Composer({ value, onChange, onSubmit, disabled, busy, usage }) {
+export default function Composer({ value, onChange, onSubmit, disabled, busy }) {
   const ref = useRef(null)
 
   const resize = (el) => {
@@ -42,13 +42,6 @@ export default function Composer({ value, onChange, onSubmit, disabled, busy, us
       </form>
       <p className="mx-auto mt-2 max-w-3xl text-center text-2xs text-muted-foreground">
         Answers come from your classroom's notes and past papers. AI can make mistakes, so check the sources.
-        {usage && (
-          <span className="block">
-            {usage.remaining > 0
-              ? `${usage.remaining} of ${usage.limit} questions left today.`
-              : 'No questions left today. The limit resets at midnight UTC.'}
-          </span>
-        )}
       </p>
     </div>
   )

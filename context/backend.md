@@ -50,7 +50,7 @@ Teacher checks here use `_is_teacher_or_co_teacher` unless noted.
 - Annotations: `GET/PUT /{id}/resources/{rid}/annotations` (JSON array stored in `Resource.annotations_data`; one shared copy per resource).
 - Chat: `GET/POST /{id}/chat/sessions`, `GET /{id}/chat/sessions/{sid}`, `POST /{id}/chat/sessions/{sid}/messages`, plus legacy stateless `POST /{id}/chat` (used by ClassroomDetail's "review sheet") `GET /{id}/chat/usage` (`{limit, remaining}` tutor questions left today; the send-message response carries the same as `usage`), and a stub `GET /{id}/chat/history` that always returns `{"messages": []}` (unused).
 
-Sending a message, the legacy chat, quiz generation and uploads are capped per day (429); see Usage limits in `setup-and-ops.md`.
+Sending a message, the legacy chat, quiz generation and uploads are capped per day (429); see Usage limits in `setup-and-ops.md`. `GET /usage` (`limits.py`) returns the signed-in user's meters: `tutor`, `quiz` (teachers only, else null) and `uploads` per owned classroom, each `{limit, used, remaining}`.
 
 Access rules are **not uniform**:
 

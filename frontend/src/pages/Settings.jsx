@@ -5,6 +5,7 @@ import { Camera, Trash2, LogOut, Check, X } from "lucide-react"
 import { toast } from "sonner"
 import api from "@/lib/api"
 import { Button } from "@/components/ui/button"
+import UsageCard from "@/components/usage/UsageCard"
 import useAuthStore from "@/stores/authStore"
 import { queryClient } from "@/lib/queryClient"
 import { keys, useProfile, refresh } from "@/lib/queries"
@@ -128,6 +129,8 @@ export default function SettingsPage() {
           <h1 className="text-3xl font-semibold tracking-tight text-foreground mb-2">Settings</h1>
           <p className="text-muted-foreground">Manage your profile and account preferences</p>
         </div>
+
+        <UsageCard />
 
         {/* Profile Picture Card */}
         <div className="bg-card rounded-xl border border-border p-8 mb-6">

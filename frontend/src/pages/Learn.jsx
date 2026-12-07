@@ -156,6 +156,7 @@ const Learn = () => {
       disabled={!selectedClassroom}
       onSelect={selectConversation}
       onNew={newConversation}
+      usage={usage}
     />
   )
 
@@ -245,7 +246,7 @@ const Learn = () => {
           )}
         </div>
 
-        <Composer value={input} onChange={setInput} onSubmit={() => send()} disabled={!selectedClassroom} busy={busy} usage={usage} />
+        <Composer value={input} onChange={setInput} onSubmit={() => send()} disabled={!selectedClassroom} busy={busy} />
       </section>
 
       <SourceDrawer source={source} onClose={() => setSource(null)} />

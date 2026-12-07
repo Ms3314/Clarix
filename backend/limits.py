@@ -6,12 +6,14 @@ deleting a chat, quiz or file does not give the use back. The shared demo accoun
 import os
 from datetime import datetime
 
-from fastapi import HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backend.auth import get_current_user
+from backend.Database import get_db
 from backend.demo import is_demo_user
-from backend.models import UsageCounter, Users
+from backend.models import Classroom, UsageCounter, Users
 
 TUTOR_LIMIT = int(os.getenv("DAILY_TUTOR_LIMIT", "40"))                       # per user
 QUIZ_LIMIT = int(os.getenv("DAILY_QUIZ_LIMIT", "10"))                         # per user
@@ -20,6 +22,8 @@ DEMO_TUTOR_LIMIT = int(os.getenv("DEMO_DAILY_TUTOR_LIMIT", "15"))
 DEMO_QUIZ_LIMIT = int(os.getenv("DEMO_DAILY_QUIZ_LIMIT", "3"))
 
 RESETS = "It resets at midnight UTC."
+
+router = APIRouter(prefix="/usage", tags=["usage"])
 
 
 def _today() -> str:
@@ -94,3 +98,25 @@ def consume_upload(db: Session, classroom_id) -> None:
 def tutor_usage(db: Session, user: Users) -> dict:
     scope, limit = _tutor(user)
     return {"limit": limit, "remaining": max(limit - _used(db, scope), 0)}
+
+
+def _meter(db: Session, scope: str, limit: int) -> dict:
+    used = min(_used(db, scope), limit)
+    return {"limit": limit, "used": used, "remaining": limit - used}
+
+
+@router.get("")
+def my_usage(user: Users = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Today's meters for the signed-in user. Quizzes and uploads only for teachers; demo accounts cannot upload."""
+    teacher = user.role == "teacher"
+    classrooms = []
+    if teacher and not is_demo_user(user):
+        classrooms = db.query(Classroom).filter(Classroom.teacher_id == user.id).order_by(Classroom.created_at).all()
+    return {
+        "tutor": _meter(db, *_tutor(user)),
+        "quiz": _meter(db, *_quiz(user)) if teacher else None,
+        "uploads": [
+            {"classroom_id": str(c.id), "name": c.name, **_meter(db, f"upload:{c.id}", UPLOAD_LIMIT)}
+            for c in classrooms
+        ],
+    }
