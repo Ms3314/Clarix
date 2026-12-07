@@ -9,7 +9,7 @@ Snapshot verified against the code on 2026-10-27 (branch `main`, after commit `2
 | Auth, roles, profile pictures | Working |
 | Classrooms (create, edit, flags, banners, co-teachers, invite code, public/private join + approval) | Working; co-teacher support is partial (see bug 9) |
 | Resources (PDF upload, folders, move, delete, annotations, PDF viewer) | Working; indexing is synchronous inside the upload request; rename/move-batch/folder-rename endpoints have no UI |
-| RAG tutor (`/learn`, per-user chat sessions, auto titles) | Working end-to-end; no citations in answers; no streaming |
+| RAG tutor (`/learn`, per-user chat sessions, auto titles) | Working end-to-end; no citations in answers; answers stream (not yet checked on the Vercel deployment) |
 | Past-year question (PYQ) indexing | Indexed with rich metadata, but nothing queries `find_similar_questions` yet |
 | Quizzes (manual + AI generation, attempt, leaderboard) | Working; AI quizzes come from the class notes, tested with a fake model only and not yet evaluated; students see only a score |
 | Announcements | Working |

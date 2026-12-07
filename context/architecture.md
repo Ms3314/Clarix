@@ -65,9 +65,9 @@ Public classroom -> enrollment `approved` immediately; private -> `pending` unti
 upload bytes to Supabase -> insert `Resource` -> **synchronously** `rag_service.index_resource()` on a temp copy
 (detect handwriting -> extract -> chunk -> embed -> add to Chroma) -> set `indexed` / `indexed_at`. Indexing failures are swallowed (`indexed=false`, upload still returns 201). Details: [rag-pipeline.md](rag-pipeline.md).
 
-**Ask the tutor.** `POST /classrooms/{id}/chat/sessions/{sid}/messages {query}` -> save user message, auto-title the
-session on the first message (from the query text), load history, `generate_rag_response()` (top-5 similarity search in the classroom's
-Chroma collection -> prompt with the teacher's syllabus -> DeepSeek via OpenRouter), save + return the assistant message. The frontend `/learn` page uses this; `ClassroomDetail`'s "review sheet" button uses the stateless `POST /{id}/chat`.
+**Ask the tutor.** `POST /classrooms/{id}/chat/sessions/{sid}/messages/stream {query}` -> save user message, auto-title the
+session on the first message (from the query text), load history, `stream_rag_response()` (top-5 similarity search in the classroom's
+Chroma collection -> prompt with the teacher's syllabus -> DeepSeek via OpenRouter), stream it back as server-sent events, then save the assistant message. The frontend `/learn` page uses this; `ClassroomDetail`'s "review sheet" button uses the stateless `POST /{id}/chat`.
 
 **Quiz.** Teacher builds manually or `POST /{id}/quizzes/generate {title, topic, difficulty, num_questions}` (LLM, grounded in the classroom's indexed notes; see [backend.md](backend.md)).
 Student `POST /{id}/quizzes/{qid}/attempt {answers:[int]}` -> server grades by position, one attempt per student.

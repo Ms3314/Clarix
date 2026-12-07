@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { History, Folder, MessageSquare, Sparkles, X } from 'lucide-react'
-import api from '@/lib/api'
+import api, { postStream } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import {
   keys, chatSessionsQuery, chatMessagesQuery, toSession,
@@ -41,6 +41,10 @@ const Learn = () => {
   const [source, setSource] = useState(null)
   const [usage, setUsage] = useState(null)
   const endRef = useRef(null)
+  const scrollRef = useRef(null)
+  const lastMessage = messages[messages.length - 1]
+  // Until the first words arrive, the question is the last thing in the chat.
+  const thinking = busy && lastMessage?.role === 'user'
 
   useEffect(() => {
     if (!classroomId) return
@@ -54,6 +58,12 @@ const Learn = () => {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length, busy])
+
+  // Follow the answer as it grows, unless the reader has scrolled up.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (busy && el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight
+  }, [busy, lastMessage?.content])
 
   const selectConversation = (id) => {
     setActiveSessionId(id)
@@ -112,21 +122,32 @@ const Learn = () => {
     addMessage({ id: `u-${Date.now()}`, role: 'user', content: query })
     if (isFirst) updateSessionTitle(cid, sessionId, query.length > 40 ? query.slice(0, 40) + '…' : query)
 
+    // The answer is one message that grows in the cache, so it keeps filling in if another chat is opened.
+    const answer = { id: `a-${Date.now()}`, role: 'assistant', content: '', sources: [] }
+    const showAnswer = (changes) => {
+      Object.assign(answer, changes)
+      queryClient.setQueryData(messagesKey, (old) =>
+        old && [...old.filter((m) => m.id !== answer.id), { ...answer }])
+    }
+    let finished = false
+
     try {
-      const res = await api.post(`/classrooms/${cid}/chat/sessions/${sessionId}/messages`, { query })
-      addMessage({
-        id: res.data.message?.id || `a-${Date.now()}`,
-        role: 'assistant',
-        content: res.data.response,
-        sources: res.data.sources || res.data.message?.sources || [],
+      await postStream(`/classrooms/${cid}/chat/sessions/${sessionId}/messages/stream`, { query }, (events) => {
+        const text = events.filter((e) => e.type === 'token').map((e) => e.text).join('')
+        if (text) showAnswer({ content: answer.content + text })
+        const done = events.find((e) => e.type === 'done')
+        if (!done) return
+        finished = true
+        showAnswer({ content: done.message.content, sources: done.message.sources })
+        setUsage(done.usage)
+        updateSessionTitle(cid, sessionId, done.session.title)
       })
-      if (res.data.usage) setUsage(res.data.usage)
-      if (res.data.session?.title) updateSessionTitle(cid, sessionId, res.data.session.title)
+      if (!finished) throw new Error('The answer stopped early')
     } catch (err) {
       const limited = err.response?.status === 429
       if (limited) setUsage((u) => u && { ...u, remaining: 0 })
-      const content = (limited && err.response.data?.detail) || 'Sorry, something went wrong answering that. Please try again.'
-      addMessage({ id: `e-${Date.now()}`, role: 'assistant', content, sources: [] })
+      const failure = (limited && err.response.data?.detail) || 'Sorry, something went wrong answering that. Please try again.'
+      showAnswer({ content: answer.content ? `${answer.content}\n\n*${failure}*` : failure })
     } finally {
       // Refetch the saved history the next time this chat is opened, not under the user's eyes.
       queryClient.invalidateQueries({ queryKey: messagesKey, refetchType: 'none' })
@@ -214,7 +235,7 @@ const Learn = () => {
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto">
           {messagesLoading ? (
             <div className="flex min-h-full items-center justify-center"><PageLoader compact label="Loading chat" /></div>
           ) : messages.length === 0 ? (
@@ -240,7 +261,7 @@ const Learn = () => {
           ) : (
             <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
               {messages.map((m) => <Message key={m.id} message={m} onOpenSource={setSource} />)}
-              {busy && <div className="pl-10"><PageLoader inline label="Thinking" /></div>}
+              {thinking && <div className="pl-10"><PageLoader inline label="Thinking" /></div>}
               <div ref={endRef} />
             </div>
           )}

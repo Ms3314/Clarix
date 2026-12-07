@@ -21,6 +21,7 @@ TUTOR_TEMPERATURE = 0.7
 TUTOR_REASONING_EFFORT = "low"
 TUTOR_MAX_TOKENS = 6000   # includes reasoning tokens
 TUTOR_UNAVAILABLE = "The tutor is unavailable right now. Please try again in a moment."
+TUTOR_CUT_OFF = "\n\n*The answer was cut off. Please ask again.*"
 THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 # Prompt v3 from the generator eval. evals/generate_answers.py imports this, so scores describe the app's prompt.
@@ -391,16 +392,30 @@ def build_sources(results, limit: int = 6) -> list[dict]:
     return sources
 
 
-def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
+def _visible(raw: str) -> str:
+    """The part of a half-received answer that is safe to show: no <think> block, and no start of one."""
+    text = THINK.sub("", raw).split("<think>")[0]
+    for n in range(len("<think>") - 1, 0, -1):
+        if text.endswith("<think>"[:n]):
+            text = text[:-n]
+            break
+    return text.strip()
+
+
+def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
+    """Yields ("token", text) for each new piece of the answer, then ("sources", list) once."""
     results = query_resources(query, classroom_id)
     if not results:
-        return (
+        yield "token", (
             "No relevant information found in the classroom resources. "
             "Please upload some PDF resources to the classroom and wait for them to be indexed."
-        ), []
+        )
+        yield "sources", []
+        return
 
     context = format_context(results)
     sources = build_sources(results)
+    sent = ""
 
     try:
         from openai import OpenAI
@@ -418,23 +433,55 @@ def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_hist
         client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"], timeout=120.0)
 
         for _ in range(3):
-            response = client.chat.completions.create(
+            raw = ""
+            stream = client.chat.completions.create(
                 model=TUTOR_MODEL,
                 temperature=TUTOR_TEMPERATURE,
                 max_tokens=TUTOR_MAX_TOKENS,
                 messages=messages,
                 extra_body={"reasoning": {"effort": TUTOR_REASONING_EFFORT}},
+                stream=True,
             )
-            answer = THINK.sub("", response.choices[0].message.content or "").strip()
+            for chunk in stream:
+                if not chunk.choices:
+                    continue
+                if chunk.choices[0].finish_reason == "error":
+                    raise RuntimeError("the model stream ended with an error")
+                raw += chunk.choices[0].delta.content or ""
+                text = _visible(raw)
+                if len(text) > len(sent):
+                    yield "token", text[len(sent):]
+                    sent = text
+
+            answer = THINK.sub("", raw).strip()
             if answer:  # blank: reasoning used the whole token limit
-                return answer, sources
+                if answer[len(sent):]:
+                    yield "token", answer[len(sent):]
+                yield "sources", sources
+                return
 
         print("[RAG] Tutor returned a blank answer 3 times")
-        return TUTOR_UNAVAILABLE, []
 
     except Exception as e:
         print(f"[RAG] Error generating LLM response: {e}")
-        return TUTOR_UNAVAILABLE, []
+        if sent:  # part of the answer is already on screen, so keep it
+            yield "token", TUTOR_CUT_OFF
+            yield "sources", sources
+            return
+
+    yield "token", TUTOR_UNAVAILABLE
+    yield "sources", []
+
+
+def generate_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None):
+    """The whole answer at once, for callers that do not stream."""
+    answer, sources = "", []
+    for kind, value in stream_rag_response(query, classroom_id, conversation_history):
+        if kind == "token":
+            answer += value
+        else:
+            sources = value
+    return answer, sources
 
 
 def generate_conversation_title(query: str) -> str:

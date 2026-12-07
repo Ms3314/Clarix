@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { Check, Copy, FileText, ScrollText } from 'lucide-react'
 import Markdown from './Markdown'
 import { cn } from '@/lib/utils'
@@ -30,7 +30,7 @@ function SourceChips({ sources, onOpen }) {
   )
 }
 
-export default function Message({ message, onOpenSource }) {
+function Message({ message, onOpenSource }) {
   const [copied, setCopied] = useState(false)
   const isUser = message.role === 'user'
 
@@ -72,3 +72,6 @@ export default function Message({ message, onOpenSource }) {
     </div>
   )
 }
+
+// Memoised so a streaming answer does not re-render the markdown of every earlier message.
+export default memo(Message)

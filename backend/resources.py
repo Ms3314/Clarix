@@ -1,15 +1,18 @@
 import json
+import queue
+import threading
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import Annotated, Optional
 from pydantic import BaseModel
 from backend.auth import get_current_teacher, get_current_user
 from backend.models import Users, Classroom, Resource, Folder, ChatSession, ChatMessage
-from backend.Database import get_db
+from backend.Database import SessionLocal, get_db
 from backend.demo import block_for_demo
 from backend.limits import check_upload, consume_tutor, consume_upload, tutor_usage
-from backend.rag_service import index_resource, generate_rag_response, generate_conversation_title, delete_resource_from_vectorstore
+from backend.rag_service import index_resource, generate_rag_response, stream_rag_response, generate_conversation_title, delete_resource_from_vectorstore
 import os
 import re
 import tempfile
@@ -623,8 +626,45 @@ async def get_session(
     }
 
 
-@router.post("/{classroom_id}/chat/sessions/{session_id}/messages")
-async def send_message(
+def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_id: uuid.UUID, history: list, done: dict):
+    """Generate and save one tutor answer, putting its events on `out`.
+
+    Runs on its own thread, so the answer is saved even if the browser stops reading.
+    """
+    try:
+        answer, sources = "", []
+        for kind, value in stream_rag_response(query, classroom_id, history):
+            if kind == "token":
+                answer += value
+                out.put({"type": "token", "text": value})
+            else:
+                sources = value
+
+        db = SessionLocal()
+        try:
+            sources = _attach_file_urls(db, classroom_id, sources)
+            message = ChatMessage(session_id=session_id, role="assistant", content=answer, sources=json.dumps(sources) if sources else None)
+            db.add(message)
+            db.commit()
+            db.refresh(message)
+            out.put({"type": "done", "message": {
+                "id": str(message.id),
+                "role": "assistant",
+                "content": answer,
+                "sources": sources,
+                "created_at": message.created_at.isoformat() if message.created_at else None,
+            }, **done})
+        finally:
+            db.close()
+    except Exception as e:
+        print(f"[Chat] Could not answer or save: {e}")
+        out.put({"type": "error"})
+    finally:
+        out.put(None)
+
+
+@router.post("/{classroom_id}/chat/sessions/{session_id}/messages/stream")
+def send_message(
     classroom_id: uuid.UUID,
     session_id: uuid.UUID,
     request: SendMessageRequest,
@@ -658,52 +698,33 @@ async def send_message(
 
     consume_tutor(db, user)
 
-    # Save user message
-    user_msg = ChatMessage(session_id=session_id, role="user", content=request.query)
-    db.add(user_msg)
-
-    # Auto-title: if first message and no title, generate with AI
-    message_count = db.query(ChatMessage).filter(ChatMessage.session_id == session_id).count()
-    if message_count <= 1 and not session.title:
-        session.title = generate_conversation_title(request.query)
-
-    # Get past messages for context (excluding current user message which is already saved)
+    # Read the history before saving the new question, so it holds exactly the earlier turns.
     past_messages = db.query(ChatMessage).filter(
         ChatMessage.session_id == session_id
     ).order_by(ChatMessage.created_at.asc()).all()
+    history = [{"role": m.role, "content": m.content} for m in past_messages]
 
-    conversation_history = [
-        {"role": m.role, "content": m.content}
-        for m in past_messages[:-1]  # exclude the user message we just added
-    ]
-
-    # Call RAG with conversation context
-    response, sources = generate_rag_response(request.query, classroom_id, conversation_history)
-    sources = _attach_file_urls(db, classroom_id, sources)
-
-    # Save assistant response
-    assistant_msg = ChatMessage(session_id=session_id, role="assistant", content=response, sources=json.dumps(sources) if sources else None)
-    db.add(assistant_msg)
+    db.add(ChatMessage(session_id=session_id, role="user", content=request.query))
+    # Auto-title from the first question
+    if not past_messages and not session.title:
+        session.title = generate_conversation_title(request.query)
     db.commit()
-    db.refresh(assistant_msg)
 
-    db.refresh(session)
-
-    return {
-        "response": response,
-        "message": {
-            "id": assistant_msg.id,
-            "role": "assistant",
-            "content": response,
-            "sources": sources,
-            "created_at": assistant_msg.created_at.isoformat() if assistant_msg.created_at else None,
-        },
-        "session": {
-            "id": session.id,
-            "title": session.title or "New Conversation",
-        },
+    done = {
+        "session": {"id": str(session_id), "title": session.title or "New Conversation"},
         "usage": tutor_usage(db, user),
     }
+    db.close()  # the answer takes a while; do not hold a connection for it
+
+    events: queue.Queue = queue.Queue()
+    threading.Thread(target=_answer_into, args=(events, request.query, classroom_id, session_id, history, done)).start()
+
+    # Server-sent events: "token" pieces, then one "done" with the saved message and its sources.
+    return StreamingResponse(
+        (f"data: {json.dumps(event)}\n\n" for event in iter(events.get, None)),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/{classroom_id}/chat/usage")
