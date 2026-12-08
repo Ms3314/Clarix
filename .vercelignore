@@ -1,7 +1,7 @@
-evals
-context
-assets
-venv
+/evals
+/context
+/assets
+/venv
 .venv
 **/__pycache__
 *.db
