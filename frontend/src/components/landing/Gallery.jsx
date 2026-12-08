@@ -1,24 +1,26 @@
-// "See it in action": screenshots of the demo classroom. Drop files into src/assets/shots as
-// <name>-light.webp and <name>-dark.webp; each name listed in SHOTS shows up automatically.
+// "See it in action": screenshots of the demo classroom. To add one, put <name>-light.webp and
+// <name>-dark.webp in src/assets/shots, import both here and add an entry to SHOTS.
 import { useTheme } from "@/components/theme-provider";
-
-const files = import.meta.glob("@/assets/shots/*.{webp,png}", { eager: true, import: "default" });
+import tutorLight from "@/assets/shots/tutor-light.webp";
+import tutorDark from "@/assets/shots/tutor-dark.webp";
+import dashboardLight from "@/assets/shots/dashboard-light.webp";
+import dashboardDark from "@/assets/shots/dashboard-dark.webp";
+import classroomLight from "@/assets/shots/classroom-light.webp";
+import classroomDark from "@/assets/shots/classroom-dark.webp";
+import quizLight from "@/assets/shots/quiz-light.webp";
+import quizDark from "@/assets/shots/quiz-dark.webp";
 
 const SHOTS = [
-  { name: "tutor", title: "Answers with sources", text: "Ask a question and see exactly where in the notes it came from." },
-  { name: "dashboard", title: "Everything in one place", text: "Your classes and resources at a glance." },
-  { name: "classroom", title: "A classroom that runs itself", text: "Notes, announcements and quizzes, shared with one code." },
-  { name: "quiz", title: "Quizzes from your notes", text: "Review, edit and share in minutes." },
+  { name: "tutor", light: tutorLight, dark: tutorDark, title: "Answers with sources", text: "Ask a question and see exactly where in the notes it came from." },
+  { name: "dashboard", light: dashboardLight, dark: dashboardDark, title: "Everything in one place", text: "Your classes and resources at a glance." },
+  { name: "classroom", light: classroomLight, dark: classroomDark, title: "A classroom that runs itself", text: "Notes, announcements and quizzes, shared with one code." },
+  { name: "quiz", light: quizLight, dark: quizDark, title: "Quizzes from your notes", text: "Review, edit and share in minutes." },
 ];
-
-const find = (name, mode) =>
-  Object.entries(files).find(([path]) => path.endsWith(`/${name}-${mode}.webp`) || path.endsWith(`/${name}-${mode}.png`))?.[1];
 
 export default function Gallery() {
   const { theme } = useTheme();
   const mode = theme === "dark" ? "dark" : "light";
-  const items = SHOTS.map((s) => ({ ...s, src: find(s.name, mode) || find(s.name, "light") })).filter((s) => s.src);
-  if (!items.length) return null;
+  const items = SHOTS.map((s) => ({ ...s, src: s[mode] }));
 
   return (
     <section id="gallery" className="scroll-mt-24 px-6 py-20">

@@ -10,7 +10,7 @@ Path alias `@` -> `src` (`frontend/vite.config.js`). Scripts: `npm run dev | bui
 
 | Route | Page | Guard |
 | --- | --- | --- |
-| `/` | `Landing` - public landing page (hero with a static tutor preview in `components/landing/TutorPreview`, a "See it in action" gallery of demo-account screenshots from `src/assets/shots` (`<name>-light.webp` / `<name>-dark.webp`, listed in `components/landing/Gallery`), what teachers and students get, links to `/demo`; marketing only, with one footer link to the portfolio page for how it works) | `GuestRoute` (redirects to `/dashboard` if a token exists) |
+| `/` | `Landing` - public landing page (hero with a static tutor preview in `components/landing/TutorPreview`, a "See it in action" gallery of demo-account screenshots from `src/assets/shots` (`<name>-light.webp` / `<name>-dark.webp`, imported in `components/landing/Gallery`), what teachers and students get, links to `/demo`; marketing only, with one footer link to the portfolio page for how it works) | `GuestRoute` (redirects to `/dashboard` if a token exists) |
 | `/login` | `Index` - login / register toggle (register has a student/teacher role picker) | `GuestRoute` |
 | `/demo`, `/demo/enter` | `DemoLanding` / `DemoEnter` - email-gated demo | none |
 | `/forgot-password` | `ForgotPassword` - asks for an email, shows a generic confirmation | guests only |
