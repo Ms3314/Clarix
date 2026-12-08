@@ -1,20 +1,20 @@
-// "See it in action": screenshots of the demo classroom. To add one, put <name>-light.webp and
+// "See it in action": screenshots of a real Clarix classroom. To add one, put <name>-light.webp and
 // <name>-dark.webp in src/assets/shots, import both here and add an entry to SHOTS.
 import { useTheme } from "@/components/theme-provider";
+import pdfLight from "@/assets/shots/tutor-pdf-light.webp";
+import pdfDark from "@/assets/shots/tutor-pdf-dark.webp";
 import tutorLight from "@/assets/shots/tutor-light.webp";
 import tutorDark from "@/assets/shots/tutor-dark.webp";
-import dashboardLight from "@/assets/shots/dashboard-light.webp";
-import dashboardDark from "@/assets/shots/dashboard-dark.webp";
 import classroomLight from "@/assets/shots/classroom-light.webp";
 import classroomDark from "@/assets/shots/classroom-dark.webp";
 import quizLight from "@/assets/shots/quiz-light.webp";
 import quizDark from "@/assets/shots/quiz-dark.webp";
 
 const SHOTS = [
-  { name: "tutor", light: tutorLight, dark: tutorDark, title: "Answers with sources", text: "Ask a question and see exactly where in the notes it came from." },
-  { name: "dashboard", light: dashboardLight, dark: dashboardDark, title: "Everything in one place", text: "Your classes and resources at a glance." },
+  { name: "tutor-pdf", light: pdfLight, dark: pdfDark, title: "The source, side by side", text: "Open the cited page next to the answer and check it yourself." },
+  { name: "tutor", light: tutorLight, dark: tutorDark, title: "Answers with sources", text: "Every answer lists the notes and past papers it came from." },
   { name: "classroom", light: classroomLight, dark: classroomDark, title: "A classroom that runs itself", text: "Notes, announcements and quizzes, shared with one code." },
-  { name: "quiz", light: quizLight, dark: quizDark, title: "Quizzes from your notes", text: "Review, edit and share in minutes." },
+  { name: "quiz", light: quizLight, dark: quizDark, title: "Quizzes from your notes", text: "See what you got right and what to revise." },
 ];
 
 export default function Gallery() {
@@ -35,7 +35,7 @@ export default function Gallery() {
           <figure key={s.name}>
             <img
               src={s.src}
-              alt={`${s.title}: screenshot of the Clarix demo classroom`}
+              alt={`${s.title}: screenshot of a Clarix classroom`}
               width={1800}
               height={1125}
               loading="lazy"
