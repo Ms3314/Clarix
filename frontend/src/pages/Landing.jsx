@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import Gallery from "@/components/landing/Gallery";
 import TutorPreview from "@/components/landing/TutorPreview";
 import { Button } from "@/components/ui/button";
 import Wordmark from "@/components/Wordmark";
@@ -11,6 +12,7 @@ const BUILD_STORY_URL = "https://samilab.pages.dev/projects/clarix/";
 const NAV = [
   { href: "#teachers", label: "For teachers" },
   { href: "#students", label: "For students" },
+  { href: "#gallery", label: "See it in action" },
 ];
 
 function Feature({ title, text, points, reverse, children }) {
@@ -206,6 +208,8 @@ export default function Landing() {
             <TutorMock />
           </Feature>
         </Audience>
+
+        <Gallery />
 
         <section className="px-6 py-20">
           <div className="mx-auto max-w-5xl rounded-2xl bg-primary px-6 py-14 text-center text-primary-foreground">
