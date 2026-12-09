@@ -54,7 +54,7 @@ def summarize_text(text: str, filename: str) -> tuple[str | None, dict]:
         from backend.rag_service import OPENROUTER_BASE_URL
         client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"], timeout=SUMMARY_TIMEOUT, max_retries=0)
         r = client.chat.completions.create(
-            model=SUMMARY_MODEL, temperature=0, max_tokens=400,   # includes reasoning tokens
+            model=SUMMARY_MODEL, temperature=0, max_tokens=1000,   # includes reasoning tokens (a live call used 387 for a 30-word answer)
             messages=[{"role": "user", "content": PROMPT.format(words=SUMMARY_MAX_WORDS, filename=filename, text=text)}],
             extra_body={"reasoning": {"effort": "low"}})
         usage = {"in": getattr(r.usage, "prompt_tokens", 0) or 0, "out": getattr(r.usage, "completion_tokens", 0) or 0}

@@ -21,7 +21,7 @@ from backend.models import Resource
 
 CHARS_PER_TOKEN = 4
 PROMPT_OVERHEAD_TOKENS = 150
-EXPECTED_OUTPUT_TOKENS = 120   # a 30-word answer plus a little reasoning
+EXPECTED_OUTPUT_TOKENS = 400   # a 30-word answer plus reasoning (a live call used 387)
 
 
 def estimate(n: int) -> tuple[float, float]:
