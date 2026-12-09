@@ -86,12 +86,13 @@ def spread_pick(chunks: list, order: list[int], n: int) -> list[int]:
     return picked
 
 
-def fuse(query: str, dense: list, file_chunks: list, whole_file: bool = False) -> list:
+def fuse(query: str, dense: list, file_chunks: list, whole_file: bool = False, k: int | None = None) -> list:
     """The chunks to answer from.
 
     dense: the vector search results for this file, best first. file_chunks: every chunk of the file (may be empty when
     they could not be fetched; then the dense order is used alone). Ordinary question: the top TOP_K by fusion, best first.
     Whole-file request: WHOLE_FILE_K chunks spread across the file's pages, in page order.
+    k overrides TOP_K / WHOLE_FILE_K (several files share the budget).
     """
     pool = {c.page_content: c for c in file_chunks}
     for c in dense:
@@ -103,5 +104,20 @@ def fuse(query: str, dense: list, file_chunks: list, whole_file: bool = False) -
     if whole_file:
         index = {t: i for i, t in enumerate(texts)}
         order = [index[t] for t in fused]
-        return [chunks[i] for i in spread_pick(chunks, order, WHOLE_FILE_K)]
-    return [pool[t] for t in fused[:TOP_K]]
+        return [chunks[i] for i in spread_pick(chunks, order, k or WHOLE_FILE_K)]
+    return [pool[t] for t in fused[:k or TOP_K]]
+
+
+def per_file_budget(n_files: int, whole_file: bool) -> int:
+    """Chunks taken from each of n files so that every named file is represented: one file gets TOP_K (5) or WHOLE_FILE_K (12);
+    several share a budget but keep at least 3 (question) or 4 (whole file) each."""
+    if n_files <= 1:
+        return WHOLE_FILE_K if whole_file else TOP_K
+    return max(4, WHOLE_FILE_K // n_files) if whole_file else max(3, 8 // n_files + 1)
+
+
+def fuse_results(lists: list[list], limit: int) -> list:
+    """Reciprocal rank fusion of several result lists (for example the original query's and a rewritten query's), best first,
+    each chunk once (identified by its text)."""
+    pool = {c.page_content: c for lst in lists for c in lst}
+    return [pool[t] for t in rrf([[c.page_content for c in lst] for lst in lists])[:limit]]

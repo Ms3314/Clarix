@@ -1,11 +1,15 @@
 """Decides, per tutor turn, how the tutor should use the class notes: SKIP (answer from the chat), SEARCH (search all
-notes) or SCOPED (search inside one named file).
+notes) or SCOPED (search inside the one to three files the student means).
 
 Cheap rules decide the clear cases for free. Every other turn that has chat history goes to a decision model through the
-OpenRouter Decisions API (alpha): one call, two choice questions (`route`, and `document` over the class files), read from
-the probabilities. Anything unclear, any error, timeout or refusal, and any answer below a threshold falls back to SEARCH,
-because wrongly skipping retrieval (a confident answer that ignores the notes) or wrongly scoping (hiding the rest of the
-notes) costs far more than one wider search.
+OpenRouter Decisions API (alpha), in up to two steps:
+  call 1  `route`: skip / search / scoped, one choice question, always asked;
+  call 2  one yes/no (`noul`) question per class file, in ONE request, asked only when call 1 says scoped with enough
+          confidence. Every file whose P(yes) reaches the threshold is kept (at most ROUTER_SCOPE_MAX_FILES), so two files
+          can both be chosen ("the PYQ and unit 4"). No file kept means SEARCH.
+Anything unclear, any error, timeout or refusal, and any answer below a threshold falls back to SEARCH, because wrongly
+skipping retrieval (a confident answer that ignores the notes) or wrongly scoping (hiding the rest of the notes) costs far
+more than one wider search.
 
 ROUTER_SHADOW=on computes and logs the model's decision but still searches all notes, to watch it on real traffic first.
 RAG_ROUTER=off turns the whole router off (always SEARCH).
@@ -27,12 +31,13 @@ ROUTER_SHADOW = os.getenv("ROUTER_SHADOW", "off").lower() == "on"
 # "typesafe/jev-latest": a new snapshot can move the probabilities and silently break the thresholds below.
 ROUTER_MODEL = os.getenv("ROUTER_MODEL", "typesafe/jev-1.14")
 ROUTER_URL = "https://openrouter.ai/api/alpha/decisions"
-ROUTER_TIMEOUT = 3.0          # seconds, no retry: a slow router must not slow the tutor
-# Thresholds, from the dev sweep of evals/run_router3.py on 2026-12-09 (see context/rag-pipeline.md): skip at P >= 0.90 had
-# zero wrong skips on dev (0.85 had two). Scope 0.6 balances recall against wrongly hiding other notes; doc_p did not matter.
+ROUTER_TIMEOUT = 3.0          # seconds per call, no retry: a slow router must not slow the tutor
+# Thresholds. Skip and scope come from the dev sweep of evals/run_router3.py on 2026-12-09 (context/rag-pipeline.md): skip at
+# P >= 0.90 had zero wrong skips on dev (0.85 had two). The per-file threshold is PROVISIONAL until the two-step dev sweep.
 ROUTER_SKIP_BELOW = float(os.getenv("ROUTER_SKIP_BELOW", "0.10"))   # skip needs P(skip) >= 1 - this
-ROUTER_SCOPE_P = float(os.getenv("ROUTER_SCOPE_P", "0.6"))          # scoped needs P(scoped) >= this ...
-ROUTER_DOC_P = float(os.getenv("ROUTER_DOC_P", "0.5"))              # ... and P(chosen file) >= this
+ROUTER_SCOPE_P = float(os.getenv("ROUTER_SCOPE_P", "0.6"))          # call 2 runs only when P(scoped) >= this
+ROUTER_FILE_P = float(os.getenv("ROUTER_FILE_P", "0.5"))            # a file is kept when its P(yes) >= this
+ROUTER_SCOPE_MAX_FILES = int(os.getenv("ROUTER_SCOPE_MAX_FILES", "3"))
 ROUTER_HISTORY_TURNS = 4      # last turns shown to the router
 ROUTER_TURN_CHARS = 400       # each shown turn is cut to this
 ROUTER_MAX_FILES = 40         # files listed to the router; later ones cannot be scoped to
@@ -56,16 +61,22 @@ ROUTE_QUESTION = {
     },
 }
 
+FILE_QUESTION = (
+    "Does the student's NEW message ask for this file to be used: {name}{summary}? Answer true only if the message names it "
+    "(by its name or number) or describes it unmistakably, or clearly keeps talking about it. A number or word that is part of "
+    "the topic itself (for example 'second normal form' or 'layer 3') does not count. If unsure, answer false.")
+
 
 @dataclass
 class Route:
     route: str                       # SEARCH, SKIP or SCOPED
-    reason: str                      # short code for logs: selection, small_talk, first_turn, model, error, disabled...
+    reason: str                      # short code for logs: selection, small_talk, first_turn, model, error, no_file...
     query: str                       # what to search with (the student's message, or message + the question before it)
     ms: int = 0
-    probs: dict = field(default_factory=dict)   # the model's route probabilities, when it was asked
-    resource_id: str | None = None   # the file to search in, when route is SCOPED
-    resource_name: str | None = None
+    calls: int = 0                   # decision-model calls made (0 for the free rules, 1 or 2 otherwise)
+    probs: dict = field(default_factory=dict)        # call 1: route probabilities
+    file_probs: dict = field(default_factory=dict)   # call 2: {file name: P(yes)}
+    files: list = field(default_factory=list)        # when SCOPED: [{"id", "name", "p"}], best first
 
 
 def _search_query(message: str, history: list | None) -> str:
@@ -104,25 +115,33 @@ def _listed(files: list | None) -> dict[str, dict]:
     return out
 
 
+def _summary(f: dict) -> str:
+    return (f.get("summary") or "").strip()[:ROUTER_SUMMARY_CHARS]
+
+
 def _state(message: str, history: list, listed: dict[str, dict]) -> str:
-    lines = []
-    for name, f in listed.items():
-        summary = (f.get("summary") or "").strip()[:ROUTER_SUMMARY_CHARS]
-        lines.append(f"- {name}: {summary}" if summary else f"- {name}")
+    lines = [f"- {name}: {_summary(f)}" if _summary(f) else f"- {name}" for name, f in listed.items()]
     chat = "\n".join(f'{m["role"]}: {m["content"][:ROUTER_TURN_CHARS]}' for m in history[-ROUTER_HISTORY_TURNS:]) or "(no earlier messages)"
     files = "\n".join(lines) or "(no files)"
     return f"Files in this class:\n{files}\n\nChat so far:\n{chat}\n\nNEW message: {message}"
 
 
-def _questions(listed: dict[str, dict]) -> dict:
-    questions = {"route": ROUTE_QUESTION}
-    if listed:
-        questions["document"] = {
-            "type": "choice",
-            "instructions": "Which one file from the list does the student's NEW message refer to? If it refers to none, pick the closest topic match.",
-            "criteria": {name: (f.get("summary") or "").strip()[:ROUTER_SUMMARY_CHARS] or name for name, f in listed.items()},
-        }
-    return questions
+def _route_questions() -> dict:
+    return {"route": ROUTE_QUESTION}
+
+
+def _file_keys(listed: dict[str, dict]) -> dict[str, str]:
+    """{question key: option name}. Keys are f0, f1, ...: file names can hold any character."""
+    return {f"f{i}": name for i, name in enumerate(listed)}
+
+
+def _file_questions(listed: dict[str, dict]) -> dict:
+    """One yes/no question per file, all sent in one request."""
+    out = {}
+    for key, name in _file_keys(listed).items():
+        s = _summary(listed[name])
+        out[key] = {"type": "noul", "instructions": FILE_QUESTION.format(name=name, summary=f" ({s})" if s else "")}
+    return out
 
 
 def _probs(answer: dict) -> dict[str, float]:
@@ -140,48 +159,68 @@ def _probs(answer: dict) -> dict[str, float]:
     return {}
 
 
-def _decide(route_p: dict, doc_p: dict, listed: dict[str, dict], skip_below: float | None = None,
-            scope_p: float | None = None, doc_min: float | None = None) -> tuple[str, str | None, str]:
-    """(route, option name of the file, reason) from the probabilities and the thresholds. Unclear means SEARCH.
-    The thresholds default to the module constants; evals/run_router3.py passes others to sweep them."""
+def _yes_probs(answers: dict, listed: dict[str, dict]) -> dict[str, float]:
+    """{file name: P(yes)} from the per-file noul answers. A refused or missing answer counts as 0 (do not use that file);
+    {} when no file got a usable answer at all."""
+    out = {}
+    for key, name in _file_keys(listed).items():
+        a = answers.get(key) or {}
+        if a.get("type") == "noul" and isinstance(a.get("probability"), (int, float)):
+            out[name] = float(a["probability"])
+    return {name: out.get(name, 0.0) for name in listed} if out else {}
+
+
+def _decide_route(route_p: dict, skip_below: float | None = None, scope_p: float | None = None) -> tuple[str, str]:
+    """(route, reason) from call 1's probabilities. Unclear means SEARCH. The thresholds default to the module constants;
+    evals/run_router3.py passes others to sweep them. SCOPED here only means "ask call 2"."""
     skip_below = ROUTER_SKIP_BELOW if skip_below is None else skip_below
     scope_p = ROUTER_SCOPE_P if scope_p is None else scope_p
-    doc_min = ROUTER_DOC_P if doc_min is None else doc_min
     if not route_p:
-        return SEARCH, None, "unparsed"
+        return SEARCH, "unparsed"
     top = max(route_p.values())
     if route_p.get(SKIP, 0) >= max(1 - skip_below, 0.5) and route_p.get(SKIP, 0) == top:
-        return SKIP, None, "model"
+        return SKIP, "model"
     if route_p.get(SCOPED, 0) >= scope_p:
-        if not doc_p:
-            return SEARCH, None, "no_document"
-        name, p = max(doc_p.items(), key=lambda kv: kv[1])
-        if name not in listed:
-            return SEARCH, None, "unknown_file"   # the model named a file this class does not have
-        if p >= doc_min:
-            return SCOPED, name, "model"
-        return SEARCH, None, "low_document_p"
-    return SEARCH, None, "model"
+        return SCOPED, "model"
+    return SEARCH, "model"
 
 
-def _ask_model(message: str, history: list, listed: dict[str, dict]) -> tuple[dict, dict] | None:
-    """(route probabilities, document probabilities) or None when the answer is not a verdict."""
+def _pick_files(file_p: dict[str, float], file_min: float | None = None, max_files: int | None = None) -> list[str]:
+    """Names of the files to search in, best first: every file with P(yes) >= file_min, at most max_files."""
+    file_min = ROUTER_FILE_P if file_min is None else file_min
+    max_files = ROUTER_SCOPE_MAX_FILES if max_files is None else max_files
+    keep = sorted((n for n, p in file_p.items() if p >= file_min), key=lambda n: -file_p[n])
+    return keep[:max_files]
+
+
+def _post(state: str, questions: dict) -> dict:
+    """One Decisions API request; the `answers` object. Raises on HTTP errors and timeouts."""
     import httpx
     reply = httpx.post(
         ROUTER_URL, timeout=ROUTER_TIMEOUT,
         headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"},
-        json={"model": ROUTER_MODEL, "state": _state(message, history, listed), "questions": _questions(listed)},
+        json={"model": ROUTER_MODEL, "state": state, "questions": questions},
     )
     reply.raise_for_status()
-    answers = reply.json().get("answers") or {}
-    route_p = _probs(answers.get("route") or {})
-    if not route_p:
-        return None
-    return route_p, _probs(answers.get("document") or {})
+    return reply.json().get("answers") or {}
+
+
+def _ask_route(message: str, history: list, listed: dict[str, dict]) -> dict | None:
+    """Call 1: the route probabilities, or None when the answer is not a verdict."""
+    return _probs(_post(_state(message, history, listed), _route_questions()).get("route") or {}) or None
+
+
+def _ask_files(message: str, history: list, listed: dict[str, dict]) -> dict | None:
+    """Call 2: {file name: P(yes)} for every listed file, or None when the answers are not usable."""
+    return _yes_probs(_post(_state(message, history, listed), _file_questions(listed)), listed) or None
 
 
 def _fmt_probs(p: dict) -> str:
     return "/".join(f"{k}:{p[k]:.2f}" for k in (SKIP, SEARCH, SCOPED) if k in p) or "-"
+
+
+def _fmt_files(d: Route) -> str:
+    return "|".join(f'{f["name"]}:{f["p"]:.2f}' for f in d.files) or "-"
 
 
 def route_query(message: str, history: list | None = None, selection: dict | None = None,
@@ -193,27 +232,41 @@ def route_query(message: str, history: list | None = None, selection: dict | Non
     shadow_of = None
     if decision is None:
         query = _search_query(message, history)
-        listed = _listed(files() if callable(files) else files)   # a callable is only called when the model is asked
+        listed, calls = {}, 0
         try:
-            asked = _ask_model(message, history, listed)
+            listed = _listed(files() if callable(files) else files)   # a callable is only called when the model is asked
+            calls = 1
+            route_p = _ask_route(message, history, listed)
+            if route_p is None:
+                decision = Route(SEARCH, "unparsed", query)
+            else:
+                route, reason = _decide_route(route_p)
+                decision = Route(route if route != SCOPED else SEARCH, reason, message if route == SKIP else query, probs=route_p)
+                if route == SCOPED:
+                    if not listed:
+                        decision.reason = "no_files"
+                    else:
+                        calls = 2
+                        file_p = _ask_files(message, history, listed)
+                        names = _pick_files(file_p) if file_p else []
+                        decision.file_probs = file_p or {}
+                        if not file_p:
+                            decision.reason = "unparsed_files"
+                        elif not names:
+                            decision.reason = "no_file"
+                        else:
+                            decision.route, decision.reason = SCOPED, "model"
+                            decision.files = [{"id": str(listed[n]["id"]), "name": listed[n]["name"], "p": file_p[n]} for n in names]
         except Exception as e:  # timeout, rate limit, no credits: search anyway (no message text in the log)
-            print(f"[Router] decision model failed, searching: {type(e).__name__}")
-            asked = None
-            decision = Route(SEARCH, "error", query)
-        if asked is None and decision is None:
-            decision = Route(SEARCH, "unparsed", query)
-        elif asked is not None:
-            route_p, doc_p = asked
-            route, name, reason = _decide(route_p, doc_p, listed)
-            decision = Route(route, reason, message if route == SKIP else query, probs=route_p)
-            if route == SCOPED:
-                decision.resource_id, decision.resource_name = str(listed[name]["id"]), listed[name]["name"]
-            if ROUTER_SHADOW and route != SEARCH:
-                shadow_of = decision
-                decision = Route(SEARCH, f"shadow:{route}", query, probs=route_p)
+            print(f"[Router] decision model failed at call {calls}, searching: {type(e).__name__}")
+            decision = Route(SEARCH, "error", query, probs=getattr(decision, "probs", {}) if decision else {})
+        decision.calls = calls
+        if ROUTER_SHADOW and decision.route != SEARCH:
+            shadow_of = decision
+            decision = Route(SEARCH, f"shadow:{shadow_of.route}", query, calls=calls, probs=shadow_of.probs, file_probs=shadow_of.file_probs)
     decision.ms = int((time.monotonic() - start) * 1000)
     shown = shadow_of or decision   # in shadow mode the log shows what the model chose, and `applied` what the tutor did
     applied = f" applied={decision.route}" if shadow_of else ""
-    print(f"[Router] classroom={classroom_id} route={shown.route} reason={shown.reason} "
-          f"probs={_fmt_probs(shown.probs)} file={shown.resource_name or '-'} ms={decision.ms} shadow={int(ROUTER_SHADOW)}{applied}")
+    print(f"[Router] classroom={classroom_id} route={shown.route} reason={shown.reason} calls={decision.calls} "
+          f"probs={_fmt_probs(shown.probs)} files={_fmt_files(shown)} ms={decision.ms} shadow={int(ROUTER_SHADOW)}{applied}")
     return decision

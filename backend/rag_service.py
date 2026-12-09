@@ -97,6 +97,14 @@ class _CollectionStore:
             metadatas=metas,
         )
 
+    def search_embedded(self, embedding: list[float], k: int, filter: dict | None = None):
+        """Vector search with an already-computed query embedding (one embedding call for several filtered searches)."""
+        from langchain_core.documents import Document
+        res = self._collection.query(query_embeddings=[embedding], n_results=k, where=filter, include=["documents", "metadatas"])
+        docs = res.get("documents", [[]])[0]
+        metas = res.get("metadatas", [[]])[0]
+        return [Document(page_content=t, metadata=m or {}) for t, m in zip(docs, metas)]
+
     def similarity_search(self, query: str, k: int = 4, filter: dict | None = None):
         from langchain_core.documents import Document
         where = None
@@ -346,28 +354,40 @@ def _file_chunks(collection, resource_id: str) -> list:
     return chunks
 
 
-def scoped_query_resources(query: str, classroom_id: uuid.UUID, resource_id: str | uuid.UUID, whole_file: bool = False):
-    """Search inside one file: the vector search restricted to it, fused with a keyword (BM25) score over its chunks by
-    reciprocal rank fusion. whole_file returns more chunks (12), spread over the file's pages, for "summarize unit 3".
-    Returns [] when nothing could be found, so the caller falls back to searching all notes. Never raises."""
-    from backend.scoped_search import fuse
-    rid = str(resource_id)
+def scoped_query_resources(query: str, classroom_id: uuid.UUID, resource_ids, whole_file: bool = False):
+    """Search inside the named file or files: for each file, the vector search restricted to it, fused with a keyword (BM25)
+    score over its chunks by reciprocal rank fusion. One file gets 5 chunks (12 when whole_file, spread over its pages); with
+    several files each gets a share so every named file is represented. Returns [] when nothing could be found, so the caller
+    falls back to searching all notes. Never raises."""
+    from backend.scoped_search import fuse, per_file_budget
+    ids = [str(r) for r in ([resource_ids] if isinstance(resource_ids, (str, uuid.UUID)) else resource_ids)]
+    if not ids:
+        return []
     try:
         store = get_vectorstore(classroom_id)
     except Exception as e:
         print(f"[RAG] scoped search could not open the collection: {type(e).__name__}")
         return []
     try:
-        dense = store.similarity_search(query, k=SCOPED_DENSE_K, filter={"resource_id": rid})
+        embedding = store._embed([QUERY_INSTRUCTION + query])[0]   # once, shared by every file
     except Exception as e:
-        print(f"[RAG] scoped dense search failed: {type(e).__name__}")
-        dense = []
-    try:
-        everything = _file_chunks(store._collection, rid)
-    except Exception as e:
-        print(f"[RAG] scoped keyword side failed: {type(e).__name__}")
-        everything = []
-    return fuse(query, dense, everything, whole_file=whole_file)
+        print(f"[RAG] scoped search could not embed the query: {type(e).__name__}")
+        embedding = None
+    k = per_file_budget(len(ids), whole_file)
+    out = []
+    for rid in ids:
+        try:
+            dense = store.search_embedded(embedding, SCOPED_DENSE_K, {"resource_id": rid}) if embedding else []
+        except Exception as e:
+            print(f"[RAG] scoped dense search failed: {type(e).__name__}")
+            dense = []
+        try:
+            everything = _file_chunks(store._collection, rid)
+        except Exception as e:
+            print(f"[RAG] scoped keyword side failed: {type(e).__name__}")
+            everything = []
+        out += fuse(query, dense, everything, whole_file=whole_file, k=k)
+    return out
 
 
 def delete_resource_from_vectorstore(classroom_id: uuid.UUID, resource_id: uuid.UUID):
@@ -476,6 +496,31 @@ def with_passage(query: str, selection: dict | None) -> str:
             f'"""\n{selection["quote"]}\n"""\n\n{query}')
 
 
+def retrieve_for_route(decision, classroom_id: uuid.UUID, original_query: str, selection: dict | None = None,
+                       rewritten: str | None = None) -> list:
+    """The passages for a routed message. A scoped route searches only the chosen files and falls back to all notes when that
+    finds nothing. With a rewritten query, both it and the router's own query are searched and merged by reciprocal rank
+    fusion, so a wrong rewrite cannot hide what the original would have found. The skip route searches nothing."""
+    from backend.query_router import SKIP, SCOPED
+    from backend.scoped_search import wants_whole_file, fuse_results
+    if decision.route == SKIP:
+        return []
+    queries = [decision.query]
+    if rewritten and rewritten.strip().lower() != decision.query.strip().lower():
+        queries.append(rewritten)
+    results = []
+    if decision.route == SCOPED and decision.files:
+        whole = wants_whole_file(original_query)
+        ids = [f["id"] for f in decision.files]
+        lists = [scoped_query_resources(q, classroom_id, ids, whole_file=whole) for q in queries]
+        results = fuse_results([l for l in lists if l], max((len(l) for l in lists), default=0))
+        print(f"[RAG] scoped search classroom={classroom_id} files={len(ids)} whole_file={int(whole)} queries={len(queries)} chunks={len(results)}")
+    if not results:   # not scoped, or the scoped search found nothing: search all notes as usual
+        lists = [query_resources(f"{q}\n{selection['quote']}" if selection else q, classroom_id) for q in queries]
+        results = fuse_results([l for l in lists if l], max((len(l) for l in lists), default=0))
+    return results
+
+
 def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_history: list | None = None,
                         selection: dict | None = None):
     """Yields ("token", text) for each new piece of the answer, then ("sources", list) once.
@@ -483,20 +528,27 @@ def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_histor
     selection is a passage the student picked in a PDF: it is searched for along with the question,
     shown to the model with its page, and cited first.
     """
-    from backend.query_router import route_query, SKIP, SCOPED
-    from backend.scoped_search import wants_whole_file
+    from concurrent.futures import ThreadPoolExecutor
+    from backend import query_rewriter
+    from backend.query_router import route_query, SKIP
     from backend.summaries import class_files
+    # The rewrite (off by default) starts at the same time as the router and is ignored when the router says skip.
+    pool = future = None
+    if query_rewriter.worth_rewriting(query, selection):
+        pool = ThreadPoolExecutor(max_workers=1)
+        future = pool.submit(query_rewriter.rewrite_query, query, conversation_history)
     decision = route_query(query, conversation_history, selection, classroom_id, files=lambda: class_files(classroom_id))
     skip = decision.route == SKIP
-    results = []
-    if not skip:
-        search = decision.query
-        if decision.route == SCOPED:
-            whole = wants_whole_file(query)
-            results = scoped_query_resources(search, classroom_id, decision.resource_id, whole_file=whole)
-            print(f"[RAG] scoped search classroom={classroom_id} file={decision.resource_name} whole_file={int(whole)} chunks={len(results)}")
-        if not results:   # not scoped, or the scoped search found nothing: search all notes as usual
-            results = query_resources(f"{search}\n{selection['quote']}" if selection else search, classroom_id)
+    rewritten = None
+    if future is not None:
+        if not skip:
+            try:
+                rewritten, ms = future.result(timeout=query_rewriter.REWRITE_TIMEOUT)
+                print(f"[Rewrite] used={int(bool(rewritten))} ms={ms}")
+            except Exception as e:
+                print(f"[Rewrite] not ready: {type(e).__name__}")
+        pool.shutdown(wait=False)
+    results = retrieve_for_route(decision, classroom_id, query, selection, rewritten)
     if not results and not selection and not skip:
         yield "token", (
             "No relevant information found in the classroom resources. "
