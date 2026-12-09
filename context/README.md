@@ -30,6 +30,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 | [setup-and-ops.md](setup-and-ops.md) | Env vars, run commands, external dependencies, requirements notes |
 | [status-and-gotchas.md](status-and-gotchas.md) | Feature status, verified bugs, security notes, stale docs, next steps |
 | [evals.md](evals.md) | RAG evaluation harness in `evals/` (retrieval metrics, goldens, results) |
+| [router-journey.md](router-journey.md) | The router / Learn layer story: decision log, evidence, ideas, open questions (source for a write-up) |
 
 ## 60-second summary
 

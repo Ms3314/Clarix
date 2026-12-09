@@ -22,7 +22,8 @@
 | `RAG_ROUTER` | `off` turns the tutor's retrieval router off (always search all notes) |
 | `ROUTER_SHADOW` | `on`: the router decides and logs but the tutor still searches all notes |
 | `ROUTER_MODEL` | Decision model, pinned default `typesafe/jev-1.14` |
-| `ROUTER_SKIP_BELOW`, `ROUTER_SCOPE_P`, `ROUTER_DOC_P` | Router thresholds (see rag-pipeline.md) |
+| `ROUTER_SKIP_BELOW`, `ROUTER_SCOPE_P`, `ROUTER_FILE_P`, `ROUTER_SCOPE_MAX_FILES` | Router thresholds and the most files a scoped search may use (see rag-pipeline.md) |
+| `QUERY_REWRITE`, `REWRITE_MODEL`, `QUERY_REWRITE_TIMEOUT` | Optional query rewriting, off by default (see rag-pipeline.md) |
 | `SUMMARY_MODEL` | Model that writes file summaries, default `deepseek/deepseek-v4-flash` |
 
 A local `.env` may omit most of these; check it directly rather than assuming (the one on the author's machine defined only `DATABASE_URL` and `SECRET_KEY`, so uploads and RAG would not work there).
