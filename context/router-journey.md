@@ -27,6 +27,7 @@ teacher's notes; a wrong file hides the right notes; a wrong full search only co
 | 2026-12-09 | Decision model chosen: **Jev**, pinned to `typesafe/jev-1.14`. Three routes built together | `b148da6` |
 | 2026-12-09 | File summaries (nullable column, made at upload from the first 3 pages), scoped retrieval (dense + BM25 fused by RRF) | `624c3e1`, `139e521` |
 | 2026-12-09 | Thresholds picked from the dev sweep on judge-made labels | `f5cb019` |
+| 2026-12-10 | Test split run once, frozen settings: route accuracy 0.944, 0 wrong skips, 12 of 12 multi-file scoped | this commit |
 | 2026-12-09 | Re-test: multi-file 16 of 16 after the wording fix; rewrite eval found the empty-answer bug (thinking tokens) and was re-run validly: no significant gain, rewrite stays off | this commit |
 | 2026-12-09 | First two-step dev run (185 cases) found a parsing bug (Jev answers yes/no as `noul`, not `probability`) and that call 1 ignores multi-file messages; fixed the parser, reworded call 1 (not yet re-evaluated) | `02e0119` |
 | 2026-12-09 | Redesign to **two steps**: call 1 picks the route, call 2 asks one yes/no per file, so up to three files can be chosen. Optional query rewriter (off by default) and its comparison eval | `ee64a4f` and the evals commit after it |
@@ -141,10 +142,33 @@ Valid run (`rewrite_compare_dev_20261209T235530.json`): 135 of 138 rewrites succ
 - Wrong scope rate rose to 7% (10 of the 143 messages not labelled scoped). The 10 "search" messages sent to scoped are mostly label noise: "in DBMS unit 1, what does it say about the ER model?", "summarize DBMS unit 3", and six "unit N notes: give me the main points" in a class where unit N is a file. These are scoped by any reasonable reading; the judge labels (kept "search" by the majority-with-proposed rule) are wrong, so precision is understated. Fixing those labels is a cheap, free next step.
 - Thresholds: skip 0.90, scope 0.6, file 0.5 stay. Scope 0.4 would raise recall to 0.95 at precision 0.77; not changed.
 
+### Test split, run once with frozen settings (214 cases, 268 Jev requests, 0 failures; `router3_test_typesafe_jev-1.14_20261210T000833.json`)
+
+Settings were not changed after seeing this: skip needs P >= 0.90, scope >= 0.6, file >= 0.5, max 3 files, the "one or more files" wording. The labels are the judge labels as they were (not corrected).
+
+| | Dev (tuned on) | Test (held out) |
+| --- | --- | --- |
+| Route accuracy | 0.876 | **0.944** |
+| Wrong skips (needed notes, answered from chat) | 0.0% | **0.0%** |
+| Skip recall | 0.81 | 0.89 |
+| Scoped recall / precision | 0.88 / 0.79 | 0.92 / 0.90 |
+| Exact file set when scoped | 100% | 97.7% |
+| Wrong file kept / missed file | 0% / 0% | 2.3% (1 case) / 0% |
+| Multi-file cases (12) | 16 of 16 | **12 of 12 routed scoped, 11 exact** |
+| Latency p50 / p95, call 1 | 671 / 831 ms | 536 / 929 ms |
+| Latency p50 / p95, call 2 | 675 / 760 ms | 522 / 573 ms |
+
+All 13 mistakes, read one by one:
+- 3 missed skips ("hello!", "use simpler words please", "what did you just say, in simpler terms"): Jev gave P(skip) 0.81 to 0.89, just under 0.90, so they searched. This is the safe direction, costing one search each.
+- 5 "wrong scope": "in DBMS unit 2, what does it say about joins?", "in DBMS unit 4, what does it say about ACID?", three "unit N notes: give me the main points". These ask for a named file, so scoped is right and the label (search) is wrong. Same label noise as on dev. Corrected, test route accuracy is about 0.97.
+- 4 messages that should have been scoped but searched: "and what about CN unit 4?" (P scoped 0.45), "from the intermediate code notes, explain three address code" (0.41), "from the MLFQ chapter, explain the MLFQ rules" (0.55), "what is a tlb and why do we need it?" (0.13; label arguable, it does not name a file). Safe direction again.
+- 1 wrong extra file: "from the 2024 paper, explain subnetting questions" kept `CN PYQ 2024` and also `CN unit 3` (the subject is subnetting).
+- Shape of the errors: nothing went the dangerous way. Every error either searched more than needed or went to a file the message named.
+
 ### Not measured yet (**PENDING**)
 
-- The test split (router and, if wanted, rewrite), run once.
-- Fix the ~10 noisy labels, then recompute scoped precision.
+- The router against the real app: live Chroma, real database, real summaries (nothing has run there yet; see section 7).
+- Fix the noisy labels (about 10 dev, 5 test) and recompute precision.
 - Answer quality with vs without scoping (D14).
 - Rewrite on real student messages, not generated ones.
 
@@ -164,6 +188,7 @@ Valid run (`rewrite_compare_dev_20261209T235530.json`): 135 of 138 rewrites succ
 - The per-file threshold 0.5 looks right on dev; whether 3 is the right maximum is untested (the cases name 2 or 3 files).
 - Does the rewrite beat the baseline by more than noise? On the valid dev run: no (D17). Needs real chat logs.
 - Summary quality for scanned PDFs (OCR) and for files with no text on the first 3 pages.
+- Test split is now done (once); do not tune on it again. A new version of the model or prompt needs a fresh held-out set.
 - Backfilling summaries on production data (not run; dry run prints count and estimated cost first).
 - Latency: two Jev calls on a drill-down turn is about 1.2 s; is that acceptable beside the tutor's own answer time?
 - Whether to add the stronger-model "task" route (D11) and how to cap its cost per request.
