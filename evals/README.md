@@ -79,7 +79,19 @@ python3 -m evals.run_router3 --split dev --model typesafe/jev-1.14 --labels eval
 python3 -m evals.run_router3 --split test --model typesafe/jev-1.14 --labels evals/goldens/router_v3_judged.json   # once
 ```
 
-Chosen thresholds (`ROUTER_SKIP_BELOW`, `ROUTER_SCOPE_P`, `ROUTER_DOC_P`) go in `backend/query_router.py`. Numbers: not recorded yet (see the note in `context/rag-pipeline.md`).
+Chosen thresholds (`ROUTER_SKIP_BELOW`, `ROUTER_SCOPE_P`, `ROUTER_DOC_P`) go in `backend/query_router.py`.
+
+Dev result, `typesafe/jev-1.14`, judged labels (2026-12-09; 169 cases, 0 call failures, latency p50 608 ms / p95 859 ms):
+
+| skip needs P(skip) >= | wrong skips | skip recall | route accuracy |
+| --- | --- | --- | --- |
+| 0.98 | 0.0% | 0.70 | 0.84 |
+| 0.90 | 0.0% | 0.79 | 0.864 |
+| 0.85 | 1.6% (2 cases) | 0.86 | 0.87 |
+| 0.75 | 1.6% | 0.93 | 0.888 |
+
+Scoped (scope_p 0.4 / 0.6 / 0.8): recall 0.885 / 0.769 / 0.385, precision 0.70 / 0.71 / 0.77. `doc_p` 0.3 to 0.7 changed nothing. Chosen: skip 0.90, scope 0.6, doc 0.5.
+Label noise to know about: all 8 "wrong scope" cases at 0.6 are messages like "in DBMS unit 1, what does it say about the ER model?" or "summarize DBMS unit 3" that the (fixed) rubric calls scoped; they were kept as `search` where one judge matched the old proposed label (`majority_with_proposed`). So scoped precision is understated and the labels still need a look at those cases. Weakest categories: scoped_short_ref (7 cases, 0.43, the label noise above), meta (4, 0.5), scoped_exact_name (17, 0.71). The test split has not been run.
 
 ### Older two-way eval
 

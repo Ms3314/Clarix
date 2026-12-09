@@ -28,8 +28,9 @@ ROUTER_SHADOW = os.getenv("ROUTER_SHADOW", "off").lower() == "on"
 ROUTER_MODEL = os.getenv("ROUTER_MODEL", "typesafe/jev-1.14")
 ROUTER_URL = "https://openrouter.ai/api/alpha/decisions"
 ROUTER_TIMEOUT = 3.0          # seconds, no retry: a slow router must not slow the tutor
-# Thresholds, from the dev sweep of evals/run_router3.py (see context/rag-pipeline.md).
-ROUTER_SKIP_BELOW = float(os.getenv("ROUTER_SKIP_BELOW", "0.15"))   # skip needs P(skip) >= 1 - this
+# Thresholds, from the dev sweep of evals/run_router3.py on 2026-12-09 (see context/rag-pipeline.md): skip at P >= 0.90 had
+# zero wrong skips on dev (0.85 had two). Scope 0.6 balances recall against wrongly hiding other notes; doc_p did not matter.
+ROUTER_SKIP_BELOW = float(os.getenv("ROUTER_SKIP_BELOW", "0.10"))   # skip needs P(skip) >= 1 - this
 ROUTER_SCOPE_P = float(os.getenv("ROUTER_SCOPE_P", "0.6"))          # scoped needs P(scoped) >= this ...
 ROUTER_DOC_P = float(os.getenv("ROUTER_DOC_P", "0.5"))              # ... and P(chosen file) >= this
 ROUTER_HISTORY_TURNS = 4      # last turns shown to the router
