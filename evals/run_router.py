@@ -37,11 +37,13 @@ def decide(case: dict, dry: bool) -> dict:
     selection = {"quote": "x"} if case["selection"] else None
     if dry:
         rule = qr._rules(case["message"], case["history"], selection)
-        route, reason, p, ms = (rule.route, rule.reason, None, 0) if rule else (None, "needs_model", None, 0)
+        route, reason, p, ms = (qr.SKIP if rule.route == qr.SKIP else "retrieve", rule.reason, None, 0) if rule else (None, "needs_model", None, 0)
     else:
         start = time.monotonic()
         d = qr.route_query(case["message"], case["history"], selection)
-        route, reason, p, ms = d.route, d.reason, d.p, int((time.monotonic() - start) * 1000)
+        # The two-way score is P(needs notes) = 1 - P(skip) from the three-way router; a skip needs P(skip) >= 1 - threshold.
+        p = round(1 - d.probs[qr.SKIP], 4) if d.probs and qr.SKIP in d.probs else None
+        route, reason, ms = (qr.SKIP if d.route == qr.SKIP else "retrieve"), d.reason, int((time.monotonic() - start) * 1000)   # goldens say retrieve
     return {"id": case["id"], "category": case["category"], "label": case["label"], "route": route, "reason": reason, "p": p, "ms": ms}
 
 
@@ -49,7 +51,7 @@ def summarize(rows: list[dict], threshold: float | None = None) -> dict:
     """threshold re-decides the model's rows from their stored p; rule rows keep their route."""
     def route_of(r):
         if threshold is not None and r["p"] is not None:
-            return qr.SKIP if r["p"] < threshold else qr.RETRIEVE
+            return qr.SKIP if r["p"] < threshold else "retrieve"
         return r["route"]
     decided = [(r, route_of(r)) for r in rows if route_of(r)]
     need = [(r, x) for r, x in decided if r["label"] == "retrieve"]

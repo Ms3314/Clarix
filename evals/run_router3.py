@@ -25,46 +25,25 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
+from backend import query_router as qr
+
 ROOT = Path(__file__).resolve().parent.parent
 GOLDENS = Path(__file__).resolve().parent / "goldens" / "router_v3.jsonl"
 RESULTS = Path(__file__).resolve().parent / "results"
 URL = "https://openrouter.ai/api/alpha/decisions"
 ROUTES = ("skip", "search", "scoped")
-HISTORY_TURNS, TURN_CHARS = 4, 300
 
-ROUTE_Q = {
-    "type": "choice",
-    "instructions": ("A student sent a new message to a classroom tutor that can search the teacher's uploaded files. "
-                     "Pick the one action the tutor should take first."),
-    "criteria": {
-        "skip": "The chat above is enough: thanks, chit-chat, or only shortening, reformatting or translating the previous answer.",
-        "search": "Search all of the class notes: a course question, a request to re-explain a topic, or any message that does not name one specific file.",
-        "scoped": "The student names ONE specific file from the list (by its name, number or description) and wants it used, so search only inside that file. A number or word that is part of the topic, not a file reference, does not count.",
-    },
-}
-
-
+# The state, the questions, the parsing and the decision rule are the production router's (backend/query_router.py), so this
+# measures the code that ships. Only the HTTP call differs here (any --model, longer timeout, parallel).
 def state_for(case: dict) -> str:
-    files = "\n".join(f'- {d["name"]}: {d["summary"]}' for d in case["documents"])
-    chat = "\n".join(f'{m["role"]}: {m["content"][:TURN_CHARS]}' for m in case["history"][-HISTORY_TURNS:]) or "(no earlier messages)"
-    return f"Files in this class:\n{files}\n\nChat so far:\n{chat}\n\nNEW message: {case['message']}"
+    return qr._state(case["message"], case["history"], qr._listed(case["documents"]))
 
 
 def questions_for(case: dict) -> dict:
-    doc_q = {"type": "choice",
-             "instructions": "Which one file from the list does the student's NEW message refer to? If it refers to none, pick the closest topic match.",
-             "criteria": {d["name"]: d["summary"] for d in case["documents"]}}
-    return {"route": ROUTE_Q, "document": doc_q}
+    return qr._questions(qr._listed(case["documents"]))
 
 
-def probs(answer: dict) -> dict:
-    """{option: probability} from a choice answer, whatever the winner field is called."""
-    p = answer.get("probabilities")
-    if isinstance(p, dict) and p:
-        return {k: float(v) for k, v in p.items()}
-    if isinstance(p, list) and p and isinstance(p[0], dict):
-        return {x.get("key") or x.get("name"): float(x.get("probability", 0)) for x in p}
-    return {}
+probs = qr._probs
 
 
 def decide(case: dict, a, key: str) -> dict:
@@ -87,16 +66,9 @@ def decide(case: dict, a, key: str) -> dict:
 
 def route_of(row: dict, scope_p: float, doc_p: float, skip_below: float):
     """(route, document). Anything unclear becomes search: the safe choice."""
-    rp = row["route_p"]
-    if not rp:
-        return "search", None
-    if rp.get("skip", 0) >= max(1 - skip_below, 0.5) and rp.get("skip", 0) == max(rp.values()):
-        return "skip", None
-    if rp.get("scoped", 0) >= scope_p and row["doc_p"]:
-        doc, p = max(row["doc_p"].items(), key=lambda kv: kv[1])
-        if p >= doc_p:
-            return "scoped", doc
-    return "search", None
+    route, name, _ = qr._decide(row["route_p"] or {}, row["doc_p"] or {}, dict.fromkeys(row["doc_p"] or {}),
+                                skip_below=skip_below, scope_p=scope_p, doc_min=doc_p)
+    return route, name
 
 
 def summarize(rows, scope_p, doc_p, skip_below):
@@ -121,11 +93,11 @@ def summarize(rows, scope_p, doc_p, skip_below):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="dev", choices=["dev", "test", "all"])
-    ap.add_argument("--model", default=os.getenv("ROUTER_MODEL", "cloudflare/clef-flash"))
+    ap.add_argument("--model", default=qr.ROUTER_MODEL)
     ap.add_argument("--labels", help="JSON of reviewed labels from the review page: {id: {label, target}}")
-    ap.add_argument("--scope-p", type=float, default=0.6)
-    ap.add_argument("--doc-p", type=float, default=0.5)
-    ap.add_argument("--skip-below", type=float, default=0.15, help="skip needs P(skip) >= 1 - this")
+    ap.add_argument("--scope-p", type=float, default=qr.ROUTER_SCOPE_P)
+    ap.add_argument("--doc-p", type=float, default=qr.ROUTER_DOC_P)
+    ap.add_argument("--skip-below", type=float, default=qr.ROUTER_SKIP_BELOW, help="skip needs P(skip) >= 1 - this")
     ap.add_argument("--timeout", type=float, default=15.0)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=0)
@@ -163,6 +135,9 @@ def main():
     if a.sweep:
         out["sweep"] = {f"scope>={s} doc>={d}": {k: v for k, v in summarize(rows, s, d, a.skip_below).items() if k != "confusion"}
                         for s in (0.4, 0.6, 0.8) for d in (0.3, 0.5, 0.7)}
+        out["sweep_skip"] = {f"skip>={round(1 - k, 2)}": {m: v for m, v in summarize(rows, a.scope_p, a.doc_p, k).items()
+                                                          if m in ("route_accuracy", "wrong_skip_rate", "skip_recall")}
+                             for k in (0.02, 0.05, 0.1, 0.15, 0.25, 0.4)}
     errs = [r["error"] for r in rows if r["error"]]
     if errs:
         out["first_errors"] = errs[:3]

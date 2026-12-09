@@ -139,20 +139,25 @@ def _probs(answer: dict) -> dict[str, float]:
     return {}
 
 
-def _decide(route_p: dict, doc_p: dict, listed: dict[str, dict]) -> tuple[str, str | None, str]:
-    """(route, option name of the file, reason) from the probabilities and the thresholds. Unclear means SEARCH."""
+def _decide(route_p: dict, doc_p: dict, listed: dict[str, dict], skip_below: float | None = None,
+            scope_p: float | None = None, doc_min: float | None = None) -> tuple[str, str | None, str]:
+    """(route, option name of the file, reason) from the probabilities and the thresholds. Unclear means SEARCH.
+    The thresholds default to the module constants; evals/run_router3.py passes others to sweep them."""
+    skip_below = ROUTER_SKIP_BELOW if skip_below is None else skip_below
+    scope_p = ROUTER_SCOPE_P if scope_p is None else scope_p
+    doc_min = ROUTER_DOC_P if doc_min is None else doc_min
     if not route_p:
         return SEARCH, None, "unparsed"
     top = max(route_p.values())
-    if route_p.get(SKIP, 0) >= max(1 - ROUTER_SKIP_BELOW, 0.5) and route_p.get(SKIP, 0) == top:
+    if route_p.get(SKIP, 0) >= max(1 - skip_below, 0.5) and route_p.get(SKIP, 0) == top:
         return SKIP, None, "model"
-    if route_p.get(SCOPED, 0) >= ROUTER_SCOPE_P:
+    if route_p.get(SCOPED, 0) >= scope_p:
         if not doc_p:
             return SEARCH, None, "no_document"
         name, p = max(doc_p.items(), key=lambda kv: kv[1])
         if name not in listed:
             return SEARCH, None, "unknown_file"   # the model named a file this class does not have
-        if p >= ROUTER_DOC_P:
+        if p >= doc_min:
             return SCOPED, name, "model"
         return SEARCH, None, "low_document_p"
     return SEARCH, None, "model"
