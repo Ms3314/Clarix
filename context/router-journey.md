@@ -138,7 +138,7 @@ Valid run (`rewrite_compare_dev_20261209T235530.json`): 135 of 138 rewrites succ
 
 - Multi-file cases: **16 of 16 routed scoped with exactly the right files** (was 4 of 16).
 - Route accuracy 0.876 (was 0.80); wrong skips still 0.0%; skip recall 0.81; scoped recall 0.88, scoped precision 0.79; file set exact 100% when scoped, no wrong file kept, no missed file. Latency p50 671 ms call 1, 675 ms call 2, p95 below 0.85 s.
-- Wrong scope rate rose to 7% (13 of 185 messages). The 10 "search" messages sent to scoped are mostly label noise: "in DBMS unit 1, what does it say about the ER model?", "summarize DBMS unit 3", and six "unit N notes: give me the main points" in a class where unit N is a file. These are scoped by any reasonable reading; the judge labels (kept "search" by the majority-with-proposed rule) are wrong, so precision is understated. Fixing those labels is a cheap, free next step.
+- Wrong scope rate rose to 7% (10 of the 143 messages not labelled scoped). The 10 "search" messages sent to scoped are mostly label noise: "in DBMS unit 1, what does it say about the ER model?", "summarize DBMS unit 3", and six "unit N notes: give me the main points" in a class where unit N is a file. These are scoped by any reasonable reading; the judge labels (kept "search" by the majority-with-proposed rule) are wrong, so precision is understated. Fixing those labels is a cheap, free next step.
 - Thresholds: skip 0.90, scope 0.6, file 0.5 stay. Scope 0.4 would raise recall to 0.95 at precision 0.77; not changed.
 
 ### Not measured yet (**PENDING**)
