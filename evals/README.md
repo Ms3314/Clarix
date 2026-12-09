@@ -53,7 +53,7 @@ listing that is not the quoted prose counts as a miss); `page_hit@5` is the leni
 
 ## Router eval
 
-`goldens/router_v1.jsonl` has 77 labelled tutor messages (39 dev / 38 test): 50 `retrieve`, 27 `skip`, in the categories
+`goldens/router_v2.jsonl` has 266 labelled tutor messages (140 dev / 126 test; 190 `retrieve`, 76 `skip`), OS, DBMS, CN and Compiler Design, synthetic and still waiting for a human label check. `router_v1.jsonl` is the first 77. Categories
 first_turn_course, follow_up_new_fact, follow_up_transform, small_talk, meta, selection, off_topic and tricky. Off-topic
 messages are labelled `retrieve` on purpose: the tutor's scope rule declines them after the notes search.
 `run_router.py` scores `backend/query_router.py`. The headline number is the wrong-skip rate (a message that needs the
@@ -62,6 +62,7 @@ models; `--sweep` re-scores other thresholds from the stored probabilities.
 
 ```bash
 python3 -m evals.run_router --split dev --dry
+python3 -m evals.run_router --split dev --labels reviewed.json   # labels copied from the review page
 python3 -m evals.run_router --split dev --sweep                      # Clef-flash (needs OPENROUTER_API_KEY)
 python3 -m evals.run_router --split dev --model typesafe/jev-1.14 --sweep
 ```
