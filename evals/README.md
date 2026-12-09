@@ -51,18 +51,46 @@ Options: `--embedding qwen3-8b|openai-small|openai-large|nomic`, `--retriever de
 the normalized quote appears contiguously in the chunk. Quote-level scores are strict (a useful code
 listing that is not the quoted prose counts as a miss); `page_hit@5` is the lenient upper bound.
 
-## Router eval
+## Router eval (three routes)
 
-`goldens/router_v2.jsonl` has 266 labelled tutor messages (140 dev / 126 test; 190 `retrieve`, 76 `skip`), OS, DBMS, CN and Compiler Design, synthetic and still waiting for a human label check. `router_v1.jsonl` is the first 77. Categories
+The production router (`backend/query_router.py`) picks **skip** (answer from the chat), **search** (all notes) or **scoped**
+(search inside one named file). `goldens/router_v3.jsonl` holds the labelled messages, each with a class file list (name +
+one-line summary), chat history and a label/target; `build_router_v3.py` makes it from router_v2.
+
+Labels come from two LLM judges instead of by hand: `judge_labels_v3.py` runs `openai/gpt-oss-120b` and
+`nvidia/nemotron-3-super-120b-a12b` under a written rubric (one retry per failed call). Both agree -> that label; they differ
+and one matches the proposed label -> the proposed label; otherwise `unsure` (left out of scoring). The rubric is where the
+human decisions live (re-explain needs notes, reformat does not; an explicit "unit N notes", a file name or an unmistakable
+description of one file is scoped, a number that belongs to the topic such as "second normal form" is not), so this measures
+consistency with the rubric, not an independent truth: read ~20 disagreements before trusting it. It writes
+`goldens/router_v3_judged.json` (git-ignored) and `results/judge_labels_v3_runs.json`, about 776 calls. Do not use the models under test as judges.
+
+`run_router3.py` scores the router: one Decisions API call per case (the production state, questions, parsing and decision rule,
+imported from `backend/query_router.py`; only the HTTP call differs). Reported: route accuracy and confusion, the WRONG SKIP
+rate (needed notes, answered from chat; the headline), skip recall, scoped precision/recall, document accuracy, the WRONG SCOPE
+rate (a non-scoped message sent into one file, which hides the rest of the notes) and latency. `--sweep` re-scores other
+thresholds from the stored probabilities (scope x doc, and the skip threshold). Tune thresholds on `dev`; run `test` once for a reported number.
+
+```bash
+python3 -m evals.run_router3 --dry                                   # no calls: prints one state + questions
+python3 -m evals.judge_labels_v3 --limit 10                          # 20 calls
+python3 -m evals.judge_labels_v3                                     # all cases (~776 calls, a few cents)
+python3 -m evals.run_router3 --split dev --model typesafe/jev-1.14 --labels evals/goldens/router_v3_judged.json --sweep
+python3 -m evals.run_router3 --split test --model typesafe/jev-1.14 --labels evals/goldens/router_v3_judged.json   # once
+```
+
+Chosen thresholds (`ROUTER_SKIP_BELOW`, `ROUTER_SCOPE_P`, `ROUTER_DOC_P`) go in `backend/query_router.py`. Numbers: not recorded yet (see the note in `context/rag-pipeline.md`).
+
+### Older two-way eval
+
+`goldens/router_v2.jsonl` has 266 labelled tutor messages (140 dev / 126 test; 190 `retrieve`, 76 `skip`) with categories
 first_turn_course, follow_up_new_fact, follow_up_transform, small_talk, meta, selection, off_topic and tricky. Off-topic
 messages are labelled `retrieve` on purpose: the tutor's scope rule declines them after the notes search.
-`run_router.py` scores `backend/query_router.py`. The headline number is the wrong-skip rate (a message that needs the
-notes answered without them), then skip recall (the saving). `--dry` runs the free rules only; `--model` compares decision
-models; `--sweep` re-scores other thresholds from the stored probabilities.
+`run_router.py` still scores it through the production router (a skip means P(skip) >= 0.85; the two-way score is
+1 - P(skip)); `--dry` runs the free rules only. Prefer `run_router3.py` for decisions about the three routes.
 
 ```bash
 python3 -m evals.run_router --split dev --dry
-python3 -m evals.run_router --split dev --labels reviewed.json   # labels copied from the review page
-python3 -m evals.run_router --split dev --sweep                      # Clef-flash (needs OPENROUTER_API_KEY)
-python3 -m evals.run_router --split dev --model typesafe/jev-1.14 --sweep
+python3 -m evals.run_router --split dev --labels reviewed.json
 ```
+

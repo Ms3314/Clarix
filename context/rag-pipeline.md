@@ -66,11 +66,32 @@ Collections are tied to their embedding model (different vector dimensions): aft
 
 ## Retrieval router (`backend/query_router.py`)
 
-Each tutor turn first goes through `route_query`, which picks RETRIEVE (search notes, then answer) or SKIP (answer from the chat only, using `TUTOR_NO_NOTES_PROMPT`).
+Each tutor turn first goes through `route_query`, which picks one of three routes:
 
-- Free rules: a PDF selection or a first message always retrieves; pure small talk ("thanks") skips.
-- Every other turn asks a decision model (OpenRouter Decisions API, `POST /api/alpha/decisions`, default `cloudflare/clef-flash`, swap with `ROUTER_MODEL`, e.g. `typesafe/jev-1.14`) one `noul` question, "does this message need the notes?". It scores, it writes no text. Skip only when the probability is below `ROUTER_SKIP_BELOW` (0.15).
-- A short follow-up is searched together with the previous student question, so "what about insertion in it" still finds the right notes.
-- Refusals, missing answers, errors and the 3 s timeout fall back to RETRIEVE. `RAG_ROUTER=off` disables routing.
-- Every decision is logged as `[Router] classroom=... route=... reason=... ms=...`. Nothing is stored in the DB.
-- Tests: `tests/test_query_router.py` (pytest, no network).
+- **skip**: answer from the chat only (`TUTOR_NO_NOTES_PROMPT`): thanks, chit-chat, or only reformatting/shortening the last answer.
+- **search**: search all the class notes (the default and the safe fallback).
+- **scoped**: the student names one file ("summarize unit 3", "in the parsing notes ..."): search only inside that file (see Scoped retrieval below).
+
+Decision order:
+
+1. Free rules: `RAG_ROUTER=off` or a PDF selection -> search (the selection is searched with the question, as before); a first message -> search; pure small talk ("thanks") -> skip.
+2. Every other turn asks a decision model: OpenRouter Decisions API, `POST /api/alpha/decisions`, model **pinned** to `typesafe/jev-1.14` (`ROUTER_MODEL`; do not use a floating alias, a new snapshot can move the probabilities the thresholds were tuned on). One call, two `choice` questions: `route` (skip/search/scoped) and `document` (which class file; only used when the route is scoped). The state is the last 4 chat turns (400 chars each), the class file list with one summary line per file (`resources.summary`, file name alone when it has none; at most 40 files, 200 chars per summary) and the new message. 3 s timeout, no retry.
+3. Thresholds on the returned probabilities (env-overridable): **skip** needs P(skip) >= 1 - `ROUTER_SKIP_BELOW` and to be the top route; **scoped** needs P(scoped) >= `ROUTER_SCOPE_P` and P(chosen file) >= `ROUTER_DOC_P`. Current values 0.15 / 0.6 / 0.5 are the eval defaults and **provisional**: they are to be replaced by the values picked from the dev sweep of `evals/run_router3.py` (see `evals/README.md`).
+4. Everything else is search: any error, timeout, refusal or unparseable answer, a probability under its threshold, a scoped answer for a file this class does not have, a missing API key. A short follow-up is searched together with the previous student question, so "what about insertion in it" still finds the right notes.
+
+`ROUTER_SHADOW=on` computes and logs the model's decision but the tutor still searches all notes (the free rules still apply). Use it to watch the router on real traffic before letting it skip or scope.
+
+Every decision is one log line: `[Router] classroom=<id> route=<route> reason=<code> probs=skip:0.02/search:0.14/scoped:0.84 file=<name or -> ms=<n> shadow=<0|1>` (plus `applied=search` in shadow mode). The message text is never logged. Nothing is stored in the DB. Class files for the router come from `summaries.class_files` (indexed, non-personal resources of the classroom, one DB read, only when the model is asked).
+
+### File summaries (`backend/summaries.py`)
+
+`resources.summary` (nullable, at most 30 words, e.g. "DBMS unit 3: functional dependencies and normal forms 1NF to BCNF") is made once, at the end of `index_resource`, from the text of the first 3 pages by `SUMMARY_MODEL` (default `deepseek/deepseek-v4-flash`, low reasoning, 25 s timeout) through the OpenRouter client. Failure leaves it `None` and the router shows the file name alone; an existing summary is never overwritten by reindexing. `python3 -m backend.backfill_summaries` fills older files: without `--run` it only counts the files and prints an estimated cost; `--run` downloads each PDF, writes the summaries and prints the tokens it used. It is idempotent (only empty summaries are touched). The prices it uses are assumptions (`SUMMARY_USD_PER_M_IN/OUT`), check them against OpenRouter.
+
+### Scoped retrieval (`backend/scoped_search.py`, `rag_service.scoped_query_resources`)
+
+When the route is scoped, only that file is searched: Chroma `where={"resource_id": ...}` for the dense results (20 candidates), plus a pure-Python BM25 score over all of that file's chunks (fetched with `collection.get`, 300 per page, at most 3000 chunks), combined by reciprocal rank fusion (k = 60). An ordinary question gets the top 5. A request for the whole file ("summarize", "overview", "main points", "what does unit 3 cover", `wants_whole_file`) gets 12 chunks spread over the file's pages (the page-ordered chunks are cut into 12 runs and the best-fused chunk of each run is taken, returned in page order). Sources are cited as usual (`build_sources`). If the scoped search returns nothing, or any step fails, the tutor runs the normal all-notes search. The skip route keeps using `TUTOR_NO_NOTES_PROMPT` with no search.
+
+Not verified end to end against a real Chroma collection or a real model (the tests use fakes); see the router and scoped tests.
+
+- Tests: `tests/test_query_router.py`, `tests/test_scoped_search.py`, `tests/test_summaries.py` (pytest, no network).
+

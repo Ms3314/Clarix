@@ -19,6 +19,11 @@
 | `OPENROUTER_API_KEY` | Embeddings, tutor answers and AI quizzes (also read from the root `.env`; `backend/.env` wins) |
 | `TUTOR_MODEL` | Optional model for the tutor and AI quizzes, default `deepseek/deepseek-v4-flash` |
 | `QUIZ_CHECK_MODEL` | Optional model that checks AI quiz answers, default `openai/gpt-oss-120b` |
+| `RAG_ROUTER` | `off` turns the tutor's retrieval router off (always search all notes) |
+| `ROUTER_SHADOW` | `on`: the router decides and logs but the tutor still searches all notes |
+| `ROUTER_MODEL` | Decision model, pinned default `typesafe/jev-1.14` |
+| `ROUTER_SKIP_BELOW`, `ROUTER_SCOPE_P`, `ROUTER_DOC_P` | Router thresholds (see rag-pipeline.md) |
+| `SUMMARY_MODEL` | Model that writes file summaries, default `deepseek/deepseek-v4-flash` |
 
 A local `.env` may omit most of these; check it directly rather than assuming (the one on the author's machine defined only `DATABASE_URL` and `SECRET_KEY`, so uploads and RAG would not work there).
 
