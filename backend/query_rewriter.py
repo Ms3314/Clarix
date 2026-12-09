@@ -58,9 +58,9 @@ def rewrite_query(message: str, history: list | None) -> tuple[str | None, int]:
         chat = "\n".join(f'{m["role"]}: {m["content"][:REWRITE_TURN_CHARS]}' for m in (history or [])[-REWRITE_HISTORY_TURNS:]) or "(no earlier messages)"
         client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"], timeout=REWRITE_TIMEOUT, max_retries=0)
         r = client.chat.completions.create(
-            model=REWRITE_MODEL, temperature=0, max_tokens=600,   # includes reasoning tokens
+            model=REWRITE_MODEL, temperature=0, max_tokens=120,
             messages=[{"role": "user", "content": PROMPT.format(chat=chat, message=message)}],
-            extra_body={"reasoning": {"effort": "low"}})
+            extra_body={"reasoning": {"enabled": False}})   # thinking used all 600 tokens on half the messages and returned nothing
         out = clean(r.choices[0].message.content)
     except Exception as e:
         print(f"[Rewrite] failed: {type(e).__name__}")

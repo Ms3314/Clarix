@@ -27,6 +27,7 @@ teacher's notes; a wrong file hides the right notes; a wrong full search only co
 | 2026-12-09 | Decision model chosen: **Jev**, pinned to `typesafe/jev-1.14`. Three routes built together | `b148da6` |
 | 2026-12-09 | File summaries (nullable column, made at upload from the first 3 pages), scoped retrieval (dense + BM25 fused by RRF) | `624c3e1`, `139e521` |
 | 2026-12-09 | Thresholds picked from the dev sweep on judge-made labels | `f5cb019` |
+| 2026-12-09 | Re-test: multi-file 16 of 16 after the wording fix; rewrite eval found the empty-answer bug (thinking tokens) and was re-run validly: no significant gain, rewrite stays off | this commit |
 | 2026-12-09 | First two-step dev run (185 cases) found a parsing bug (Jev answers yes/no as `noul`, not `probability`) and that call 1 ignores multi-file messages; fixed the parser, reworded call 1 (not yet re-evaluated) | `02e0119` |
 | 2026-12-09 | Redesign to **two steps**: call 1 picks the route, call 2 asks one yes/no per file, so up to three files can be chosen. Optional query rewriter (off by default) and its comparison eval | `ee64a4f` and the evals commit after it |
 
@@ -47,8 +48,9 @@ teacher's notes; a wrong file hides the right notes; a wrong full search only co
 | D11 | "Map every PYQ question to the notes" is a **separate task route** for a stronger model | Make Jev or one search do it | It needs a loop (split the paper, search per question, combine): planning, not triage | Idea, not built |
 | D12 | **Query rewriting goes after the router**, never before | Rewrite first | Jev must read the student's own words ("make it shorter", "unit 3 notes"). Start it in parallel with Jev, drop it on skip | Built, off by default |
 | D13 | Search with **both** the original and the rewritten query and merge (RRF) | Replace the query | A wrong rewrite cannot hide what the original finds | Built; first comparison INVALID (rewrites timed out), see section 5 |
-| D15 | Call 1 must say "one or more files (at most three)", not "ONE file" | Leave the wording | The dev run scored 12 of 16 multi-file messages as plain search because call 1's question described a single file, so call 2 was never asked | Reworded, **PENDING** re-run |
-| D16 | The rewrite model must be fast, or we only wait a short time for it | deepseek-v4-flash with reasoning (current default) | 92 of 138 rewrites missed the 3 s limit (successes had p50 2.1 s); Jev answers in about 0.6 s, so "no waiting time" in D12 only holds for a rewrite faster than Jev | Open: pick a faster model or no-reasoning mode, then re-run |
+| D15 | Call 1 must say "one or more files (at most three)", not "ONE file" | Leave the wording | The dev run scored 12 of 16 multi-file messages as plain search because call 1's question described a single file, so call 2 was never asked | Done and re-measured: multi-file 16 of 16 correct, route accuracy 0.80 -> 0.876 |
+| D16 | Rewrites run with **thinking turned off** and a 120-token cap | Thinking on, 600-token cap (first version) | On half the messages the model spent all 600 tokens thinking and returned nothing (finish reason "length"), which the first runs read as a slow model. With thinking off the same messages answer in about 1 s with 10 to 30 tokens. A rewrite is still slower than Jev (0.6 s), so on a message Jev routes quickly the student can wait up to about 1 s more (p95 1.9 s, hard limit 3 s) | Done |
+| D17 | **Do not turn the rewrite on yet** | Turn it on | The valid dev comparison found no gain beyond noise (section 5) and it costs a call and up to 1 to 2 s; keep the code and switch off | Decided, revisit with real chat logs |
 | D14 | Measure **answer quality with vs without scoping** later | Skip it | Router evals show Jev routes correctly, not that answers got better. Useful proof for the write-up | Deferred on purpose |
 
 ## 4. How it works now
@@ -114,18 +116,37 @@ Run after the first parser fix; call 1 reused, call 2 redone for the 40 cases Je
 - Single-file cases: `scoped_exact_name` 12 of 17 routed scoped, `scoped_short_ref` weak again, mostly the label noise described above.
 - Bug found on the way: Jev answers each yes/no as `"noul": 0.99`, the older models used `"probability"`. The first run therefore showed every scoped message as search. The parser now reads both.
 
-### Query rewrite vs no rewrite (dev, 138 cases: 69 follow-ups + 69 messy) — INVALID, needs a re-run
+### Query rewrite vs no rewrite (dev, 138 cases: 69 follow-ups + 69 messy)
 
-- `deepseek/deepseek-v4-flash` rewrote only 46 of 138 messages within 3 s (successes had p50 2.1 s, p95 2.9 s). The other 92 fell back to the original query, so arms A, B and C are identical there. The tiny differences (C minus A recall@5 +0.007, interval -0.007 to +0.024, 134 ties) say nothing about rewriting quality.
-- What the run does show: today's query (A) finds the evidence in the top 5 for 69.6% of cases (follow-ups only 58%), while the clear original question (the ceiling) finds it for 88.4%. So about 19 points of hit@5 are available to a good rewrite, and the test is worth re-running properly.
-- Lesson for the design: the rewrite model is slow. A rewrite that takes 2 to 5 s cannot be hidden behind a 0.6 s router call, so the tutor would wait for it (D16).
-- The follow-up and messy cases are LLM-written (gpt-oss-120b), not real student messages.
+Two earlier attempts were INVALID and are kept here as a lesson. Run 3 (3 s limit) and run B (15 s limit) both lost 92 and 75 of 138 rewrites. The cause was not speed: the model's hidden thinking used the whole 600-token cap on about half the messages and returned an empty answer, so those cases silently fell back to the original query. The 15 s run still failed 75 times with failures taking about 4.7 s, which exposed it. Fix (D16): thinking off, 120-token cap. The eval now warns when over 20% of rewrites fail.
+
+Valid run (`rewrite_compare_dev_20261209T235530.json`): 135 of 138 rewrites succeeded, p50 0.96 s, p95 1.9 s.
+
+| Search query | Hit@5 | Recall@5 | MRR |
+| --- | --- | --- | --- |
+| Oracle: the original clear question (ceiling) | 0.884 | 0.699 | 0.672 |
+| A: today (message + previous question when short) | 0.696 | 0.535 | 0.469 |
+| B: rewrite only | 0.717 | 0.566 | 0.494 |
+| C: A and B merged (what QUERY_REWRITE=on does) | 0.703 | 0.548 | 0.476 |
+
+- C minus A (two-step vs two-step + rewrite): recall@5 +0.013, 95% interval -0.012 to +0.042; 7 wins, 3 losses, 128 ties. **Not significant.** Follow-ups +0.016, messy +0.009, both inside noise.
+- B minus A: recall@5 +0.031, interval -0.022 to +0.087; 18 wins, 12 losses. A hint of a gain, not enough to call.
+- Reading: the rewrite helps a little on messy typed text (hit@5 0.812 -> 0.841) and does nothing for follow-ups. Merging with the original (C) gave back some of B's small gain, the price of the safety net. The big gap to the oracle (0.70 vs 0.88) mostly cannot be rewritten away: a follow-up such as "and if there are three, what's the average?" has lost the numbers of the original question, so no rewrite can find them.
+- 138 LLM-written cases on one textbook; the decision (D17) is to leave the rewrite off and re-test on real chat logs.
+
+### Router re-test after the "one or more files" fix (run A, dev, 185 cases, 238 requests)
+
+- Multi-file cases: **16 of 16 routed scoped with exactly the right files** (was 4 of 16).
+- Route accuracy 0.876 (was 0.80); wrong skips still 0.0%; skip recall 0.81; scoped recall 0.88, scoped precision 0.79; file set exact 100% when scoped, no wrong file kept, no missed file. Latency p50 671 ms call 1, 675 ms call 2, p95 below 0.85 s.
+- Wrong scope rate rose to 7% (13 of 185 messages). The 10 "search" messages sent to scoped are mostly label noise: "in DBMS unit 1, what does it say about the ER model?", "summarize DBMS unit 3", and six "unit N notes: give me the main points" in a class where unit N is a file. These are scoped by any reasonable reading; the judge labels (kept "search" by the majority-with-proposed rule) are wrong, so precision is understated. Fixing those labels is a cheap, free next step.
+- Thresholds: skip 0.90, scope 0.6, file 0.5 stay. Scope 0.4 would raise recall to 0.95 at precision 0.77; not changed.
 
 ### Not measured yet (**PENDING**)
 
-- Call 1 after the "one or more files" rewording, on the old and multi-file cases; then the test split, once.
-- Rewrite comparison with a fast model, or with a long timeout to judge quality separately from speed.
+- The test split (router and, if wanted, rewrite), run once.
+- Fix the ~10 noisy labels, then recompute scoped precision.
 - Answer quality with vs without scoping (D14).
+- Rewrite on real student messages, not generated ones.
 
 ## 6. Ideas and conversation log (the user's own proposals and what became of them)
 
@@ -141,7 +162,7 @@ Run after the first parser fix; call 1 reused, call 2 redone for the 40 cases Je
 ## 7. Open questions
 
 - The per-file threshold 0.5 looks right on dev; whether 3 is the right maximum is untested (the cases name 2 or 3 files).
-- Does the rewrite beat the baseline by more than noise? Only if the paired 95% interval for C minus A is above zero. (First attempt invalid, see section 5.)
+- Does the rewrite beat the baseline by more than noise? On the valid dev run: no (D17). Needs real chat logs.
 - Summary quality for scanned PDFs (OCR) and for files with no text on the first 3 pages.
 - Backfilling summaries on production data (not run; dry run prints count and estimated cost first).
 - Latency: two Jev calls on a drill-down turn is about 1.2 s; is that acceptable beside the tutor's own answer time?
