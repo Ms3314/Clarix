@@ -89,6 +89,8 @@ def main():
     if a.limit:
         cases = cases[:a.limit]
 
+    done = [0]
+
     def run(case):
         out = []
         for j in a.judges:
@@ -100,6 +102,9 @@ def main():
                 if res["route"]:
                     break
             out.append(res)
+        done[0] += 1
+        if done[0] % 20 == 0 or done[0] == len(cases):
+            print(f"judged {done[0]}/{len(cases)} cases", flush=True)
         return out
 
     with ThreadPoolExecutor(a.workers) as pool:
