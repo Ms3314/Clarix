@@ -32,9 +32,12 @@ QUESTION = {
     "type": "noul",
     "instructions": (
         "A student is chatting with a classroom tutor that can search the teacher's uploaded notes. "
-        "Is the student's NEW message something that needs the notes searched: a course fact, definition, example, "
-        "formula, page or new topic? Answer false only if the tutor can fully answer from the chat above alone, "
-        "such as rewording, shortening or simplifying its previous answer, thanks, or chit-chat. If unsure, answer true."
+        "Is the student's NEW message something that needs the notes searched? Answer true for any course fact, "
+        "definition, example, formula, page or new topic, and also when the student wants a topic RE-EXPLAINED "
+        "(explain it again, differently, slower, step by step, from scratch, or in simpler terms), because a fresh "
+        "explanation should come from the notes. Answer false only for thanks and chit-chat, or when the student "
+        "only wants the previous answer reformatted or compressed (shorter, one sentence, bullets, a table, a "
+        "summary, translated, more casual) with nothing new to explain. If unsure, answer true."
     ),
 }
 
