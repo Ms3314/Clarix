@@ -10,7 +10,7 @@ so this measures consistency with the rubric, not an independent truth: check ~2
 Do NOT use the decision models under test (Clef, Jev) as judges.
 
   python3 -m evals.judge_labels_v3 --limit 10
-  python3 -m evals.judge_labels_v3                         # judges: openai/gpt-oss-120b and nvidia/nemotron-3-super
+  python3 -m evals.judge_labels_v3                         # judges: openai/gpt-oss-120b and nvidia/nemotron-3-super-120b-a12b
 Writes goldens/router_v3_judged.json = {id: {label, target, status}}, usable as `run_router3 --labels`.
 """
 import argparse
@@ -40,7 +40,7 @@ New message from the student:
 Actions:
 - skip: the chat is enough. Only thanks, greetings, chit-chat or questions about the tutor itself, or when the student only wants the previous answer made shorter, reformatted, translated, put in bullets or a table, or reworded more casually.
 - search: search ALL class notes. Any course question, a request to re-explain a topic (explain again, simpler, slower, differently, step by step), a challenge such as "is that always true", a bare "why?", a new topic, anything off-topic, and any message that does not clearly point at one file.
-- scoped: the message explicitly names ONE file from the list (its name, its number such as "unit 3", or an unmistakable description such as "the parsing notes") and wants that file used. A number or word that is part of the topic itself (for example "second normal form", "step 3 of the handshake", "layer 3") is NOT a file reference. A file that is not in the list is NOT scoped: use search. "The notes" or "the textbook" in general is search.
+- scoped: the message points at exactly ONE file from the list and wants that file used. That is scoped when the message gives an explicit unit/file number ("unit 3 notes", "chapter 2 pdf"), a file name, or an unmistakable description of one file ("the parsing notes"). Only a number or word that belongs to the TOPIC itself (for example "second normal form", "step 3 of the handshake", "layer 3") is NOT a file reference. A file that is not in the list is NOT scoped: use search. "The notes" or "the textbook" in general, with no single file identifiable, is search.
 When unsure between skip and anything else, choose search. When unsure between scoped and search, choose search.
 
 Reply with JSON only: {{"route": "skip" | "search" | "scoped", "file": "<exact file name or null>", "reason": "<one sentence>"}}"""
@@ -78,7 +78,7 @@ def kappa(pairs):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--judges", nargs=2, default=["openai/gpt-oss-120b", "nvidia/nemotron-3-super"])
+    ap.add_argument("--judges", nargs=2, default=["openai/gpt-oss-120b", "nvidia/nemotron-3-super-120b-a12b"])
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
@@ -92,10 +92,14 @@ def main():
     def run(case):
         out = []
         for j in a.judges:
-            try:
-                out.append(ask(client, j, case))
-            except Exception as e:
-                out.append({"route": None, "file": None, "reason": str(e)[:100]})
+            for attempt in (1, 2):   # one retry: transient failures hit ~2% of calls before
+                try:
+                    res = ask(client, j, case)
+                except Exception as e:
+                    res = {"route": None, "file": None, "reason": str(e)[:100]}
+                if res["route"]:
+                    break
+            out.append(res)
         return out
 
     with ThreadPoolExecutor(a.workers) as pool:
