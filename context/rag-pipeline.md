@@ -68,8 +68,9 @@ Collections are tied to their embedding model (different vector dimensions): aft
 
 Each tutor turn first goes through `route_query`, which picks RETRIEVE (search notes, then answer) or SKIP (answer from the chat only, using `TUTOR_NO_NOTES_PROMPT`).
 
-- Free rules: a PDF selection or a first message always retrieves; pure small talk ("thanks") skips; long or topic-bearing messages retrieve.
-- Only short messages with back-references ("explain that simpler") call a small LLM (`ROUTER_MODEL`, default `TUTOR_MODEL`, 4 s timeout). It returns `skip` or `retrieve` plus a standalone rewrite of the query, which is then used for the search.
-- Unclear output, errors and timeouts fall back to RETRIEVE. `RAG_ROUTER=off` disables routing.
+- Free rules: a PDF selection or a first message always retrieves; pure small talk ("thanks") skips.
+- Every other turn asks a decision model (OpenRouter Decisions API, `POST /api/alpha/decisions`, default `cloudflare/clef-flash`, swap with `ROUTER_MODEL`, e.g. `typesafe/jev-1.14`) one `noul` question, "does this message need the notes?". It scores, it writes no text. Skip only when the probability is below `ROUTER_SKIP_BELOW` (0.15).
+- A short follow-up is searched together with the previous student question, so "what about insertion in it" still finds the right notes.
+- Refusals, missing answers, errors and the 3 s timeout fall back to RETRIEVE. `RAG_ROUTER=off` disables routing.
 - Every decision is logged as `[Router] classroom=... route=... reason=... ms=...`. Nothing is stored in the DB.
 - Tests: `tests/test_query_router.py` (pytest, no network).
