@@ -50,3 +50,18 @@ Options: `--embedding qwen3-8b|openai-small|openai-large|nomic`, `--retriever de
 **Relevance rule:** a retrieved chunk is relevant to a golden's evidence quote when at least half of
 the normalized quote appears contiguously in the chunk. Quote-level scores are strict (a useful code
 listing that is not the quoted prose counts as a miss); `page_hit@5` is the lenient upper bound.
+
+## Router eval
+
+`goldens/router_v1.jsonl` has 77 labelled tutor messages (39 dev / 38 test): 50 `retrieve`, 27 `skip`, in the categories
+first_turn_course, follow_up_new_fact, follow_up_transform, small_talk, meta, selection, off_topic and tricky. Off-topic
+messages are labelled `retrieve` on purpose: the tutor's scope rule declines them after the notes search.
+`run_router.py` scores `backend/query_router.py`. The headline number is the wrong-skip rate (a message that needs the
+notes answered without them), then skip recall (the saving). `--dry` runs the free rules only; `--model` compares decision
+models; `--sweep` re-scores other thresholds from the stored probabilities.
+
+```bash
+python3 -m evals.run_router --split dev --dry
+python3 -m evals.run_router --split dev --sweep                      # Clef-flash (needs OPENROUTER_API_KEY)
+python3 -m evals.run_router --split dev --model typesafe/jev-1.14 --sweep
+```

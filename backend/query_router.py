@@ -45,6 +45,7 @@ class Route:
     reason: str           # short code for logs: selection, small_talk, standalone, first_turn, llm, error, disabled...
     query: str            # what to search with (the student's message, or the router's standalone rewrite)
     ms: int = 0
+    p: float | None = None   # the decision model's P(needs notes), when it was asked
 
 
 def _search_query(message: str, history: list | None) -> str:
@@ -76,8 +77,8 @@ def _parse(data: dict, message: str, query: str) -> Route | None:
         return None   # refusal or missing answer: not a verdict
     p = float(answer["probability"])
     if p < ROUTER_SKIP_BELOW:
-        return Route(SKIP, f"model p={p:.2f}", message)
-    return Route(RETRIEVE, f"model p={p:.2f}", query)
+        return Route(SKIP, f"model p={p:.2f}", message, p=p)
+    return Route(RETRIEVE, f"model p={p:.2f}", query, p=p)
 
 
 def _ask_model(message: str, history: list, query: str) -> Route | None:
