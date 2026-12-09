@@ -199,6 +199,8 @@ def index_resource(file_path: str, classroom_id: uuid.UUID, resource_id: uuid.UU
             vectorstore.add_documents(documents[i:i + ADD_BATCH_SIZE])
 
         print(f"[RAG] Successfully indexed resource {resource_id}")
+        from backend.summaries import ensure_summary   # for the router's file list; a failure only leaves it empty
+        ensure_summary(resource_id, pages, source_name or Path(file_path).name)
         return True
 
     except Exception as e:

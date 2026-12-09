@@ -15,7 +15,7 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 | `classroom_teachers` | `ClassroomTeacher` | co-teacher link: `classroom_id`, `teacher_id` |
 | `enrollments` | `Enrollment` | `user_id`, `classroom_id`, `status` ('pending'\|'approved'\|'rejected', default approved; 'rejected' is never written because reject deletes the row), `enrolled_at`. No unique constraint on (user, classroom) |
 | `folders` | `Folder` | `classroom_id`, `name`, `parent_id` (self-ref, nestable), `created_at` |
-| `resources` | `Resource` | `classroom_id`, `folder_id`, `filename`, `file_path` (**public Supabase URL**, not a path), `file_size`, `resource_type` ('notes'\|'pyq'\|'other'), `indexed`, `indexed_at`, `annotations_data` (JSON text, one shared copy), `personal_copy_of` + `owner_id` (declared and migrated, unused by any route), `created_at` |
+| `resources` | `Resource` | `classroom_id`, `folder_id`, `filename`, `file_path` (**public Supabase URL**, not a path), `file_size`, `resource_type` ('notes'\|'pyq'\|'other'), `indexed`, `indexed_at`, `annotations_data` (JSON text, one shared copy), `summary` (nullable text, at most 30 words, made at index time by `backend/summaries.py` and shown to the tutor's router next to the file name; `None` means the router sees the file name only), `personal_copy_of` + `owner_id` (declared and migrated, unused by any route), `created_at` |
 | `quizzes` | `Quiz` | `classroom_id`, `title`, `description`, `created_by`, `is_ai_generated`, `created_at` |
 | `quiz_questions` | `QuizQuestion` | `quiz_id`, `question`, `options` (JSON string of strings), `correct_answer` (int index), `order` |
 | `quiz_attempts` | `QuizAttempt` | `quiz_id`, `student_id`, `score` (0-100 float), `total_questions`, `answers` (JSON list of ints, positional), `attempted_at`. "One attempt per student" is enforced in code only, not by a constraint |
@@ -35,7 +35,7 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 ## Startup migrations (`backend/main.py` `startup_event`)
 
 Idempotent, each block wrapped in try/except that only prints a `[Startup]` note on failure:
-`chat_sessions.title`; `chat_messages.sources`; `quiz_questions` source columns (`explanation, source_quote, source_name, source_page`); classroom columns (`subject, syllabus, icon, is_public, banner, banner_color`, 3 flags); resources columns (`folder_id, resource_type, personal_copy_of, owner_id, annotations_data`); users columns (`profile_picture_url, profile_picture_updated_at`);
+`chat_sessions.title`; `chat_messages.sources`; `quiz_questions` source columns (`explanation, source_quote, source_name, source_page`); classroom columns (`subject, syllabus, icon, is_public, banner, banner_color`, 3 flags); resources columns (`folder_id, resource_type, personal_copy_of, owner_id, annotations_data, summary`); users columns (`profile_picture_url, profile_picture_updated_at`);
 then ensure Supabase buckets `classroom-resources` and `profile-pictures` exist (created public). The bucket step is skipped when `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` are unset or placeholder.
 There is no separate SQL migration file: these startup blocks add the profile columns automatically.
 

@@ -108,6 +108,7 @@ class Resource(Base):
     personal_copy_of = Column(Uuid(as_uuid=True), ForeignKey('resources.id'), nullable=True)
     owner_id = Column(Uuid(as_uuid=True), ForeignKey('users.id'), nullable=True)
     annotations_data = Column(Text, nullable=True)
+    summary = Column(Text, nullable=True)  # <=30 words, made at index time; the router shows it next to the file name
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships

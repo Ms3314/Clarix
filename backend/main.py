@@ -203,6 +203,10 @@ async def startup_event():
                 conn.exec_driver_sql("ALTER TABLE resources ADD COLUMN annotations_data TEXT")
                 conn.commit()
                 print("[Startup] Added annotations_data column to resources")
+            if 'summary' not in res_columns:
+                conn.exec_driver_sql("ALTER TABLE resources ADD COLUMN summary TEXT")
+                conn.commit()
+                print("[Startup] Added summary column to resources")
             conn.commit()
     except Exception as e:
         print(f"[Startup] Resources migration note: {e}")
