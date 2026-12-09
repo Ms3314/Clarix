@@ -63,3 +63,13 @@ The app needs no local model server. `langchain-ollama` is only in `evals/requir
 Quiz generation uses the same retrieval and model as the tutor, with its own prompt (see [backend.md](backend.md)).
 The earlier Groq + HuggingFace-MiniLM implementation (last seen at commit `51f9eda`) is gone from the code, although `groq` is still installed in the local venv.
 Collections are tied to their embedding model (different vector dimensions): after switching, change the collection prefix and run `backend.reindex_resources`.
+
+## Retrieval router (`backend/query_router.py`)
+
+Each tutor turn first goes through `route_query`, which picks RETRIEVE (search notes, then answer) or SKIP (answer from the chat only, using `TUTOR_NO_NOTES_PROMPT`).
+
+- Free rules: a PDF selection or a first message always retrieves; pure small talk ("thanks") skips; long or topic-bearing messages retrieve.
+- Only short messages with back-references ("explain that simpler") call a small LLM (`ROUTER_MODEL`, default `TUTOR_MODEL`, 4 s timeout). It returns `skip` or `retrieve` plus a standalone rewrite of the query, which is then used for the search.
+- Unclear output, errors and timeouts fall back to RETRIEVE. `RAG_ROUTER=off` disables routing.
+- Every decision is logged as `[Router] classroom=... route=... reason=... ms=...`. Nothing is stored in the DB.
+- Tests: `tests/test_query_router.py` (pytest, no network).
