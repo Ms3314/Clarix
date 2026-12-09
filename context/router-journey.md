@@ -154,7 +154,7 @@ Settings were not changed after seeing this: skip needs P >= 0.90, scope >= 0.6,
 | Scoped recall / precision | 0.88 / 0.79 | 0.92 / 0.90 |
 | Exact file set when scoped | 100% | 97.7% |
 | Wrong file kept / missed file | 0% / 0% | 2.3% (1 case) / 0% |
-| Multi-file cases (12) | 16 of 16 | **12 of 12 routed scoped, 11 exact** |
+| Multi-file cases (12) | 16 of 16 | **12 of 12 routed scoped, all 12 exact** |
 | Latency p50 / p95, call 1 | 671 / 831 ms | 536 / 929 ms |
 | Latency p50 / p95, call 2 | 675 / 760 ms | 522 / 573 ms |
 
