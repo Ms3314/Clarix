@@ -56,8 +56,9 @@ ROUTE_QUESTION = {
     "criteria": {
         SKIP: "The chat above is enough: thanks, chit-chat, or only shortening, reformatting or translating the previous answer.",
         SEARCH: "Search all of the class notes: a course question, a request to re-explain a topic, or any message that does not name one specific file.",
-        SCOPED: ("The student names ONE specific file from the list (by its name, number or description) and wants it used, "
-                 "so search only inside that file. A number or word that is part of the topic, not a file reference, does not count."),
+        SCOPED: ("The student names one or more specific files from the list, at most three (by name, number or description), "
+                 "and wants them used, so search only inside those files. A number or word that is part of the topic, not a "
+                 "file reference, does not count."),
     },
 }
 
@@ -159,15 +160,22 @@ def _probs(answer: dict) -> dict[str, float]:
     return {}
 
 
+def _yes(answer: dict) -> float | None:
+    """P(yes) from one noul answer. Jev returns it as `noul`; the older decision models used `probability`."""
+    if not isinstance(answer, dict) or answer.get("type") != "noul":
+        return None
+    for key in ("noul", "probability"):
+        v = answer.get(key)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+    return None
+
+
 def _yes_probs(answers: dict, listed: dict[str, dict]) -> dict[str, float]:
     """{file name: P(yes)} from the per-file noul answers. A refused or missing answer counts as 0 (do not use that file);
     {} when no file got a usable answer at all."""
-    out = {}
-    for key, name in _file_keys(listed).items():
-        a = answers.get(key) or {}
-        if a.get("type") == "noul" and isinstance(a.get("probability"), (int, float)):
-            out[name] = float(a["probability"])
-    return {name: out.get(name, 0.0) for name in listed} if out else {}
+    out = {name: _yes(answers.get(key) or {}) for key, name in _file_keys(listed).items()}
+    return {name: (p or 0.0) for name, p in out.items()} if any(p is not None for p in out.values()) else {}
 
 
 def _decide_route(route_p: dict, skip_below: float | None = None, scope_p: float | None = None) -> tuple[str, str]:

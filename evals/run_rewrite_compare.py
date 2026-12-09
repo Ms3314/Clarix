@@ -63,6 +63,8 @@ def main():
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--rewrite-model", help="default: backend.query_rewriter.REWRITE_MODEL")
+    ap.add_argument("--rewrite-timeout", type=float, help="seconds; use a long one (15) to judge quality apart from speed")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
 
@@ -80,6 +82,10 @@ def main():
 
     load_dotenv(ROOT / "backend" / ".env"); load_dotenv(ROOT / ".env")
     from backend import query_rewriter
+    if a.rewrite_model:
+        query_rewriter.REWRITE_MODEL = a.rewrite_model
+    if a.rewrite_timeout:
+        query_rewriter.REWRITE_TIMEOUT = a.rewrite_timeout
     from backend.query_router import _search_query
     from backend.scoped_search import fuse_results
     from evals.retrieval_index import get_vectorstore
@@ -108,13 +114,15 @@ def main():
     with ThreadPoolExecutor(a.workers) as pool:
         rows = list(pool.map(run, cases))
     ok = [r for r in rows if not r["rewrite_failed"]]
-    out = {"split": a.split, "n": len(rows), "rewrite_model": query_rewriter.REWRITE_MODEL, "rewrite_failures": len(rows) - len(ok),
+    out = {"split": a.split, "n": len(rows), "rewrite_model": query_rewriter.REWRITE_MODEL, "rewrite_failures": len(rows) - len(ok), "rewrite_timeout_s": query_rewriter.REWRITE_TIMEOUT,
            "rewrite_ms": {"p50": int(statistics.median(r["rewrite_ms"] for r in ok)) if ok else None,
                           "p95": sorted(r["rewrite_ms"] for r in ok)[int(0.95 * (len(ok) - 1))] if ok else None},
            "overall": mean_metrics(rows), "by_kind": {k: mean_metrics([r for r in rows if r["kind"] == k]) for k in ("followup", "messy")},
            "C_minus_A": {m: compare(rows, "C", "A", m) for m in ("recall@5", "hit@5")},
            "B_minus_A": {m: compare(rows, "B", "A", m) for m in ("recall@5", "hit@5")},
            "C_minus_A_by_kind": {k: compare([r for r in rows if r["kind"] == k], "C", "A") for k in ("followup", "messy")}}
+    if len(ok) < 0.8 * len(rows):
+        print(f"WARNING: {len(rows) - len(ok)} of {len(rows)} rewrites failed or timed out; those cases fall back to A, so this comparison is NOT valid")
     print(json.dumps(out, indent=1))
     RESULTS.mkdir(exist_ok=True)
     name = f"rewrite_compare_{a.split}_{datetime.now():%Y%m%dT%H%M%S}.json"

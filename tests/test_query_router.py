@@ -21,7 +21,7 @@ def route_body(skip=0.0, search=1.0, scoped=0.0, route_type="choice"):
 def files_body(**yes):
     """Call 2's response: {file name: P(yes)} -> one noul answer per file key (f0, f1, ... in FILES order)."""
     names = [f["name"] for f in FILES]
-    return {"answers": {f"f{names.index(n)}": {"type": "noul", "probability": p} for n, p in yes.items()}}
+    return {"answers": {f"f{names.index(n)}": {"type": "noul", "noul": p} for n, p in yes.items()}}   # Jev's real shape
 
 
 class Net:
@@ -260,3 +260,11 @@ def test_log_line_has_no_message_text(capsys):
     assert "zebras" not in out
     run(secret, TimeoutError("zebras"))
     assert "zebras" not in capsys.readouterr().out
+
+
+def test_yes_answers_read_both_the_jev_and_the_older_field_names():
+    listed = qr._listed(FILES)
+    got = qr._yes_probs({"f0": {"type": "noul", "noul": 0.9}, "f1": {"type": "noul", "probability": 0.7},
+                         "f2": {"type": "noul", "noul": True}}, listed)
+    assert got == {"DBMS unit 1": 0.9, "DBMS unit 3": 0.7, "Notes.pdf": 0.0}   # a bool is not a probability
+    assert qr._yes_probs({"f0": {"type": "refusal"}}, listed) == {}

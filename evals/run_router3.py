@@ -61,18 +61,22 @@ def post(a, key: str, state: str, questions: dict) -> dict:
     return r.json().get("answers") or {}
 
 
-def decide(case: dict, a, key: str) -> dict:
+def decide(case: dict, a, key: str, prior: dict | None = None) -> dict:
+    """prior: a stored row for this case (--resume): call 1's answer is reused and only a missing call 2 is made."""
     row = {"id": case["id"], "category": case["category"], "label": case["label"], "targets": targets_of(case),
            "route_p": None, "file_p": None, "ms1": 0, "ms2": 0, "error": None}
     listed, state = listed_for(case), state_for(case)
     try:
-        t = time.monotonic()
-        row["route_p"] = qr._probs(post(a, key, state, qr._route_questions()).get("route") or {})
-        row["ms1"] = int((time.monotonic() - t) * 1000)
+        if prior and prior.get("route_p") and not prior.get("error"):
+            row["route_p"], row["ms1"], row["file_p"], row["ms2"] = prior["route_p"], prior["ms1"], prior.get("file_p") or None, prior.get("ms2", 0)
+        else:
+            t = time.monotonic()
+            row["route_p"] = qr._probs(post(a, key, state, qr._route_questions()).get("route") or {})
+            row["ms1"] = int((time.monotonic() - t) * 1000)
         if not row["route_p"]:
             row["error"] = "unparsed"
             return row
-        if row["route_p"].get("scoped", 0) >= a.stage2_min and listed:
+        if row["route_p"].get("scoped", 0) >= a.stage2_min and listed and not row["file_p"]:
             t = time.monotonic()
             row["file_p"] = qr._yes_probs(post(a, key, state, qr._file_questions(listed)), listed)
             row["ms2"] = int((time.monotonic() - t) * 1000)
@@ -142,6 +146,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=15.0)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--resume", help="a saved results JSON of the same split: reuse its call-1 answers, redo only missing call 2s")
     ap.add_argument("--no-multi", action="store_true", help="leave out goldens/router_multi.jsonl")
     ap.add_argument("--sweep", action="store_true")
     ap.add_argument("--dry", action="store_true")
@@ -161,8 +166,9 @@ def main():
 
     load_dotenv(ROOT / "backend" / ".env"); load_dotenv(ROOT / ".env")
     key = os.environ["OPENROUTER_API_KEY"]
+    prior = {r["id"]: r for r in json.loads(Path(a.resume).read_text())["rows"]} if a.resume else {}
     with ThreadPoolExecutor(a.workers) as pool:
-        rows = list(pool.map(lambda c: decide(c, a, key), cases))
+        rows = list(pool.map(lambda c: decide(c, a, key, prior.get(c["id"])), cases))
     out = {"model": a.model, "split": a.split, "settings": {"scope_p": a.scope_p, "file_p": a.file_p, "skip_below": a.skip_below},
            "failures": sum(bool(r["error"]) for r in rows), "calls": {"call1": len(rows), "call2": sum(r["file_p"] is not None for r in rows)},
            "overall": summarize(rows, a.scope_p, a.file_p, a.skip_below)}
