@@ -207,3 +207,16 @@ def test_log_line_has_no_message_text(capsys):
     with _post(exc=TimeoutError("zebras")):
         qr.route_query(secret, HIST, files=FILES)
     assert "zebras" not in capsys.readouterr().out
+
+
+def test_files_can_be_a_function_called_only_when_the_model_is_asked():
+    calls = []
+    def files():
+        calls.append(1)
+        return FILES
+    with _post(_reply()):
+        qr.route_query("thanks!", HIST, files=files)           # free rule: not called
+        qr.route_query("a first message", None, files=files)   # free rule: not called
+        assert not calls
+        qr.route_query(LONG, HIST, files=files)
+    assert calls == [1]

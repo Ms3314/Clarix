@@ -180,13 +180,14 @@ def _fmt_probs(p: dict) -> str:
 
 def route_query(message: str, history: list | None = None, selection: dict | None = None,
                 classroom_id: uuid.UUID | None = None, files: list | None = None) -> Route:
-    """files: the class's files as [{"id", "name", "summary"}]; without them a scoped answer is impossible."""
+    """files: the class's files as [{"id", "name", "summary"}], or a function returning them (called only when the model is
+    asked); without files a scoped answer is impossible."""
     start = time.monotonic()
     decision = _rules(message, history, selection)
     shadow_of = None
     if decision is None:
         query = _search_query(message, history)
-        listed = _listed(files)
+        listed = _listed(files() if callable(files) else files)   # a callable is only called when the model is asked
         try:
             asked = _ask_model(message, history, listed)
         except Exception as e:  # timeout, rate limit, no credits: search anyway (no message text in the log)

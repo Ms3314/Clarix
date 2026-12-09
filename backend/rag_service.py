@@ -325,6 +325,51 @@ def query_resources(
         return []
 
 
+SCOPED_DENSE_K = 20           # vector candidates fetched from the one file before fusion
+SCOPED_FETCH_LIMIT = 300      # Chroma's page size for get()
+SCOPED_MAX_CHUNKS = 3000      # a file bigger than this is searched by its first chunks only
+
+
+def _file_chunks(collection, resource_id: str) -> list:
+    """Every indexed chunk of one file, as Documents, for the keyword side of the fusion."""
+    from langchain_core.documents import Document
+    chunks, offset = [], 0
+    while offset < SCOPED_MAX_CHUNKS:
+        res = collection.get(where={"resource_id": resource_id}, include=["documents", "metadatas"],
+                              limit=SCOPED_FETCH_LIMIT, offset=offset)
+        docs = res.get("documents") or []
+        metas = res.get("metadatas") or []
+        chunks += [Document(page_content=t, metadata=m or {}) for t, m in zip(docs, metas)]
+        if len(docs) < SCOPED_FETCH_LIMIT:
+            break
+        offset += SCOPED_FETCH_LIMIT
+    return chunks
+
+
+def scoped_query_resources(query: str, classroom_id: uuid.UUID, resource_id: str | uuid.UUID, whole_file: bool = False):
+    """Search inside one file: the vector search restricted to it, fused with a keyword (BM25) score over its chunks by
+    reciprocal rank fusion. whole_file returns more chunks (12), spread over the file's pages, for "summarize unit 3".
+    Returns [] when nothing could be found, so the caller falls back to searching all notes. Never raises."""
+    from backend.scoped_search import fuse
+    rid = str(resource_id)
+    try:
+        store = get_vectorstore(classroom_id)
+    except Exception as e:
+        print(f"[RAG] scoped search could not open the collection: {type(e).__name__}")
+        return []
+    try:
+        dense = store.similarity_search(query, k=SCOPED_DENSE_K, filter={"resource_id": rid})
+    except Exception as e:
+        print(f"[RAG] scoped dense search failed: {type(e).__name__}")
+        dense = []
+    try:
+        everything = _file_chunks(store._collection, rid)
+    except Exception as e:
+        print(f"[RAG] scoped keyword side failed: {type(e).__name__}")
+        everything = []
+    return fuse(query, dense, everything, whole_file=whole_file)
+
+
 def delete_resource_from_vectorstore(classroom_id: uuid.UUID, resource_id: uuid.UUID):
     try:
         vectorstore = get_vectorstore(classroom_id)
@@ -438,14 +483,20 @@ def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_histor
     selection is a passage the student picked in a PDF: it is searched for along with the question,
     shown to the model with its page, and cited first.
     """
-    from backend.query_router import route_query, SKIP
-    decision = route_query(query, conversation_history, selection, classroom_id)
+    from backend.query_router import route_query, SKIP, SCOPED
+    from backend.scoped_search import wants_whole_file
+    from backend.summaries import class_files
+    decision = route_query(query, conversation_history, selection, classroom_id, files=lambda: class_files(classroom_id))
     skip = decision.route == SKIP
-    if skip:
-        results = []
-    else:
+    results = []
+    if not skip:
         search = decision.query
-        results = query_resources(f"{search}\n{selection['quote']}" if selection else search, classroom_id)
+        if decision.route == SCOPED:
+            whole = wants_whole_file(query)
+            results = scoped_query_resources(search, classroom_id, decision.resource_id, whole_file=whole)
+            print(f"[RAG] scoped search classroom={classroom_id} file={decision.resource_name} whole_file={int(whole)} chunks={len(results)}")
+        if not results:   # not scoped, or the scoped search found nothing: search all notes as usual
+            results = query_resources(f"{search}\n{selection['quote']}" if selection else search, classroom_id)
     if not results and not selection and not skip:
         yield "token", (
             "No relevant information found in the classroom resources. "
