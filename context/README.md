@@ -28,7 +28,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 | [frontend.md](frontend.md) | Routes, pages, Zustand stores, API usage, styling, dead code |
 | [design-system.md](design-system.md) | Tokens, type scale, shared components, UI rules, migration status |
 | [data-model.md](data-model.md) | SQLAlchemy tables, relationships/cascades, startup "migrations", DB engine notes |
-| [rag-pipeline.md](rag-pipeline.md) | How PDFs are indexed and how the tutor answers; the unused LangGraph library path |
+| [rag-pipeline.md](rag-pipeline.md) | How PDFs are indexed and how the tutor answers |
 | [setup-and-ops.md](setup-and-ops.md) | Env vars, run commands, external dependencies, requirements notes |
 | [status-and-gotchas.md](status-and-gotchas.md) | Feature status, verified bugs, security notes, stale docs, next steps |
 | [evals.md](evals.md) | RAG evaluation harness in `evals/` (retrieval metrics, goldens, results) |

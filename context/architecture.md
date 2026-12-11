@@ -43,7 +43,7 @@ Clarix/
 |   |- limits.py             daily usage caps + GET /usage
 |   |- emails.py             email layout and sending
 |   |- rag_service.py        the RAG used in production (index, query, answer, title)
-|   |- rag_pipeline/indexing/ detector, extractors, chunker, qp_chunker (used) + LangGraph graph/pipeline/nodes/chroma_client/embedder/state (unused)
+|   |- rag_pipeline/indexing/ detector, extractors, chunker, qp_chunker, vlm_qp_chunker
 |   `- example.env, requirements.txt, .gitignore
 `- frontend/
     |- vite.config.js        '@' -> src alias, react + @tailwindcss/vite

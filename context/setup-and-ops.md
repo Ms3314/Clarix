@@ -53,7 +53,7 @@ Other commands: `npm run build`, `npm run lint` (ESLint 9).
 
 All pins are lower bounds (`>=`, with an upper bound on `pymupdf`).
 - The root `requirements.txt` is the app's list: web, database and auth packages, `supabase`, `openai` (LLMs and embeddings), `langchain-core` (the `Document` type) and `pymupdf` (below 2.x). `backend/requirements.txt` just includes it.
-- Not listed: the OCR libraries (`pdf2image`, `pytesseract`, `Pillow`) and the packages of the unused LangGraph pipeline.
+- Not listed: the OCR libraries (`pdf2image`, `pytesseract`, `Pillow`).
 - `evals/requirements.txt` adds the eval-only packages.
 
 ## Tests, CI, deployment

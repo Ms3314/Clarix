@@ -36,7 +36,7 @@ See [handoff.md](handoff.md) for the 2026-12-11 changes (pgvector, vision PYQ ch
 14. **Chunker edge case**: `chunker.chunk_text` cuts at the first separator type present anywhere in the window, which can produce tiny chunks. Measured on the OSTEP book at 500/50: 58 of 3,746 chunks (1.5%) are under 100 chars, median 464, so the impact is small (see [rag-pipeline.md](rag-pipeline.md)).
 15. **Leaderboard scoping**: `GET .../leaderboard` is readable by any teacher for any classroom's quiz (the app no longer calls it). `.../attempts` now checks the classroom.
 16. **Debug leftovers**: `auth.py` login prints (including the user object); `main.py` startup prints; `backend/.gitignore` contains the typo `_pycache_` (the root `.gitignore` covers `__pycache__/`).
-17. **Dead code** - frontend (see [frontend.md](frontend.md)), and backend RAG helpers/LangGraph path (see [rag-pipeline.md](rag-pipeline.md)); `Resource.personal_copy_of`/`owner_id` are unused columns.
+17. **Dead code** - frontend (see [frontend.md](frontend.md)), and backend RAG helpers (see [rag-pipeline.md](rag-pipeline.md)); `Resource.personal_copy_of`/`owner_id` are unused columns.
 18. **External CDNs**: pdf.js worker from `unpkg.com`, fonts from Google Fonts, preset banners from Unsplash - the UI degrades offline.
 19. **Create classroom's invite code field does nothing**: the page shows an editable code but never sends it.
 20. **Review sheet is unreachable**: the generator and its modal remain in `ClassroomDetail` with no button.
@@ -64,7 +64,7 @@ None in the repo root. Old docs were removed on 2026-12-06 (git history has them
 3. A similarity threshold will not catch in-domain unanswerable questions (see [evals.md](evals.md)); refusal must come from the prompt.
 4. Run `backend.reindex_resources` so existing classrooms use the new retrieval settings.
 5. Fix the classroom rename payload.
-6. Delete dead frontend components and the unused LangGraph library path.
+6. Delete dead frontend components (the LangGraph library path is already gone).
 
 ## Changelog of this folder
 
