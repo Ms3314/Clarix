@@ -197,6 +197,8 @@ def _reply_text(response) -> str:
 
 def _record(stats: dict | None, response):
     """Add a model call to `stats`, which the evals pass in to measure calls and cost."""
+    from backend import budget   # imported here so the evals, which have no database, can still use this module
+    budget.note(getattr(response, "usage", None), getattr(response, "model", None))
     if stats is not None:
         usage = getattr(response, "usage", None)
         stats["calls"] = stats.get("calls", 0) + 1

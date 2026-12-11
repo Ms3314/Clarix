@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Literal, Optional
 import json
-from backend.limits import consume_quiz, refund_quiz
+from backend import budget
 from backend.quiz_ai import generate_questions, retrieve_exam_hints, retrieve_notes
 
 router = APIRouter(
@@ -360,20 +360,20 @@ async def generate_ai_quiz(
             detail="Classroom not found"
         )
 
-    consume_quiz(db, teacher)
+    budget.check_budget(db, teacher)
     docs = retrieve_notes(data.topic, classroom_id, data.num_questions, data.include_past_papers)
     if not docs:
-        refund_quiz(db, teacher)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="No indexed notes found for this classroom. Upload notes, or wait for them to be indexed, then try again."
         )
 
     try:
-        questions, reason = generate_questions(
-            data.topic, data.difficulty, data.num_questions, docs,
-            exam_hints=retrieve_exam_hints(data.topic, classroom_id),
-        )
+        with budget.metering(teacher.id, "quiz"):
+            questions, reason = generate_questions(
+                data.topic, data.difficulty, data.num_questions, docs,
+                exam_hints=retrieve_exam_hints(data.topic, classroom_id),
+            )
     except Exception as e:   # bad model replies, missing key, provider errors
         print(f"[Quiz] Generation failed: {e}")
         raise HTTPException(

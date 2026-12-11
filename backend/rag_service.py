@@ -614,10 +614,14 @@ def stream_rag_response(query: str, classroom_id: uuid.UUID, conversation_histor
                 temperature=TUTOR_TEMPERATURE,
                 max_tokens=TUTOR_MAX_TOKENS,
                 messages=messages,
-                extra_body={"reasoning": {"effort": TUTOR_REASONING_EFFORT}},
+                extra_body={"reasoning": {"effort": TUTOR_REASONING_EFFORT}, "usage": {"include": True}},
                 stream=True,
+                stream_options={"include_usage": True},
             )
             for chunk in stream:
+                if getattr(chunk, "usage", None):   # the last chunk carries the tokens and the cost
+                    from backend import budget
+                    budget.note(chunk.usage, TUTOR_MODEL)
                 if not chunk.choices:
                     continue
                 if chunk.choices[0].finish_reason == "error":

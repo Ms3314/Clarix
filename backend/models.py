@@ -1,5 +1,5 @@
 from backend.Database import Base
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, Float, Uuid
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, Float, Uuid, Index
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -215,6 +215,22 @@ class UsageCounter(Base):
     scope = Column(String, primary_key=True)
     day = Column(String(10), primary_key=True)   # YYYY-MM-DD, UTC
     used = Column(Integer, nullable=False, default=0)
+
+
+class UsageLedger(Base):
+    """One AI call and what it cost, for the per-person daily and monthly allowance (backend/budget.py)."""
+    __tablename__ = 'usage_ledger'
+
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(Uuid(as_uuid=True), nullable=False)   # no foreign key: the ledger outlives the account
+    kind = Column(String, nullable=False)                   # 'tutor' or 'quiz'
+    model = Column(String, nullable=True)
+    prompt_tokens = Column(Integer, nullable=False, default=0)
+    completion_tokens = Column(Integer, nullable=False, default=0)
+    cost_usd = Column(Float, nullable=False, default=0.0)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (Index('usage_ledger_user_time_idx', 'user_id', 'created_at'),)
 
 
 class DemoLead(Base):

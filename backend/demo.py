@@ -1,7 +1,7 @@
 """Email-gated demo access.
 
 A visitor gives their email, gets a short-lived link, and the link signs them in as one of two shared demo
-accounts. The demo accounts have no usable password. Their usage is capped per day (backend/limits.py)
+accounts. The demo accounts have no usable password. Their usage is capped by cost (backend/budget.py)
 because every tutor answer and quiz spends real credits.
 """
 import os

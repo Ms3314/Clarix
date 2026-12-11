@@ -1,7 +1,8 @@
-"""Daily usage caps, because tutor answers, quizzes and uploads all spend OpenRouter credits.
+"""Per-day upload cap per classroom, and GET /usage.
 
-One counter row per (scope, UTC day) in the app database, so the caps hold across serverless instances and
-deleting a chat, quiz or file does not give the use back. The shared demo accounts get their own smaller caps.
+Tutor answers and AI quizzes are limited by cost, per person: see backend/budget.py. Uploads belong to a classroom,
+so they keep a simple count here: one counter row per (scope, UTC day) in the app database, so the cap holds across
+serverless instances and deleting a file does not give the use back.
 """
 import os
 from datetime import datetime
@@ -10,16 +11,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backend import budget
 from backend.auth import get_current_user
 from backend.Database import get_db
 from backend.demo import is_demo_user
 from backend.models import Classroom, UsageCounter, Users
 
-TUTOR_LIMIT = int(os.getenv("DAILY_TUTOR_LIMIT", "40"))                       # per user
-QUIZ_LIMIT = int(os.getenv("DAILY_QUIZ_LIMIT", "10"))                         # per user
 UPLOAD_LIMIT = int(os.getenv("DAILY_CLASSROOM_UPLOAD_LIMIT", "20"))           # per classroom
-DEMO_TUTOR_LIMIT = int(os.getenv("DEMO_DAILY_TUTOR_LIMIT", "15"))
-DEMO_QUIZ_LIMIT = int(os.getenv("DEMO_DAILY_QUIZ_LIMIT", "3"))
 
 RESETS = "It resets at midnight UTC."
 
@@ -52,35 +50,6 @@ def _consume(db: Session, scope: str, limit: int, message: str) -> None:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=message)
 
 
-def _tutor(user: Users) -> tuple[str, int]:
-    return f"tutor:{user.id}", DEMO_TUTOR_LIMIT if is_demo_user(user) else TUTOR_LIMIT
-
-
-def _quiz(user: Users) -> tuple[str, int]:
-    return f"quiz:{user.id}", DEMO_QUIZ_LIMIT if is_demo_user(user) else QUIZ_LIMIT
-
-
-def consume_tutor(db: Session, user: Users) -> None:
-    scope, limit = _tutor(user)
-    who = "The demo allows" if is_demo_user(user) else "You have used all"
-    _consume(db, scope, limit, f"{who} {limit} tutor questions for today. {RESETS}")
-
-
-def consume_quiz(db: Session, user: Users) -> None:
-    scope, limit = _quiz(user)
-    who = "The demo allows" if is_demo_user(user) else "You have used all"
-    _consume(db, scope, limit, f"{who} {limit} AI quizzes for today. {RESETS}")
-
-
-def refund_quiz(db: Session, user: Users) -> None:
-    """Give a quiz back when no model was called."""
-    db.execute(
-        text("UPDATE usage_counters SET used = used - 1 WHERE scope = :scope AND day = :day AND used > 0"),
-        {"scope": _quiz(user)[0], "day": _today()},
-    )
-    db.commit()
-
-
 def _upload_message() -> str:
     return f"This classroom has reached its {UPLOAD_LIMIT} uploads for today. {RESETS}"
 
@@ -95,11 +64,6 @@ def consume_upload(db: Session, classroom_id) -> None:
     _consume(db, f"upload:{classroom_id}", UPLOAD_LIMIT, _upload_message())
 
 
-def tutor_usage(db: Session, user: Users) -> dict:
-    scope, limit = _tutor(user)
-    return {"limit": limit, "remaining": max(limit - _used(db, scope), 0)}
-
-
 def _meter(db: Session, scope: str, limit: int) -> dict:
     used = min(_used(db, scope), limit)
     return {"limit": limit, "used": used, "remaining": limit - used}
@@ -107,14 +71,12 @@ def _meter(db: Session, scope: str, limit: int) -> dict:
 
 @router.get("")
 def my_usage(user: Users = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Today's meters for the signed-in user. Quizzes and uploads only for teachers; demo accounts cannot upload."""
-    teacher = user.role == "teacher"
+    """Percent of today's and this month's allowance left, plus upload meters for teachers (not demo accounts)."""
     classrooms = []
-    if teacher and not is_demo_user(user):
+    if user.role == "teacher" and not is_demo_user(user):
         classrooms = db.query(Classroom).filter(Classroom.teacher_id == user.id).order_by(Classroom.created_at).all()
     return {
-        "tutor": _meter(db, *_tutor(user)),
-        "quiz": _meter(db, *_quiz(user)) if teacher else None,
+        **budget.status(db, user),
         "uploads": [
             {"classroom_id": str(c.id), "name": c.name, **_meter(db, f"upload:{c.id}", UPLOAD_LIMIT)}
             for c in classrooms

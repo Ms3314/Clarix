@@ -23,7 +23,8 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 | `chat_sessions` | `ChatSession` | `classroom_id`, `user_id`, `title` (nullable, LLM-generated) - private per user |
 | `chat_messages` | `ChatMessage` | `session_id`, `role` ('user'\|'assistant'), `content`, `sources` (JSON text: cited passages on assistant messages; the selected PDF passage, `kind: "selection"`, on user messages) |
 | `chunk_embeddings` | (no ORM model; raw SQL in `rag_service._CollectionStore`) | the vector store: one row per chunk, `classroom_id` + `resource_id` FKs with `ON DELETE CASCADE`, `content`, `chunk_type`/`answer_type`/`year`, `meta` jsonb, `embedding halfvec(4096)`; created at startup (Postgres only) |
-| `usage_counters` | `UsageCounter` | daily caps (`backend/limits.py`): `scope` (e.g. `tutor:<user id>`, `upload:<classroom id>`) + `day` (UTC date string) primary key, `used`; no foreign keys |
+| `usage_ledger` | `UsageLedger` | one row per AI call (`backend/budget.py`): `user_id` (no foreign key), `kind` (`tutor`/`quiz`), `model`, token counts, `cost_usd`, `created_at`; row security on |
+| `usage_counters` | `UsageCounter` | upload cap (`backend/limits.py`): `scope` (e.g. `upload:<classroom id>`) + `day` (UTC date string) primary key, `used`; no foreign keys |
 | `demo_leads` | `DemoLead` | one row per email that asked for the demo: `email`, `name`, `company`, `requests`, `entries`, `last_requested_at`, `last_entered_at` |
 
 ## Relationships / cascades

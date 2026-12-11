@@ -12,7 +12,8 @@ from backend.auth import get_current_teacher, get_current_user
 from backend.models import Users, Classroom, Resource, Folder, ChatSession, ChatMessage
 from backend.Database import SessionLocal, get_db
 from backend.demo import block_for_demo
-from backend.limits import check_upload, consume_tutor, consume_upload, tutor_usage
+from backend import budget
+from backend.limits import check_upload, consume_upload
 from backend.rag_service import index_resource, generate_rag_response, stream_rag_response, with_passage, generate_conversation_title, delete_resource_from_vectorstore
 import os
 import re
@@ -684,19 +685,20 @@ def _history(messages: list[ChatMessage], new_selection: bool) -> list[dict]:
 
 
 def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_id: uuid.UUID, history: list, done: dict,
-                 selection: dict | None = None):
+                 selection: dict | None = None, user_id: uuid.UUID | None = None):
     """Generate and save one tutor answer, putting its events on `out`.
 
     Runs on its own thread, so the answer is saved even if the browser stops reading.
     """
     try:
         answer, sources = "", []
-        for kind, value in stream_rag_response(query, classroom_id, history, selection):
-            if kind == "token":
-                answer += value
-                out.put({"type": "token", "text": value})
-            else:
-                sources = value
+        with budget.metering(user_id, "tutor"):
+            for kind, value in stream_rag_response(query, classroom_id, history, selection):
+                if kind == "token":
+                    answer += value
+                    out.put({"type": "token", "text": value})
+                else:
+                    sources = value
 
         db = SessionLocal()
         try:
@@ -711,7 +713,7 @@ def _answer_into(out: queue.Queue, query: str, classroom_id: uuid.UUID, session_
                 "content": answer,
                 "sources": sources,
                 "created_at": message.created_at.isoformat() if message.created_at else None,
-            }, **done})
+            }, **{**done, "usage": budget.status(db, db.get(Users, user_id))}})   # the allowance after this answer
         finally:
             db.close()
     except Exception as e:
@@ -756,7 +758,7 @@ def send_message(
 
     selection = _selection_source(db, classroom_id, request.selection) if request.selection else None
 
-    consume_tutor(db, user)
+    budget.check_budget(db, user)
 
     # Read the history before saving the new question, so it holds exactly the earlier turns.
     past_messages = db.query(ChatMessage).filter(
@@ -773,12 +775,12 @@ def send_message(
 
     done = {
         "session": {"id": str(session_id), "title": session.title or "New Conversation"},
-        "usage": tutor_usage(db, user),
     }
+    user_id = user.id
     db.close()  # the answer takes a while; do not hold a connection for it
 
     events: queue.Queue = queue.Queue()
-    threading.Thread(target=_answer_into, args=(events, request.query, classroom_id, session_id, history, done, selection)).start()
+    threading.Thread(target=_answer_into, args=(events, request.query, classroom_id, session_id, history, done, selection, user_id)).start()
 
     # Server-sent events: "token" pieces, then one "done" with the saved message and its sources.
     return StreamingResponse(
@@ -837,8 +839,9 @@ async def chat_with_resources(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     block_for_demo(user, "This endpoint")
-    consume_tutor(db, user)
-    response, _sources = generate_rag_response(request.query, classroom_id)
+    budget.check_budget(db, user)
+    with budget.metering(user.id, "tutor"):
+        response, _sources = generate_rag_response(request.query, classroom_id)
     return {"response": response}
 
 
