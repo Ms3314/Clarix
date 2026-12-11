@@ -1,6 +1,6 @@
 # Clarix - Context Index
 
-Last verified against code: 2026-12-07
+Last verified against code: 2026-12-11 (handoff.md)
 
 Clarix is an AI-assisted classroom platform. Teachers create classrooms, upload PDFs (notes, past-year question papers) and build quizzes;
 students join by invite code, chat with an AI tutor that answers from the classroom's indexed PDFs (RAG), and take quizzes.
@@ -10,6 +10,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 
 ## Read this first
 
+0. [handoff.md](handoff.md) - current branch state, what is unfinished and untested, open TODOs.
 1. [architecture.md](architecture.md) - components, repo layout, key flows.
 2. [setup-and-ops.md](setup-and-ops.md) - get it running (env vars, API keys, Tesseract, run commands).
 3. [backend.md](backend.md) or [frontend.md](frontend.md) - whichever side you are changing.
@@ -20,6 +21,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 
 | File | Purpose |
 | --- | --- |
+| [handoff.md](handoff.md) | Where the work stands: commits, pgvector migration steps, unfinished and untested items, TODOs |
 | [CONTEXT.md](CONTEXT.md) | Glossary: the agreed words for things, on screen and in docs |
 | [architecture.md](architecture.md) | Big picture: components, request flow, external services, repo layout, conventions |
 | [backend.md](backend.md) | Every router/module and its endpoints, auth and access rules |
