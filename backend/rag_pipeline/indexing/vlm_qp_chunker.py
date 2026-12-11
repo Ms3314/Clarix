@@ -57,15 +57,17 @@ def render_pages(file_path: str) -> list[bytes]:
     return out
 
 
-def call_vision_model(image: bytes) -> str:
-    """One OpenRouter call for one page; returns the reply text. Raises on any HTTP error."""
+def call_vision(prompt: str, images: list[bytes], max_tokens: int = MAX_TOKENS) -> str:
+    """One OpenRouter call with one or more page images; returns the reply text. Raises on any HTTP error.
+
+    Also used by syllabus_extract.py for scanned syllabus files."""
     import httpx
+    content = [{"type": "text", "text": prompt}]
+    for image in images:
+        content.append({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(image).decode()}})
     body = {
-        "model": PYQ_VLM_MODEL, "temperature": 0, "max_tokens": MAX_TOKENS,
-        "messages": [{"role": "user", "content": [
-            {"type": "text", "text": PROMPT},
-            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(image).decode()}},
-        ]}],
+        "model": PYQ_VLM_MODEL, "temperature": 0, "max_tokens": max_tokens,
+        "messages": [{"role": "user", "content": content}],
         "response_format": {"type": "json_object"},
         "reasoning": {"enabled": False},
     }
@@ -75,6 +77,11 @@ def call_vision_model(image: bytes) -> str:
                    headers={"Authorization": "Bearer " + os.environ["OPENROUTER_API_KEY"]})
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"] or ""
+
+
+def call_vision_model(image: bytes) -> str:
+    """The reply for one past-paper page."""
+    return call_vision(PROMPT, [image])
 
 
 def parse_reply(text: str) -> list[dict]:

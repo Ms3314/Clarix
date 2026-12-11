@@ -1,4 +1,5 @@
 import uuid
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import Annotated, List
@@ -120,6 +121,22 @@ async def upload_banner(
     supabase_url = os.getenv("SUPABASE_URL")
     public_url = f"{supabase_url}/storage/v1/object/public/{BUCKET_NAME}/{file_path}"
     return {"url": public_url}
+
+
+@router.post("/syllabus/extract")
+async def extract_syllabus_text(
+    file: UploadFile = File(...),
+    teacher: Users = Depends(get_current_teacher),
+):
+    """Read an uploaded syllabus (PDF or image) and return it as text for the form. Nothing is saved."""
+    block_for_demo(teacher, "Reading a syllabus file")
+    from backend.syllabus_extract import MAX_BYTES, SyllabusError, extract_syllabus
+    data = await file.read(MAX_BYTES + 1)
+    try:
+        text = await run_in_threadpool(extract_syllabus, data, file.content_type or "")
+    except SyllabusError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    return {"syllabus": text}
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)

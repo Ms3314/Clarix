@@ -30,6 +30,7 @@ Teacher checks here use `_is_teacher_or_co_teacher` unless noted.
 
 | Endpoint | Who | Notes |
 | --- | --- | --- |
+| `POST /syllabus/extract` | teacher (blocked for demo) | multipart `file` (PDF or PNG/JPG/WebP, `MAX_SYLLABUS_MB` default 10) -> `{syllabus}` text, nothing saved. Text PDFs are read directly (PyMuPDF); scans and photos go to the vision model (`backend/syllabus_extract.py`, same model/provider settings as the PYQ chunker). 422 with a message for the teacher on a bad file |
 | `POST /upload-banner` | teacher | image -> Supabase `classroom-resources/banners/...`; returns public URL (503 if Supabase unset) |
 | `POST /` | teacher | create; `teacher_emails` adds existing *teacher* users as co-teachers |
 | `GET /` | any | teacher: owned + co-taught; student: approved enrollments. Includes `student_count`, `teacher_name`, `teacher_profile_picture`, flags |

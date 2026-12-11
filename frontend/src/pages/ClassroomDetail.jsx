@@ -7,6 +7,7 @@ import { formatDate, plural } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Tabs } from '@/components/ui/tabs'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import LoadError from '@/components/LoadError'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
@@ -74,6 +75,8 @@ const ClassroomDetail = () => {
   const [dialogFileTypes, setDialogFileTypes] = useState([])
   const [actionLoading, setActionLoading] = useState(null)
   const [generatingAI, setGeneratingAI] = useState(false)
+  const [resourceToDelete, setResourceToDelete] = useState(null)
+  const [deletingResource, setDeletingResource] = useState(false)
   const [aiMaterial, setAiMaterial] = useState(null)
   const [showAIModal, setShowAIModal] = useState(false)
   const [selectedFolderId, setSelectedFolderId] = useState(null)
@@ -239,13 +242,24 @@ const ClassroomDetail = () => {
     } catch { toast.error('Failed to move resource') }
   }
 
-  const handleDeleteResource = async (resourceId) => {
+  // Asks first: deleting removes the file and everything the AI tutor learned from it.
+  const handleDeleteResource = (resourceId) => {
+    const resource = resources.find((r) => r.id === resourceId)
+    setResourceToDelete({ id: resourceId, name: resource?.filename || 'this file' })
+  }
+
+  const confirmDeleteResource = async () => {
+    if (!resourceToDelete) return
+    setDeletingResource(true)
     try {
-      await api.delete(`/classrooms/${numericId}/resources/${resourceId}`)
+      await api.delete(`/classrooms/${numericId}/resources/${resourceToDelete.id}`)
       toast.success('Resource deleted')
       refreshFiles(numericId)
-    } catch {
-      toast.error('Failed to delete')
+      setResourceToDelete(null)
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to delete')
+    } finally {
+      setDeletingResource(false)
     }
   }
 
@@ -577,6 +591,15 @@ const ClassroomDetail = () => {
           />
         )}
       </div>
+
+      <ConfirmDialog
+        open={!!resourceToDelete}
+        onOpenChange={(open) => { if (!open) setResourceToDelete(null) }}
+        title="Delete this file?"
+        description={`"${resourceToDelete?.name || ''}" will be removed for everyone in the class, and the AI tutor will no longer use it. This cannot be undone.`}
+        busy={deletingResource}
+        onConfirm={confirmDeleteResource}
+      />
 
       <Dialog open={showUploadDialog && dialogFiles.length > 0} onOpenChange={setShowUploadDialog}>
         <DialogContent>

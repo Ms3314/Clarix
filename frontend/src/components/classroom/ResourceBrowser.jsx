@@ -234,7 +234,7 @@ export default function ResourceBrowser({
                     variant="outline"
                     size="icon-sm"
                     aria-label={`Delete ${item._name}`}
-                    className="absolute right-1 top-1 opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                    className="absolute right-1 top-1 bg-background/80 text-muted-foreground hover:text-destructive"
                     onClick={(e) => { e.stopPropagation(); setSelectedId(null); item._type === 'folder' ? onDeleteFolder(item.id) : onDeleteResource(item.id) }}
                   >
                     <Trash2 />

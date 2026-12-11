@@ -10,6 +10,7 @@ import { Input, Textarea, Label } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { OptionCard } from '@/components/ui/option-card'
 import { toast } from 'sonner'
+import { SyllabusUpload } from '@/components/classroom/SyllabusUpload'
 
 const BANNERS = [
   'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&h=200&fit=crop',
@@ -172,7 +173,10 @@ export default function ClassroomSettings({ classroom, numericId, onSaved }) {
               <Textarea id="class-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
             </div>
             <div>
-              <Label htmlFor="class-syllabus">Syllabus</Label>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="class-syllabus">Syllabus</Label>
+                <SyllabusUpload value={syllabus} onChange={setSyllabus} />
+              </div>
               <Textarea
                 id="class-syllabus"
                 value={syllabus}
