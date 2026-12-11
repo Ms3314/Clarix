@@ -22,13 +22,14 @@ There is **no Alembic**. All timestamps are naive `datetime.utcnow`.
 | `announcements` | `Announcement` | `classroom_id`, `teacher_id`, `title`, `content` |
 | `chat_sessions` | `ChatSession` | `classroom_id`, `user_id`, `title` (nullable, LLM-generated) - private per user |
 | `chat_messages` | `ChatMessage` | `session_id`, `role` ('user'\|'assistant'), `content`, `sources` (JSON text: cited passages on assistant messages; the selected PDF passage, `kind: "selection"`, on user messages) |
+| `chunk_embeddings` | (no ORM model; raw SQL in `rag_service._CollectionStore`) | the vector store: one row per chunk, `classroom_id` + `resource_id` FKs with `ON DELETE CASCADE`, `content`, `chunk_type`/`answer_type`/`year`, `meta` jsonb, `embedding halfvec(4096)`; created at startup (Postgres only) |
 | `usage_counters` | `UsageCounter` | daily caps (`backend/limits.py`): `scope` (e.g. `tutor:<user id>`, `upload:<classroom id>`) + `day` (UTC date string) primary key, `used`; no foreign keys |
 | `demo_leads` | `DemoLead` | one row per email that asked for the demo: `email`, `name`, `company`, `requests`, `entries`, `last_requested_at`, `last_entered_at` |
 
 ## Relationships / cascades
 
 - `Classroom` cascades `all, delete-orphan` to co-teacher links, enrollments, resources, folders, quizzes, announcements.
-  **Not** cascaded: `chat_sessions` (`ChatSession.classroom` is a one-way relationship with no cascade) and the Chroma vectors / Supabase files. Deleting a classroom leaves those behind; on Postgres the delete would hit an FK violation if any session exists (not tested).
+  **Not** cascaded: `chat_sessions` (`ChatSession.classroom` is a one-way relationship with no cascade) and the Supabase files. Deleting a classroom leaves those behind (its `chunk_embeddings` rows are removed by the database cascade); on Postgres the delete would hit an FK violation if any session exists (not tested).
 - `Quiz` cascades to questions and attempts. `ChatSession` cascades to messages.
 - `Folder` cascades to children and resources via ORM, but the folder-delete endpoint first re-parents children/resources to the folder's parent.
 

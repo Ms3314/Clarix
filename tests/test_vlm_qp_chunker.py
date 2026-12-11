@@ -97,7 +97,7 @@ def test_index_resource_uses_the_vision_chunks_and_skips_ocr(monkeypatch):
     added = []
 
     class Store:
-        _collection = type("C", (), {"name": "c"})()
+        name = "store"
         def add_documents(self, d): added.extend(d)
 
     with patch("backend.rag_pipeline.indexing.vlm_qp_chunker.vlm_chunk_question_paper", return_value=docs), \

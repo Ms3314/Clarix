@@ -21,10 +21,10 @@ Snapshot verified against the code on 2026-12-07 (branch `deploy/vercel`).
 1. Fixed: the upload store now refreshes file lists through `refreshFiles`.
 2. **AI quiz checks have limits** - `quiz_ai.py` checks that the source quote exists in the notes and that a second model reaches the marked answer from it. That does not show the distractors are wrong or the question is good, and the check has not been measured on real questions. Teachers can review the quote and explanation, but quizzes are live as soon as they are generated.
 3. Fixed: questions are locked once a quiz has an attempt, and are read in `order`. A quiz edited before this change may not match older stored answers.
-4. **Deleting a classroom** (API only; no UI) orphans its Chroma collection, Supabase files, and `chat_sessions` rows (and may raise an FK error on Postgres).
+4. **Deleting a classroom** (API only; no UI) orphans its Supabase files, and `chat_sessions` rows (and may raise an FK error on Postgres).
 5. **Re-indexing duplicates vectors** (`add_documents` without ids). There is no re-index endpoint, so this only bites if you add one. A failed index leaves the resource `indexed=false` with no retry path.
-6. **Embedding switch** (now `qwen/qwen3-embedding-8b` on OpenRouter, collections `classroom_v3_<code>`): a classroom answers "No relevant information found" until `backend.reindex_resources --run` has re-indexed it. Old collections stay in Chroma Cloud.
-7. **Chroma and OpenRouter clients rebuilt per call** (`get_vectorstore`, the embedding and chat clients, DB lookups for the invite code and syllabus on every query) - slow under load.
+6. **Vector store moved from Chroma Cloud to pgvector (2026-12):** a classroom answers "No relevant information found" until `backend.reindex_resources --run` has re-indexed it into `chunk_embeddings`. Chroma Cloud itself is gone after 2026-12-22.
+7. **OpenRouter clients rebuilt per call** (the embedding and chat clients, a DB lookup for the syllabus on every query) - slow under load.
 8. Fixed: the unused `db_dependency` in `quiz.py` is gone.
 9. **Co-teacher support is partial**: `classroom.py` and folder mutations/move honor co-teachers; upload/delete/rename resources, quizzes, announcements, `/teacher/resources`, delete classroom, resource/folder reads and all chat endpoints are owner-only (co-teachers get 403 on list resources/folders).
 10. **Renaming a classroom wipes its settings**: `ClassroomDetail` sends `PUT /classrooms/{id}` with only `{name}`; `ClassroomUpdate` defaults every other field except `syllabus` (description, subject, icon, banner, `is_public=False`, all flags `True`), so they are reset.

@@ -37,7 +37,7 @@ Teacher checks here use `_is_teacher_or_co_teacher` unless noted.
 | `GET /info/{invite_code}` | **public** | preview for the join page (no auth); returns flags, teacher + co-teachers, student_count |
 | `GET /{id}` | owner / co-teacher / approved student | detail + counts + co-teachers (no role check for other roles) |
 | `PUT /{id}` | owner / co-teacher | full replace of editable fields incl. the 4 feature flags (omitted fields reset to defaults, except `syllabus`, which is kept when omitted) |
-| `DELETE /{id}` | owner only | ORM cascade only (not Chroma/Supabase); **no frontend caller** |
+| `DELETE /{id}` | owner only | ORM cascade (vectors cascade in the database; Supabase files are not removed); **no frontend caller** |
 | `POST /{id}/invite` | owner / co-teacher | by student email; enrolls immediately as `approved`; 400 if already enrolled in any status |
 | `GET /{id}/students` | teachers (owner/co) / approved students | approved only |
 | `DELETE /{id}/students/{sid}` | owner / co-teacher | removes enrollment; **no frontend caller** |

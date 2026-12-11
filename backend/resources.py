@@ -874,7 +874,7 @@ async def delete_resource(
     except Exception as e:
         print(f"[Resources] Failed to delete from Supabase: {e}")
 
-    # Remove from ChromaDB vectorstore
+    # Remove its vectors
     delete_resource_from_vectorstore(resource.classroom_id, resource.id)
 
     db.delete(resource)
