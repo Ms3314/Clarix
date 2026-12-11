@@ -13,7 +13,7 @@ There are **two code paths in the repo**. Only path A is used by the web app; pa
 2. `extractors.extract_text(path, is_handwritten)` - PyMuPDF `page.get_text()` for text PDFs; Tesseract `image_to_string` per page (whole document rendered) for handwritten;
    each falls back to the other if it yields no pages. Output: `[{page, text, source, type: 'text'|'ocr'}]`.
 3. Chunking by `resource_type`:
-   - `pyq` -> `qp_chunker.smart_chunk_question_paper` (one `Document` per *question*). Regex pass: question starts like `Q1.` / `1)` / `1 `, `Section A` / `Part B` headers, marks like `(5 marks)` / `[5M]`.
+   - `pyq` -> first `vlm_qp_chunker.vlm_chunk_question_paper` (see "PYQ vision chunker" below), which skips OCR entirely; when it is off or fails, the OCR + regex path: `qp_chunker.smart_chunk_question_paper` (one `Document` per *question*). Regex pass: question starts like `Q1.` / `1)` / `1 `, `Section A` / `Part B` headers, marks like `(5 marks)` / `[5M]`.
      There is no LLM fallback: text the regexes can't split stays in few chunks, possibly one large chunk, which searches poorly.
      Metadata: header-derived `subject, year, exam_type` (year = first `20xx` in the first 500 chars; subject = first plain-letter line among the first 6; either can be `None`),
      `chunk_type='question'`, `question_number, marks, answer_type` ('short' if marks <= 5, else 'long'; with no marks: section A -> short, other sections -> long; else 'unknown'), `section`, plus `classroom_id, resource_id, source`.
@@ -44,6 +44,13 @@ The prompt does **not** ask for citations. `<think>` blocks are stripped. No sim
 `generate_conversation_title(query)` -> the first 50 chars of the query.
 
 For citation work, `resource_id` + `page` are the reliable provenance fields (`page` is absent on `pyq` question chunks); `source` is the filename.
+
+### PYQ vision chunker (`rag_pipeline/indexing/vlm_qp_chunker.py`)
+
+Past papers are scans, so OCR + regex garbled question numbers, gave every paper in a multi-paper PDF the first paper's year/subject, and read section totals like `(10 x 2 = 20 Marks)` as one question's marks. `index_resource` now sends each page of a `pyq` PDF as an image (PyMuPDF render, 130 dpi; no poppler or Tesseract needed) to `PYQ_VLM_MODEL` (default `deepseek/deepseek-v4.1-flash-1017`, provider preference `PYQ_VLM_PROVIDER=ambient`, other providers allowed as fallback; OpenRouter only uses providers that accept images). One call per page, JSON reply with each paper's subject, year, exam type and its questions (number, section, marks, text).
+Stitching (`stitch`): a page with no header continues the previous paper (inherits subject, year, exam type); a first question with the same number as the previous page's last question is joined to it; a question without marks takes the previous question's marks in the same paper. `exam_type` is normalised to snake_case (`main_and_backlog`). Chunks have the same metadata keys as the regex chunker.
+Fallback: `PYQ_VLM=off`, no `OPENROUTER_API_KEY`, any failed or non-JSON page, or no questions found -> returns `None` and the OCR + regex path runs for the whole file (never a paper with a missing page). Because it needs no OCR, it also indexes scanned PYQs on Vercel, where `OCR_ENABLED` is off.
+Measured 2026-12-11 on 25 scanned pages (3 PDFs, 19 papers): 173 questions, every paper with its own year/subject/exam type, no missing marks after stitching; 25 calls cost $0.0041 (about $0.0002 per paper). Regex gave 132 chunks with wrong numbers and headers. Spot checks against the page images: DeepSeek was right on 7 disagreements with GLM 5.3 Flash and wrong on 1 (a graph node count). Graph and figure descriptions are approximate. Not measured: end to end through Chroma and retrieval, and quiz hints on the new chunks.
 
 ## B. Library path - `backend/rag_pipeline/indexing/` (LangGraph) - UNUSED
 

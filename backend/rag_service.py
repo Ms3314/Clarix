@@ -164,38 +164,53 @@ def get_vectorstore(classroom_id: uuid.UUID):
 
 def index_resource(file_path: str, classroom_id: uuid.UUID, resource_id: uuid.UUID, resource_type: str = 'notes', source_name: str | None = None) -> bool:
     try:
-        from backend.rag_pipeline.indexing.detector import is_handwritten
-        from backend.rag_pipeline.indexing.extractors import extract_text
-
-        print(f"[RAG] Detecting document type for: {file_path} (type: {resource_type})")
-        hw = is_handwritten(file_path)
-        print(f"[RAG] Handwritten: {hw}")
-
-        pages = extract_text(file_path, is_handwritten=hw)
-        if not pages:
-            print(f"[RAG] No text extracted from {file_path}")
-            return False
-
-        print(f"[RAG] Extracted {len(pages)} pages")
-
+        documents = None
+        pages = None
         if resource_type == 'pyq':
-            from backend.rag_pipeline.indexing.qp_chunker import smart_chunk_question_paper
-            extra_meta = {
+            # A vision model reads each page of a past paper (scans included, no OCR needed). It returns None when it is
+            # off or fails, and then the OCR + regex path below runs as before.
+            from backend.rag_pipeline.indexing.vlm_qp_chunker import vlm_chunk_question_paper
+            documents = vlm_chunk_question_paper(file_path, extra_metadata={
                 "classroom_id": str(classroom_id),
                 "resource_id": str(resource_id),
                 "source": source_name or file_path,
-            }
-            documents = smart_chunk_question_paper(pages, extra_metadata=extra_meta)
-        else:
-            from backend.rag_pipeline.indexing.chunker import create_langchain_documents
-            from backend.rag_pipeline.indexing.text_clean import strip_headers_footers
-            documents = create_langchain_documents(strip_headers_footers(pages))
-            chunk_type = 'note' if resource_type == 'notes' else resource_type
-            for doc in documents:
-                doc.metadata["classroom_id"] = str(classroom_id)
-                doc.metadata["resource_id"] = str(resource_id)
-                doc.metadata["source"] = source_name or file_path
-                doc.metadata["chunk_type"] = chunk_type
+            })
+            if documents:
+                pages = [{"page": 1, "text": "\n".join(d.page_content for d in documents)}]   # text for the file summary
+
+        if documents is None:
+            from backend.rag_pipeline.indexing.detector import is_handwritten
+            from backend.rag_pipeline.indexing.extractors import extract_text
+
+            print(f"[RAG] Detecting document type for: {file_path} (type: {resource_type})")
+            hw = is_handwritten(file_path)
+            print(f"[RAG] Handwritten: {hw}")
+
+            pages = extract_text(file_path, is_handwritten=hw)
+            if not pages:
+                print(f"[RAG] No text extracted from {file_path}")
+                return False
+
+            print(f"[RAG] Extracted {len(pages)} pages")
+
+            if resource_type == 'pyq':
+                from backend.rag_pipeline.indexing.qp_chunker import smart_chunk_question_paper
+                extra_meta = {
+                    "classroom_id": str(classroom_id),
+                    "resource_id": str(resource_id),
+                    "source": source_name or file_path,
+                }
+                documents = smart_chunk_question_paper(pages, extra_metadata=extra_meta)
+            else:
+                from backend.rag_pipeline.indexing.chunker import create_langchain_documents
+                from backend.rag_pipeline.indexing.text_clean import strip_headers_footers
+                documents = create_langchain_documents(strip_headers_footers(pages))
+                chunk_type = 'note' if resource_type == 'notes' else resource_type
+                for doc in documents:
+                    doc.metadata["classroom_id"] = str(classroom_id)
+                    doc.metadata["resource_id"] = str(resource_id)
+                    doc.metadata["source"] = source_name or file_path
+                    doc.metadata["chunk_type"] = chunk_type
 
         if not documents:
             print(f"[RAG] No chunks created from {file_path}")
