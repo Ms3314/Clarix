@@ -3,6 +3,7 @@ import queue
 import threading
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import Annotated, Optional
@@ -312,6 +313,10 @@ def _create_and_index(db: Session, classroom_id: uuid.UUID, folder_id: Optional[
     db.add(resource)
     db.commit()
     db.refresh(resource)
+    resource_id = resource.id
+    # Indexing takes seconds to minutes (OCR or a vision model, embeddings). Give the database connection back to the
+    # pool first: holding it that long, with several uploads at once, used up the pool and every other request timed out.
+    db.close()
 
     indexed = False
     try:
@@ -319,13 +324,14 @@ def _create_and_index(db: Session, classroom_id: uuid.UUID, folder_id: Optional[
             tmp.write(file_bytes)
             tmp_path = tmp.name
 
-        indexed = index_resource(tmp_path, classroom_id, resource.id, resource_type, filename)
+        indexed = index_resource(tmp_path, classroom_id, resource_id, resource_type, filename)
         os.remove(tmp_path)
     except Exception as e:
         print(f"[Resources] Error indexing resource: {e}")
         import traceback
         traceback.print_exc()
 
+    resource = db.get(Resource, resource_id)   # db.close() above detached the first copy
     resource.indexed = indexed
     resource.indexed_at = datetime.utcnow() if indexed else None
     db.commit()
@@ -355,7 +361,7 @@ async def upload_resource(
     file_path = f"public/{timestamp}-{file.filename}"
 
     full_url = _upload_to_supabase(file_bytes, file_path, "application/pdf")
-    resource = _create_and_index(db, classroom_id, folder_id, file.filename, full_url, file_bytes, resource_type)
+    resource = await run_in_threadpool(_create_and_index, db, classroom_id, folder_id, file.filename, full_url, file_bytes, resource_type)
 
     return {
         "message": "Resource uploaded successfully",
@@ -441,7 +447,7 @@ async def register_resource(
 
     consume_upload(db, classroom_id)
     full_url = f"{os.getenv('SUPABASE_URL')}/storage/v1/object/public/{BUCKET_NAME}/{data.path}"
-    resource = _create_and_index(db, classroom_id, data.folder_id, data.filename, full_url, file_bytes, data.resource_type)
+    resource = await run_in_threadpool(_create_and_index, db, classroom_id, data.folder_id, data.filename, full_url, file_bytes, data.resource_type)
     return {
         "message": "Resource uploaded successfully",
         "resource": get_resource_response(resource)
