@@ -1,15 +1,16 @@
 # Clarix - Context Index
 
-Last verified against code: 2026-12-07
+Last verified against code: 2026-12-11 (handoff.md)
 
 Clarix is an AI-assisted classroom platform. Teachers create classrooms, upload PDFs (notes, past-year question papers) and build quizzes;
 students join by invite code, chat with an AI tutor that answers from the classroom's indexed PDFs (RAG), and take quizzes.
-Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 + TanStack Query + Zustand (`frontend/`, :5173), Supabase Storage, Chroma Cloud, OpenRouter (LLMs and embeddings).
+Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 + TanStack Query + Zustand (`frontend/`, :5173), Supabase Storage, pgvector in Supabase Postgres (vectors), OpenRouter (LLMs and embeddings).
 
 **Trust order when sources disagree:** the code > this folder > `AGENTS.md`.
 
 ## Read this first
 
+0. [handoff.md](handoff.md) - current branch state, what is unfinished and untested, open TODOs.
 1. [architecture.md](architecture.md) - components, repo layout, key flows.
 2. [setup-and-ops.md](setup-and-ops.md) - get it running (env vars, API keys, Tesseract, run commands).
 3. [backend.md](backend.md) or [frontend.md](frontend.md) - whichever side you are changing.
@@ -20,6 +21,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 
 | File | Purpose |
 | --- | --- |
+| [handoff.md](handoff.md) | Where the work stands: commits, pgvector migration steps, unfinished and untested items, TODOs |
 | [CONTEXT.md](CONTEXT.md) | Glossary: the agreed words for things, on screen and in docs |
 | [architecture.md](architecture.md) | Big picture: components, request flow, external services, repo layout, conventions |
 | [backend.md](backend.md) | Every router/module and its endpoints, auth and access rules |
@@ -35,7 +37,7 @@ Stack: FastAPI + SQLAlchemy (`backend/`, :8000), React 19 + Vite + Tailwind v4 +
 ## 60-second summary
 
 - **Auth:** JWT (HS256, 20 min) via bcrypt login; sent as `clarix_token` cookie *and* `Authorization: Bearer`. Roles: `teacher`, `student` (self-selected at signup).
-- **Storage:** relational DB via `DATABASE_URL` (Supabase Postgres); PDFs and images in Supabase Storage (public buckets); vectors in **Chroma Cloud** (one collection per classroom).
+- **Storage:** relational DB via `DATABASE_URL` (Supabase Postgres); PDFs and images in Supabase Storage (public buckets); vectors in the **`chunk_embeddings` table** (Postgres + pgvector, one row per chunk, filtered by `classroom_id`).
 - **AI:** tutor `deepseek/deepseek-v4-flash` via OpenRouter with the teacher's syllabus, also used for quizzes generated from class notes; embeddings `qwen/qwen3-embedding-8b`, also via OpenRouter. No local model server.
 - **PDF ingestion:** PyMuPDF text extraction, Tesseract OCR for handwritten/scanned; question papers get a regex question-level chunker. Runs synchronously in the upload request.
 - **Run (from repo root):** `uvicorn backend.main:app --reload` and `cd frontend && npm run dev`.

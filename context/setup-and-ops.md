@@ -6,7 +6,7 @@
 - Node 20+ (Vite 8) and npm.
 - An **OpenRouter** API key (tutor, quizzes and embeddings).
 - For OCR of scanned PDFs: **Tesseract** and **poppler** (`brew install tesseract poppler`), plus `pip install pytesseract pdf2image Pillow` (not in requirements).
-- A Supabase project (Storage) and a Chroma Cloud database. Without Supabase configured, resource/banner uploads return 503 and profile-picture upload returns 500.
+- A Supabase project (Storage and Postgres with the `vector` extension; the app enables it at startup, or enable it under Database > Extensions). Without Supabase configured, resource/banner uploads return 503 and profile-picture upload returns 500.
 
 ## Backend env (`backend/.env`, gitignored; template `backend/example.env`)
 
@@ -15,7 +15,6 @@
 | `DATABASE_URL` | Supabase Postgres connection string (**required**, locally and on Vercel; import-time crash if missing). Use the pooler string |
 | `SECRET_KEY` | JWT signing key (unset: hardcoded default in `auth.py` locally, startup error on Vercel) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | Storage (buckets `classroom-resources`, `profile-pictures`, created public on startup) |
-| `CHROMA_API_KEY`, `CHROMA_TENANT`, `CHROMA_DATABASE` | Chroma Cloud (tenant/database default to `"default"`) |
 | `OPENROUTER_API_KEY` | Embeddings, tutor answers and AI quizzes (also read from the root `.env`; `backend/.env` wins) |
 | `TUTOR_MODEL` | Optional model for the tutor and AI quizzes, default `deepseek/deepseek-v4-flash` |
 | `QUIZ_CHECK_MODEL` | Optional model that checks AI quiz answers, default `openai/gpt-oss-120b` |
@@ -53,7 +52,7 @@ Other commands: `npm run build`, `npm run lint` (ESLint 9).
 ## requirements.txt notes
 
 All pins are lower bounds (`>=`, with an upper bound on `pymupdf`).
-- The root `requirements.txt` is the app's list: web, database and auth packages, `supabase`, `openai` (LLMs and embeddings), `chromadb-client` (HTTP only), `langchain-core` (the `Document` type) and `pymupdf` (below 2.x). `backend/requirements.txt` just includes it.
+- The root `requirements.txt` is the app's list: web, database and auth packages, `supabase`, `openai` (LLMs and embeddings), `langchain-core` (the `Document` type) and `pymupdf` (below 2.x). `backend/requirements.txt` just includes it.
 - Not listed: the OCR libraries (`pdf2image`, `pytesseract`, `Pillow`) and the packages of the unused LangGraph pipeline.
 - `evals/requirements.txt` adds the eval-only packages.
 

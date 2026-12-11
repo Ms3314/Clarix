@@ -89,26 +89,23 @@ def test_fuse_results_merges_lists_and_rewards_chunks_found_by_both():
     assert ss.fuse_results([], 5) == [] and ss.fuse_results([[a]], 5) == [a]
 
 
-# ---- the Chroma glue -----------------------------------------------------------------------------------------
+# ---- the vector store glue -----------------------------------------------------------------------------------------
 
 class FakeStore:
     """A collection with files r1 (n chunks) and r2 (n chunks); records the filters it was asked for."""
 
     def __init__(self, n=700, fail_dense=False):
         self.n, self.fail_dense, self.filters = n, fail_dense, []
-        self._collection = MagicMock()
-        self._collection.get.side_effect = self._get
+        self.file_chunk_calls = []
         self.embed_calls = 0
 
     def _embed(self, texts):
         self.embed_calls += 1
         return [[0.0, 1.0]]
 
-    def _get(self, where, include, limit, offset):
-        rid = where["resource_id"]
-        ids = range(offset, min(offset + limit, self.n))
-        return {"documents": [f"{rid} chunk {i} words" for i in ids],
-                "metadatas": [{"page": i // 5 + 1, "resource_id": rid} for i in ids]}
+    def file_chunks(self, resource_id, limit):
+        self.file_chunk_calls.append((resource_id, limit))
+        return [chunk(f"{resource_id} chunk {i} words", page=i // 5 + 1) for i in range(min(self.n, limit))]
 
     def search_embedded(self, embedding, k, filter):
         self.filters.append(filter)
@@ -118,12 +115,12 @@ class FakeStore:
         return [chunk(f"{rid} chunk {i} words") for i in range(3)]
 
 
-def test_scoped_query_filters_by_resource_pages_through_the_file_and_fuses():
+def test_scoped_query_filters_by_resource_reads_the_file_and_fuses():
     store = FakeStore(n=700)
     with patch.object(rs, "get_vectorstore", return_value=store):
         out = rs.scoped_query_resources("r1 chunk 650 words", "class-id", ["r1"])
     assert store.filters == [{"resource_id": "r1"}]
-    assert store._collection.get.call_count == 3            # 300 + 300 + 100
+    assert store.file_chunk_calls == [("r1", rs.SCOPED_MAX_CHUNKS)]
     assert any(c.page_content == "r1 chunk 650 words" for c in out) and len(out) == 5
 
 

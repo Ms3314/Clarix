@@ -53,7 +53,7 @@ flowchart TB
     B --> C[Chunk<br>notes by size, papers by question]
     C --> D[Qwen3 embeddings]
   end
-  D --> E[(Chroma Cloud<br>one collection per classroom)]
+  D --> E[(Supabase Postgres<br>pgvector, chunks per classroom)]
   subgraph Answering
     Q[Student question] --> R[Top 5 passages]
     R --> L[DeepSeek V4 Flash<br>syllabus-aware prompt]
@@ -85,12 +85,12 @@ The three answer scores were measured before the switch to Qwen3 embeddings. Det
 | Frontend | React 19, Vite, Tailwind CSS 4, TanStack Query, Zustand, React Router |
 | Backend | FastAPI, SQLAlchemy, Postgres (Supabase), JWT auth |
 | Files | Supabase Storage |
-| AI | Chroma Cloud, Qwen3 embeddings and DeepSeek V4 Flash through OpenRouter |
+| AI | pgvector in Supabase Postgres, Qwen3 embeddings and DeepSeek V4 Flash through OpenRouter |
 | Hosting | Vercel |
 
 ## Run it locally
 
-You need Python 3.13, Node 20+, a Supabase project, a Chroma Cloud database and an OpenRouter API key.
+You need Python 3.13, Node 20+, a Supabase project and an OpenRouter API key.
 
 ```bash
 cp backend/example.env backend/.env       # fill it in

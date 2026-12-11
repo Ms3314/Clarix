@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useRef } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import PdfThumb from '@/components/PdfThumb'
 import { Trash2, Plus, X, Upload, Folder, FolderOpen } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -18,10 +18,8 @@ export default function ResourceBrowser({
   onDeleteFolder,
   onCreateFolder,
   onMoveResource,
-  onUploadFiles,
-  uploadActive,
+  onAddResources,
 }) {
-  const fileInput = useRef(null)
   const [showInput, setShowInput] = useState(false)
   const [inputName, setInputName] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -154,11 +152,10 @@ export default function ResourceBrowser({
                 <Plus />
                 New folder
               </Button>
-              <Button size="sm" disabled={uploadActive} onClick={() => fileInput.current?.click()}>
+              <Button size="sm" onClick={onAddResources}>
                 <Upload />
-                {uploadActive ? 'Uploading…' : 'Add resources'}
+                Add resources
               </Button>
-              <input ref={fileInput} type="file" accept=".pdf" multiple className="hidden" onChange={onUploadFiles} />
             </>
           )}
           {!selectedFolderId && dragSourceId && (
@@ -234,7 +231,7 @@ export default function ResourceBrowser({
                     variant="outline"
                     size="icon-sm"
                     aria-label={`Delete ${item._name}`}
-                    className="absolute right-1 top-1 opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                    className="absolute right-1 top-1 bg-background/80 text-muted-foreground hover:text-destructive"
                     onClick={(e) => { e.stopPropagation(); setSelectedId(null); item._type === 'folder' ? onDeleteFolder(item.id) : onDeleteResource(item.id) }}
                   >
                     <Trash2 />

@@ -3,7 +3,7 @@
 Run from the repo root (reads DATABASE_URL and the Supabase keys from backend/.env):
 
     python3 -m backend.demo_seed                 # create / top up the demo data
-    python3 -m backend.demo_seed --index         # also embed the sample PDFs into Chroma (needs a working OpenRouter key)
+    python3 -m backend.demo_seed --index         # also embed the sample PDFs into the vector table (needs a working OpenRouter key)
     python3 -m backend.demo_seed --reset         # wipe what visitors left behind and restore the sample data
 
 Everything here is clearly sample content written for the demo. No real student data, no real credentials:
@@ -300,7 +300,7 @@ def reset_demo(db: Session) -> dict:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--index", action="store_true", help="embed the sample PDFs into Chroma")
+    parser.add_argument("--index", action="store_true", help="embed the sample PDFs into the vector table")
     parser.add_argument("--reset", action="store_true")
     args = parser.parse_args()
     from backend import models

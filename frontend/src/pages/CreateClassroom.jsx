@@ -12,6 +12,7 @@ import { Input, Textarea, Label } from '@/components/ui/input'
 import { OptionCard } from '@/components/ui/option-card'
 import { PageHeader } from '@/components/ui/page-header'
 import { Tabs } from '@/components/ui/tabs'
+import { SyllabusUpload } from '@/components/classroom/SyllabusUpload'
 
 const BANNER_COLORS = [
   { name: 'Red', value: '#ef4444' },
@@ -369,7 +370,10 @@ export default () => {
           </div>
 
           <div>
-            <Label htmlFor="class-syllabus">Syllabus</Label>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="class-syllabus">Syllabus</Label>
+              <SyllabusUpload value={syllabus} onChange={setSyllabus} />
+            </div>
             <Textarea
               id="class-syllabus"
               value={syllabus}

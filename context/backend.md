@@ -30,13 +30,14 @@ Teacher checks here use `_is_teacher_or_co_teacher` unless noted.
 
 | Endpoint | Who | Notes |
 | --- | --- | --- |
+| `POST /syllabus/extract` | teacher (blocked for demo) | multipart `file` (PDF or PNG/JPG/WebP, `MAX_SYLLABUS_MB` default 10) -> `{syllabus}` text, nothing saved. Text PDFs are read directly (PyMuPDF); scans and photos go to the vision model (`backend/syllabus_extract.py`, same model/provider settings as the PYQ chunker). 422 with a message for the teacher on a bad file |
 | `POST /upload-banner` | teacher | image -> Supabase `classroom-resources/banners/...`; returns public URL (503 if Supabase unset) |
 | `POST /` | teacher | create; `teacher_emails` adds existing *teacher* users as co-teachers |
 | `GET /` | any | teacher: owned + co-taught; student: approved enrollments. Includes `student_count`, `teacher_name`, `teacher_profile_picture`, flags |
 | `GET /info/{invite_code}` | **public** | preview for the join page (no auth); returns flags, teacher + co-teachers, student_count |
 | `GET /{id}` | owner / co-teacher / approved student | detail + counts + co-teachers (no role check for other roles) |
 | `PUT /{id}` | owner / co-teacher | full replace of editable fields incl. the 4 feature flags (omitted fields reset to defaults, except `syllabus`, which is kept when omitted) |
-| `DELETE /{id}` | owner only | ORM cascade only (not Chroma/Supabase); **no frontend caller** |
+| `DELETE /{id}` | owner only | ORM cascade (vectors cascade in the database; Supabase files are not removed); **no frontend caller** |
 | `POST /{id}/invite` | owner / co-teacher | by student email; enrolls immediately as `approved`; 400 if already enrolled in any status |
 | `GET /{id}/students` | teachers (owner/co) / approved students | approved only |
 | `DELETE /{id}/students/{sid}` | owner / co-teacher | removes enrollment; **no frontend caller** |

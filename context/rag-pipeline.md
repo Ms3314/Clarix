@@ -13,7 +13,7 @@ There are **two code paths in the repo**. Only path A is used by the web app; pa
 2. `extractors.extract_text(path, is_handwritten)` - PyMuPDF `page.get_text()` for text PDFs; Tesseract `image_to_string` per page (whole document rendered) for handwritten;
    each falls back to the other if it yields no pages. Output: `[{page, text, source, type: 'text'|'ocr'}]`.
 3. Chunking by `resource_type`:
-   - `pyq` -> `qp_chunker.smart_chunk_question_paper` (one `Document` per *question*). Regex pass: question starts like `Q1.` / `1)` / `1 `, `Section A` / `Part B` headers, marks like `(5 marks)` / `[5M]`.
+   - `pyq` -> first `vlm_qp_chunker.vlm_chunk_question_paper` (see "PYQ vision chunker" below), which skips OCR entirely; when it is off or fails, the OCR + regex path: `qp_chunker.smart_chunk_question_paper` (one `Document` per *question*). Regex pass: question starts like `Q1.` / `1)` / `1 `, `Section A` / `Part B` headers, marks like `(5 marks)` / `[5M]`.
      There is no LLM fallback: text the regexes can't split stays in few chunks, possibly one large chunk, which searches poorly.
      Metadata: header-derived `subject, year, exam_type` (year = first `20xx` in the first 500 chars; subject = first plain-letter line among the first 6; either can be `None`),
      `chunk_type='question'`, `question_number, marks, answer_type` ('short' if marks <= 5, else 'long'; with no marks: section A -> short, other sections -> long; else 'unknown'), `section`, plus `classroom_id, resource_id, source`.
@@ -28,10 +28,11 @@ There are **two code paths in the repo**. Only path A is used by the web app; pa
 
 ### Vector store
 
-`get_vectorstore(classroom_id)` -> `chromadb.CloudClient(CHROMA_API_KEY, CHROMA_TENANT, CHROMA_DATABASE)` (tenant/database default to `"default"`) wrapped by `rag_service._CollectionStore` (embeds, adds and searches),
-collection name **`classroom_v3_<invite_code>`** (invite code looked up from the DB on every call; falls back to the numeric id). Embeddings: `qwen/qwen3-embedding-8b` on OpenRouter (`OPENROUTER_API_KEY`, 4096 dimensions, Chroma Cloud's maximum), routed to the lowest-latency provider; queries are prefixed with `QUERY_INSTRUCTION`, documents are not. Older `classroom_v2_<invite_code>` (OpenAI) and `classroom_<invite_code>` (nomic) collections are no longer read and are not deleted.
-A new Chroma client/collection handle is built on every call (no caching).
-Deleting a resource removes its vectors via `_collection.delete(where={"resource_id": id})`; deleting a classroom does not clean Chroma.
+Vectors live in the **`chunk_embeddings`** table of the app database (Postgres + pgvector; created at startup by `backend/main.py`, which also runs `CREATE EXTENSION vector`). Chroma Cloud, used before, stopped accepting writes on 2026-12-07 and stops serving reads on 2026-12-22.
+One row per chunk: `seq` (insert order), `classroom_id` and `resource_id` (both foreign keys with `ON DELETE CASCADE`, so deleting a file or class removes its vectors), `content`, filter columns `chunk_type`, `answer_type`, `year`, the full metadata as `meta` (jsonb) and `embedding halfvec(4096)`. Row-level security is on, so only the backend (database owner) reads it. There is no vector index: a query filters to one classroom by `classroom_id` and ranks that class's chunks exactly by cosine distance (`<=>`), which is fast at thousands of chunks per class and avoids pgvector's 4,000-dimension index limit. If a class grows to hundreds of thousands of chunks, add an HNSW index on a reduced dimension.
+`get_vectorstore(classroom_id)` -> `rag_service._CollectionStore`: `add_documents` (embeds, inserts 64 rows at a time), `search_embedded` / `similarity_search` (optional filter on `resource_id`, `chunk_type`, `answer_type`, `year`; `{"$ne": x}` supported), `file_chunks` (the first 3,000 chunks of a file in index order, for the keyword side of scoped search) and `delete_resource`. Every operation opens its own short database session, so no connection is held while a model runs.
+Embeddings: `qwen/qwen3-embedding-8b` on OpenRouter (`OPENROUTER_API_KEY`, 4096 dimensions), routed to the lowest-latency provider; queries are prefixed with `QUERY_INSTRUCTION`, documents are not. The earlier Chroma data is not migrated: run `python3 -m backend.reindex_resources --run` to rebuild every class from the stored PDFs.
+Deleting a resource removes its vectors (`delete_resource_from_vectorstore`, plus the cascade).
 
 ### Querying / answering
 
@@ -44,6 +45,13 @@ The prompt does **not** ask for citations. `<think>` blocks are stripped. No sim
 `generate_conversation_title(query)` -> the first 50 chars of the query.
 
 For citation work, `resource_id` + `page` are the reliable provenance fields (`page` is absent on `pyq` question chunks); `source` is the filename.
+
+### PYQ vision chunker (`rag_pipeline/indexing/vlm_qp_chunker.py`)
+
+Past papers are scans, so OCR + regex garbled question numbers, gave every paper in a multi-paper PDF the first paper's year/subject, and read section totals like `(10 x 2 = 20 Marks)` as one question's marks. `index_resource` now sends each page of a `pyq` PDF as an image (PyMuPDF render, 130 dpi; no poppler or Tesseract needed) to `PYQ_VLM_MODEL` (default `deepseek/deepseek-v4.1-flash-1017`, provider preference `PYQ_VLM_PROVIDER=ambient`, other providers allowed as fallback; OpenRouter only uses providers that accept images). One call per page, JSON reply with each paper's subject, year, exam type and its questions (number, section, marks, text).
+Stitching (`stitch`): a page with no header continues the previous paper (inherits subject, year, exam type); a first question with the same number as the previous page's last question is joined to it; a question without marks takes the previous question's marks in the same paper. `exam_type` is normalised to snake_case (`main_and_backlog`). Chunks have the same metadata keys as the regex chunker.
+Fallback: `PYQ_VLM=off`, no `OPENROUTER_API_KEY`, any failed or non-JSON page, or no questions found -> returns `None` and the OCR + regex path runs for the whole file (never a paper with a missing page). Because it needs no OCR, it also indexes scanned PYQs on Vercel, where `OCR_ENABLED` is off.
+Measured 2026-12-11 on 25 scanned pages (3 PDFs, 19 papers): 173 questions, every paper with its own year/subject/exam type, no missing marks after stitching; 25 calls cost $0.0041 (about $0.0002 per paper). Regex gave 132 chunks with wrong numbers and headers. Spot checks against the page images: DeepSeek was right on 7 disagreements with GLM 5.3 Flash and wrong on 1 (a graph node count). Graph and figure descriptions are approximate. Not measured: end to end through Chroma and retrieval, and quiz hints on the new chunks.
 
 ## B. Library path - `backend/rag_pipeline/indexing/` (LangGraph) - UNUSED
 
@@ -96,9 +104,9 @@ Every decision is one log line: `[Router] classroom=<id> route=<route> reason=<c
 
 ### Scoped retrieval (`backend/scoped_search.py`, `rag_service.scoped_query_resources`)
 
-When the route is scoped, only the chosen files are searched. For each file: Chroma `where={"resource_id": ...}` for the dense results (20 candidates; the query is embedded once for all files), plus a pure-Python BM25 score over all of that file's chunks (fetched with `collection.get`, 300 per page, at most 3000 chunks), combined by reciprocal rank fusion (k = 60). One file: an ordinary question gets the top 5. Several files share a budget (`per_file_budget`: 5 total chunks each for two files, 3 each for three; whole-file requests 6 or 4 each) so every named file is represented. A request for the whole file ("summarize", "overview", "main points", "what does unit 3 cover", `wants_whole_file`) gets 12 chunks spread over the file's pages (the page-ordered chunks are cut into 12 runs and the best-fused chunk of each run is taken, returned in page order). Sources are cited as usual (`build_sources`). If the scoped search returns nothing, or any step fails, the tutor runs the normal all-notes search. The skip route keeps using `TUTOR_NO_NOTES_PROMPT` with no search.
+When the route is scoped, only the chosen files are searched. For each file: the vector search restricted to `resource_id` for the dense results (20 candidates; the query is embedded once for all files), plus a pure-Python BM25 score over all of that file's chunks (`file_chunks`, at most 3000 chunks), combined by reciprocal rank fusion (k = 60). One file: an ordinary question gets the top 5. Several files share a budget (`per_file_budget`: 5 total chunks each for two files, 3 each for three; whole-file requests 6 or 4 each) so every named file is represented. A request for the whole file ("summarize", "overview", "main points", "what does unit 3 cover", `wants_whole_file`) gets 12 chunks spread over the file's pages (the page-ordered chunks are cut into 12 runs and the best-fused chunk of each run is taken, returned in page order). Sources are cited as usual (`build_sources`). If the scoped search returns nothing, or any step fails, the tutor runs the normal all-notes search. The skip route keeps using `TUTOR_NO_NOTES_PROMPT` with no search.
 
-Not verified end to end against a real Chroma collection or a real model (the tests use fakes); see the router, scoped and rewriter tests.
+Not verified end to end against a real database with real vectors or a real model (the tests use fakes); see the router, scoped and rewriter tests.
 
 - Tests: `tests/test_query_router.py`, `tests/test_scoped_search.py`, `tests/test_summaries.py`, `tests/test_query_rewriter.py` (pytest, no network).
 

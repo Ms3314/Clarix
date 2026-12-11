@@ -3,10 +3,11 @@ import { Button } from '@/components/ui/button'
 import { Input, Textarea, Label, Select } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, Td } from '@/components/ui/table'
-import { formatDate, plural } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Tabs } from '@/components/ui/tabs'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import LoadError from '@/components/LoadError'
 import ProfilePictureAvatar from '@/components/ProfilePictureAvatar'
@@ -25,6 +26,7 @@ import {
 import ResourceBrowser from '@/components/classroom/ResourceBrowser'
 import PdfViewerPanel from '@/components/classroom/PdfViewerPanel'
 import ClassroomSettings from '@/components/classroom/ClassroomSettings'
+import UploadDialog from '@/components/classroom/UploadDialog'
 import QuizTab from '@/components/classroom/QuizTab'
 import RecentActivity from '@/components/classroom/RecentActivity'
 import api from '@/lib/api'
@@ -70,15 +72,15 @@ const ClassroomDetail = () => {
   const [studentEmail, setStudentEmail] = useState('')
   const [inviteLoading, setInviteLoading] = useState(false)
   const [showUploadDialog, setShowUploadDialog] = useState(false)
-  const [dialogFiles, setDialogFiles] = useState([])
-  const [dialogFileTypes, setDialogFileTypes] = useState([])
+  const [stagedFiles, setStagedFiles] = useState([])   // [{ id, file, type }] waiting for the teacher to press Upload
   const [actionLoading, setActionLoading] = useState(null)
   const [generatingAI, setGeneratingAI] = useState(false)
+  const [resourceToDelete, setResourceToDelete] = useState(null)
+  const [deletingResource, setDeletingResource] = useState(false)
   const [aiMaterial, setAiMaterial] = useState(null)
   const [showAIModal, setShowAIModal] = useState(false)
   const [selectedFolderId, setSelectedFolderId] = useState(null)
   const [viewingResource, setViewingResource] = useState(null)
-  const uploadActive = useUploadStore((s) => s.queue.some((q) => q.status === 'pending' || q.status === 'uploading'))
 
   const { data: pendingStudents = [] } = usePending(numericId, activeTab === 'Students' && user?.role === 'teacher')
 
@@ -178,37 +180,30 @@ const ClassroomDetail = () => {
     }
   }
 
-  const handleFileSelected = (e) => {
-    const files = Array.from(e.target.files || [])
-    if (files.length === 0) return
+  // Past papers usually have one of these words in the file name; the teacher can change the guess in the dialog.
+  const guessType = (name) => (/pyq|question|paper|prev|exam|qp/i.test(name) ? 'pyq' : 'notes')
 
-    const valid = []
+  const handleAddFiles = (files) => {
+    const accepted = []
     for (const f of files) {
       if (!f.name.toLowerCase().endsWith('.pdf')) {
         toast.error(`"${f.name}" is not a PDF`)
-        continue
-      }
-      if (f.size > 10 * 1024 * 1024) {
+      } else if (f.size > 10 * 1024 * 1024) {
         toast.error(`"${f.name}" exceeds 10MB limit`)
-        continue
+      } else if (stagedFiles.some((s) => s.file.name === f.name && s.file.size === f.size) || accepted.some((s) => s.file.name === f.name && s.file.size === f.size)) {
+        toast.error(`"${f.name}" is already in the list`)
+      } else {
+        accepted.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, file: f, type: guessType(f.name) })
       }
-      valid.push(f)
     }
-
-    if (valid.length === 0) return
-
-    setDialogFiles(valid)
-    setDialogFileTypes(valid.map(() => 'notes'))
-    setShowUploadDialog(true)
-    e.target.value = ''
+    if (accepted.length > 0) setStagedFiles((prev) => [...prev, ...accepted])
   }
 
   const handleConfirmUpload = () => {
-    if (dialogFiles.length === 0) return
-    useUploadStore.getState().addFiles(dialogFiles, dialogFileTypes, numericId, selectedFolderId)
+    if (stagedFiles.length === 0) return
+    useUploadStore.getState().addFiles(stagedFiles.map((s) => s.file), stagedFiles.map((s) => s.type), numericId, selectedFolderId)
     setShowUploadDialog(false)
-    setDialogFiles([])
-    setDialogFileTypes([])
+    setStagedFiles([])
   }
 
   const handleCreateFolder = async (name, parentId) => {
@@ -239,13 +234,24 @@ const ClassroomDetail = () => {
     } catch { toast.error('Failed to move resource') }
   }
 
-  const handleDeleteResource = async (resourceId) => {
+  // Asks first: deleting removes the file and everything the AI tutor learned from it.
+  const handleDeleteResource = (resourceId) => {
+    const resource = resources.find((r) => r.id === resourceId)
+    setResourceToDelete({ id: resourceId, name: resource?.filename || 'this file' })
+  }
+
+  const confirmDeleteResource = async () => {
+    if (!resourceToDelete) return
+    setDeletingResource(true)
     try {
-      await api.delete(`/classrooms/${numericId}/resources/${resourceId}`)
+      await api.delete(`/classrooms/${numericId}/resources/${resourceToDelete.id}`)
       toast.success('Resource deleted')
       refreshFiles(numericId)
-    } catch {
-      toast.error('Failed to delete')
+      setResourceToDelete(null)
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to delete')
+    } finally {
+      setDeletingResource(false)
     }
   }
 
@@ -545,8 +551,7 @@ const ClassroomDetail = () => {
               onDeleteFolder={handleDeleteFolder}
               onCreateFolder={handleCreateFolder}
               onMoveResource={handleMoveResource}
-              onUploadFiles={handleFileSelected}
-              uploadActive={uploadActive}
+              onAddResources={() => setShowUploadDialog(true)}
             />
 
             {viewingResource && (
@@ -578,52 +583,27 @@ const ClassroomDetail = () => {
         )}
       </div>
 
-      <Dialog open={showUploadDialog && dialogFiles.length > 0} onOpenChange={setShowUploadDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Upload {plural(dialogFiles.length, 'resource')}</DialogTitle>
-            <DialogDescription>Choose a type for each one.</DialogDescription>
-          </DialogHeader>
-          <ul className="max-h-96 space-y-2 overflow-y-auto">
-            {dialogFiles.map((f, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
-                <FileText className="size-4 shrink-0 text-muted-foreground" />
-                <p className="min-w-0 flex-1 truncate text-sm text-foreground">{f.name}</p>
-                <Select
-                  aria-label={`Type of ${f.name}`}
-                  className="h-8 text-xs"
-                  value={dialogFileTypes[i] || 'notes'}
-                  onChange={(e) => {
-                    const next = [...dialogFileTypes]
-                    next[i] = e.target.value
-                    setDialogFileTypes(next)
-                  }}
-                >
-                  <option value="notes">Notes</option>
-                  <option value="pyq">Past paper</option>
-                  <option value="other">Other</option>
-                </Select>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove ${f.name}`}
-                  className="hover:text-destructive"
-                  onClick={() => {
-                    setDialogFiles(dialogFiles.filter((_, idx) => idx !== i))
-                    setDialogFileTypes(dialogFileTypes.filter((_, idx) => idx !== i))
-                  }}
-                >
-                  <X />
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setShowUploadDialog(false); setDialogFiles([]); setDialogFileTypes([]) }}>Cancel</Button>
-            <Button onClick={handleConfirmUpload}>Upload</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!resourceToDelete}
+        onOpenChange={(open) => { if (!open) setResourceToDelete(null) }}
+        title="Delete this file?"
+        description={`"${resourceToDelete?.name || ''}" will be removed for everyone in the class, and the AI tutor will no longer use it. This cannot be undone.`}
+        busy={deletingResource}
+        onConfirm={confirmDeleteResource}
+      />
+
+      <UploadDialog
+        open={showUploadDialog}
+        onOpenChange={setShowUploadDialog}
+        staged={stagedFiles}
+        destination={selectedFolderId ? `the folder "${folders.find((f) => f.id === selectedFolderId)?.name || ''}"` : 'the main resources list'}
+        onAddFiles={handleAddFiles}
+        onRemove={(id) => setStagedFiles((prev) => prev.filter((s) => s.id !== id))}
+        onSetType={(id, type) => setStagedFiles((prev) => prev.map((s) => (s.id === id ? { ...s, type } : s)))}
+        onSetAllTypes={(type) => setStagedFiles((prev) => prev.map((s) => ({ ...s, type })))}
+        onClear={() => setStagedFiles([])}
+        onUpload={handleConfirmUpload}
+      />
 
       {showAIModal && aiMaterial && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">

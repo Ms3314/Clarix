@@ -1,6 +1,6 @@
-"""Re-index classroom resources into the current vector collections (see rag_service.CHROMA_COLLECTION_PREFIX).
+"""Re-index classroom resources into the chunk_embeddings table (pgvector).
 
-Needed once after an embedding or chunking change. Without --run it only downloads each PDF, counts its
+Needed once after moving off Chroma Cloud, and after any embedding or chunking change. Without --run it only downloads each PDF, counts its
 text and prints the estimated embedding cost: nothing is embedded or written. Scanned PDFs have no text
 layer, so OCR text is not in the estimate. Run from the repo root.
 

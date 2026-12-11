@@ -104,6 +104,27 @@ async def startup_event():
     except Exception as e:
         print(f"[Startup] create_all failed: {type(e).__name__}: {e}")
 
+    # Vector store: chunk_embeddings (pgvector) replaces Chroma Cloud, which shut down. Postgres only; idempotent.
+    # If CREATE EXTENSION is refused, enable "vector" under Database > Extensions in the Supabase dashboard.
+    try:
+        if engine.dialect.name == "postgresql":
+            with engine.begin() as conn:
+                conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
+                conn.exec_driver_sql(
+                    "CREATE TABLE IF NOT EXISTS chunk_embeddings ("
+                    "seq BIGSERIAL PRIMARY KEY, "
+                    "classroom_id UUID NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE, "
+                    "resource_id UUID NOT NULL REFERENCES resources(id) ON DELETE CASCADE, "
+                    "content TEXT NOT NULL, chunk_type VARCHAR, answer_type VARCHAR, year INTEGER, "
+                    "meta JSONB NOT NULL DEFAULT '{}'::jsonb, embedding halfvec(4096) NOT NULL)"
+                )
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS chunk_embeddings_classroom_idx ON chunk_embeddings (classroom_id)")
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS chunk_embeddings_resource_idx ON chunk_embeddings (resource_id)")
+                # Only the backend (a database owner, which bypasses row security) reads this table; keep Supabase's public API out.
+                conn.exec_driver_sql("ALTER TABLE chunk_embeddings ENABLE ROW LEVEL SECURITY")
+    except Exception as e:
+        print(f"[Startup] chunk_embeddings migration note: {type(e).__name__}: {e}")
+
     # Add title column to chat_sessions if missing (idempotent migration)
     try:
         from sqlalchemy import inspect

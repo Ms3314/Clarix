@@ -1,4 +1,4 @@
-"""Search inside ONE file: dense results (from Chroma, filtered to the file) fused with a keyword score over the same
+"""Search inside ONE file: dense results (from the vector store, filtered to the file) fused with a keyword score over the same
 file's chunks by reciprocal rank fusion. Pure functions, no network: rag_service.scoped_query_resources fetches the chunks.
 
 A "chunk" here is anything with `.page_content` and `.metadata` (a langchain Document). Chunks are identified by their text.
