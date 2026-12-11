@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 function UploadBanner() {
-  const { queue, isProcessing, currentIndex, total, successCount, failCount, retryAll, clearAll } = useUploadStore()
+  const { queue, total, successCount, failCount, retryAll, clearAll } = useUploadStore()
 
   const active = queue.filter((q) => q.status === 'pending' || q.status === 'uploading')
   const done = queue.filter((q) => q.status === 'done')
@@ -43,13 +43,13 @@ function UploadBanner() {
           ) : (
             <div className="space-y-1">
               <p className="text-xs font-medium text-foreground">
-                Uploading {currentIndex + 1}/{total}...
-                <span className="text-muted-foreground font-normal ml-1">{active[0]?.name}</span>
+                Uploading {done.length + failed.length}/{total} done
+                <span className="text-muted-foreground font-normal ml-1">{active.length > 1 ? `${active.length} files in progress` : active[0]?.name}</span>
               </p>
               <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
                 <div
                   className="h-full bg-primary rounded-full transition-all duration-300"
-                  style={{ width: `${(done.length / total) * 100}%` }}
+                  style={{ width: `${((done.length + failed.length) / total) * 100}%` }}
                 />
               </div>
             </div>
