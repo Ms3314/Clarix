@@ -35,9 +35,9 @@ Chroma Cloud stopped accepting writes on 2026-12-07 and stops serving reads on *
 
 `QueuePool limit of size 5 overflow 10` came from the upload endpoint holding a session open during slow indexing. `resources._create_and_index` now closes the session before indexing (re-fetching afterwards) and runs in `run_in_threadpool`. Three concurrent uploads were kept on purpose; a real background queue (never blocking the user) is a possible later step.
 
-## 5. Token-based limits (ON HOLD)
+## 5. Spending allowance (branch `claude/cost-based-usage-caps`, draft PR)
 
-Mohammed wants limits counted in tokens, not messages. Plan: count tutor tokens (prompt + completion) and quiz tokens (writer + checker) from real usage (needs `stream_options` usage capture in `stream_rag_response`), soft caps (an answer in flight is never cut off), keep the per-class upload count cap, change `limits.py`, the chat stream, the quiz flow, `GET /usage` and `frontend/src/components/usage/*` to show percent left. **Budget decision card is unanswered**; recommended: tutor 150k and quiz 100k tokens per day, demo accounts 50k / 20k.
+Replaces the planned token limits. Each person has a daily and a monthly dollar cap (IST), fed by the real cost of every tutor answer and quiz in the `usage_ledger` table; students see percent-left bars only. Numbers live in `backend/budget.py` `PLANS` (see Usage limits in [setup-and-ops.md](setup-and-ops.md)). Untested against the live database and OpenRouter: that the streaming usage chunk carries `cost`, and the new table creating at startup.
 
 ## 6. Router work (unchanged, see [router-journey.md](router-journey.md))
 
@@ -52,7 +52,7 @@ There is **one collection per class** (`classroom_v3_<invite_code>` in Chroma; n
 1. Run the pgvector steps in section 1, then fix whatever breaks.
 2. Run `pytest tests` in the venv and try the new UI flows in a browser.
 3. Say "push" to push the branch and open a draft PR (idea: put the chunker on its own branch).
-4. Answer the token budget card, then build section 5.
+4. Check the allowance live (one answer, then `select * from usage_ledger`), then merge section 5.
 5. Re-index old PYQs; summary backfill; router shadow mode.
 6. Portfolio write-up; the open items in [status-and-gotchas.md](status-and-gotchas.md).
 

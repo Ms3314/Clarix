@@ -2,7 +2,7 @@
 
 Offline evaluation of this pipeline lives in `evals/` and is documented in [evals.md](evals.md).
 
-There are **two code paths in the repo**. Only path A is used by the web app; path B (the LangGraph library) is now **unused by any entrypoint** (its only caller, `backend/streamlit_app.py`, was removed).
+The web app uses one path, described in section A. The old LangGraph library path was deleted on 2026-12-11 together with its Chroma client.
 
 ## A. Production path - `backend/rag_service.py`
 
@@ -38,7 +38,7 @@ Deleting a resource removes its vectors (`delete_resource_from_vectorstore`, plu
 
 `query_resources(query, classroom_id, k=5, chunk_type?, answer_type?, year?)` -> `similarity_search` with an optional metadata `filter` (returns `[]` on any error, including Chroma or OpenRouter being down).
 `generate_rag_response(query, classroom_id, conversation_history)`:
-no hits -> canned "No relevant information found..." message; otherwise `format_context` (source, page, OCR flag, text for each hit) and the classroom's syllabus fill `TUTOR_SYSTEM_PROMPT` (prompt v3 from the generator eval; `evals/generate_answers.py` imports it), prior chat turns are appended,
+no hits -> canned "No relevant information found..." message; otherwise `format_context` (source, page, OCR flag, text for each hit) and the classroom's syllabus fill `TUTOR_SYSTEM_PROMPT` (prompt v4: v3's scope rules rewritten as a friendly teacher persona that speaks to the student, never restates the question or mentions "the notes"/"Document N", and teaches a wrong premise naturally; `evals/generate_answers.py` imports it; the v3 dev scores were **not** re-measured on v4), prior chat turns are appended,
 and `deepseek/deepseek-v4-flash` answers through OpenRouter (`OPENROUTER_API_KEY`, override with `TUTOR_MODEL`; temperature 0.7, low reasoning, 6000 max tokens, up to 3 attempts on a blank answer). On LLM error or repeated blanks it returns a short "unavailable" message.
 A classroom with no syllabus uses its name, subject and description as the syllabus; that fallback was not evaluated. The prompt declines specific named methods that are missing from the notes, by decision.
 The prompt does **not** ask for citations. `<think>` blocks are stripped. No similarity threshold, reranker or query rewriting. `stream_rag_response` yields the answer as it arrives (`<think>` blocks held back) and then the sources; `generate_rag_response` collects it for callers that do not stream. If the model fails partway, the part already sent is kept with a "cut off" note. Retrieval uses only the latest message, and the full chat history is resent every turn, so long chats cost more. The evals cover single turns only.
@@ -53,16 +53,9 @@ Stitching (`stitch`): a page with no header continues the previous paper (inheri
 Fallback: `PYQ_VLM=off`, no `OPENROUTER_API_KEY`, any failed or non-JSON page, or no questions found -> returns `None` and the OCR + regex path runs for the whole file (never a paper with a missing page). Because it needs no OCR, it also indexes scanned PYQs on Vercel, where `OCR_ENABLED` is off.
 Measured 2026-12-11 on 25 scanned pages (3 PDFs, 19 papers): 173 questions, every paper with its own year/subject/exam type, no missing marks after stitching; 25 calls cost $0.0041 (about $0.0002 per paper). Regex gave 132 chunks with wrong numbers and headers. Spot checks against the page images: DeepSeek was right on 7 disagreements with GLM 5.3 Flash and wrong on 1 (a graph node count). Graph and figure descriptions are approximate. Not measured: end to end through Chroma and retrieval, and quiz hints on the new chunks.
 
-## B. Library path - `backend/rag_pipeline/indexing/` (LangGraph) - UNUSED
+## B. Package `backend/rag_pipeline/indexing/`
 
-Files: `graph.py`, `pipeline.py`, `nodes.py`, `state.py`, `chroma_client.py`. No entrypoint calls them any more.
-`pipeline.py` compiles a LangGraph `StateGraph(PipelineState)`: `detect -> extract -> chunk -> index -> END` (`graph.py` builds an identical second copy). `index_pdf(path)` runs it; `search_similar(query)` does a Chroma similarity search.
-It indexes into a single global collection **`clarix_docs`** (hard-coded; the `collection_name` argument is ignored by the nodes) with ids `{pdf_stem}_chunk_{i}` (idempotent), only handles notes-style chunking (no PYQ), and uses
-`HuggingFaceEmbeddings("all-MiniLM-L6-v2")` from `chroma_client.py` - a *different* embedding model from path A. `langchain-huggingface` is **not in requirements.txt** and is not installed in the local venv, so `chroma_client.py` would fail on import.
-
-What *is* still used from this package: `detector.py`, `extractors.py`, `chunker.py`, `text_clean.py`, `qp_chunker.py` (imported by `rag_service.py`), and `extractors.py` / `chunker.py` / `text_clean.py` are also imported by `evals/`.
-The package `__init__.py` files import lazily, so the app does not load the graph, and `langgraph` is not in the app requirements.
-Older docs described this graph as the integrated pipeline; in reality `rag_service.py` re-implements the four steps inline.
+The former LangGraph path (`graph.py`, `pipeline.py`, `nodes.py`, `state.py`, `chroma_client.py`) was removed when the vector store moved to pgvector. What remains is used: `detector.py`, `extractors.py`, `chunker.py`, `text_clean.py`, `qp_chunker.py`, `vlm_qp_chunker.py` (imported by `rag_service.py`; `extractors.py`, `chunker.py` and `text_clean.py` are also imported by `evals/`).
 
 ## System dependencies
 

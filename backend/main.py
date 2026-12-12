@@ -125,6 +125,14 @@ async def startup_event():
     except Exception as e:
         print(f"[Startup] chunk_embeddings migration note: {type(e).__name__}: {e}")
 
+    # The usage ledger is read and written only by the backend (see backend/budget.py); keep Supabase's public API out.
+    try:
+        if engine.dialect.name == "postgresql":
+            with engine.begin() as conn:
+                conn.exec_driver_sql("ALTER TABLE usage_ledger ENABLE ROW LEVEL SECURITY")
+    except Exception as e:
+        print(f"[Startup] usage_ledger row security note: {type(e).__name__}: {e}")
+
     # Add title column to chat_sessions if missing (idempotent migration)
     try:
         from sqlalchemy import inspect

@@ -53,7 +53,7 @@ Teacher checks here use `_is_teacher_or_co_teacher` unless noted.
 
 The stream request body is `{query, selection?}`, where `selection` is `{resource_id, page, text, page_text?}` (a passage picked in a PDF, 1 to 2,000 characters, and the text of its page as the browser read it, up to 8,000). An unknown file is a 404 before the question is counted. The passage is added to the search query (retrieval runs on every question). The page and passage go in front of the question in the user message (not the system prompt). Later history keeps every passage but only the latest one's page. The passage is saved on the user message in `chat_messages.sources` as `kind: "selection"`, and cited first on the answer. Without `selection`, what the model sees is unchanged.
 
-Sending a message, the legacy chat, quiz generation and uploads are capped per day (429); see Usage limits in `setup-and-ops.md`. `GET /usage` (`limits.py`) returns the signed-in user's meters: `tutor`, `quiz` (teachers only, else null) and `uploads` per owned classroom, each `{limit, used, remaining}`.
+Sending a message, the legacy chat and quiz generation are limited by a daily and monthly spending allowance (`budget.py`), and uploads by a per-day count (429 when used up); see Usage limits in `setup-and-ops.md`. `GET /usage` (`limits.py`) returns `daily` and `monthly` (`{percent_left, resets_at}`) and `uploads` per owned classroom (`{limit, used, remaining}`). The stream's `done` event carries the same `daily`/`monthly` after the answer.
 
 Access rules are **not uniform**:
 
@@ -107,7 +107,7 @@ AI quizzes are grounded in the classroom's notes (`quiz_ai.py`). Past-paper ques
 
 ## Other backend files
 
-- `limits.py` - daily caps and `GET /usage`. `emails.py` - email layout and sending.
+- `budget.py` - spending allowance (ledger, plans, `check_budget`, `status`). `limits.py` - upload cap and `GET /usage`. `emails.py` - email layout and sending.
 
 - `Database.py` - `create_engine(os.getenv("DATABASE_URL"))`; crashes at import if the variable is missing. Supabase Postgres only.
 - `rag_service.py`, `rag_pipeline/` - see [rag-pipeline.md](rag-pipeline.md).
