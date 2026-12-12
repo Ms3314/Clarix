@@ -32,4 +32,3 @@ openai>=1.0.0                # embeddings + tutor LLM
 pymupdf>=1.24,<1.27       # 2.x pulls onnxruntime+networkx (+150 MB)
 
 # Optional, local OCR only (not installed on Vercel): pdf2image, pytesseract, Pillow
-# Legacy langgraph pipeline (backend/rag_pipeline/indexing/graph.py): langgraph, langchain-chroma
