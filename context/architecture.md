@@ -40,7 +40,8 @@ Clarix/
 |   |- announcements.py      announcements
 |   |- profile.py            profile pictures
 |   |- demo.py, demo_seed.py email-gated demo access and its sample data
-|   |- limits.py             daily usage caps + GET /usage
+|   |- budget.py             per-person spending allowance (daily + monthly)
+|   |- limits.py             upload cap per class + GET /usage
 |   |- emails.py             email layout and sending
 |   |- rag_service.py        the RAG used in production (index, query, answer, title)
 |   |- rag_pipeline/indexing/ detector, extractors, chunker, qp_chunker (used) + LangGraph graph/pipeline/nodes/chroma_client/embedder/state (unused)
